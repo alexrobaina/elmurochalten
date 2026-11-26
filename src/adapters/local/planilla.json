@@ -1,0 +1,1064 @@
+{
+ "_nota": "Datos de ejemplo para DATA_SOURCE=local, con la forma en que Sheets devuelve las hojas (UNFORMATTED_VALUE). Carta y precios: menu-el-muro.pdf. Guarniciones y bebidas quedan ocultas hasta que El Muro decida.",
+ "Secciones": [
+  [
+   "id",
+   "orden",
+   "nombre_es",
+   "nombre_en",
+   "nombre_fr",
+   "visible"
+  ],
+  [
+   "entradas",
+   1,
+   "Entradas",
+   "Starters",
+   "Entrées",
+   true
+  ],
+  [
+   "montana",
+   2,
+   "Cocina de montaña",
+   "Mountain cuisine",
+   "Cuisine de montagne",
+   true
+  ],
+  [
+   "tradicionales",
+   3,
+   "Tradicionales",
+   "Traditional dishes",
+   "Plats traditionnels",
+   true
+  ],
+  [
+   "principales",
+   4,
+   "Principales",
+   "Mains",
+   "Plats principaux",
+   true
+  ],
+  [
+   "veggie",
+   5,
+   "Platos veggie",
+   "Vegetarian dishes",
+   "Plats végétariens",
+   true
+  ],
+  [
+   "postres",
+   6,
+   "Postres",
+   "Desserts",
+   "Desserts",
+   true
+  ],
+  [
+   "guarniciones",
+   7,
+   "Guarniciones",
+   "Side dishes",
+   "Accompagnements",
+   false
+  ],
+  [
+   "bebidas",
+   8,
+   "Bebidas",
+   "Drinks",
+   "Boissons",
+   false
+  ]
+ ],
+ "Carta": [
+  [
+   "id",
+   "seccion_id",
+   "orden",
+   "nombre_es",
+   "nombre_en",
+   "nombre_fr",
+   "descripcion_es",
+   "descripcion_en",
+   "descripcion_fr",
+   "precio",
+   "foto",
+   "veggie",
+   "visible"
+  ],
+  [
+   "sopa-del-dia",
+   "entradas",
+   1,
+   "Sopa del día",
+   "Soup of the day",
+   "Soupe du jour",
+   "",
+   "",
+   "",
+   22000,
+   "sopa-pan",
+   false,
+   true
+  ],
+  [
+   "sopa-de-calabaza",
+   "entradas",
+   2,
+   "Sopa de calabaza",
+   "Pumpkin soup",
+   "Soupe de potiron",
+   "",
+   "",
+   "",
+   15000,
+   "sopa-calabaza",
+   false,
+   true
+  ],
+  [
+   "empanada-de-carne",
+   "entradas",
+   3,
+   "Empanada de carne",
+   "Beef empanada",
+   "Empanada au bœuf",
+   "",
+   "",
+   "",
+   6000,
+   "empanadas",
+   false,
+   true
+  ],
+  [
+   "empanada-de-cordero",
+   "entradas",
+   4,
+   "Empanada de cordero",
+   "Lamb empanada",
+   "Empanada d’agneau",
+   "",
+   "",
+   "",
+   6000,
+   "empanadas",
+   false,
+   true
+  ],
+  [
+   "mix-de-rabas-y-langostinos",
+   "entradas",
+   5,
+   "Mix de rabas y langostinos",
+   "Fried calamari & prawns mix",
+   "Friture de calamars et crevettes",
+   "",
+   "",
+   "",
+   25000,
+   "",
+   false,
+   true
+  ],
+  [
+   "ensalada-el-muro",
+   "entradas",
+   6,
+   "Ensalada El Muro",
+   "“El Muro” house salad",
+   "Salade de la maison « El Muro »",
+   "Hojas verdes, queso ahumado, nueces y langostinos salteados",
+   "Green leaves, smoked cheese, walnuts and sautéed prawns",
+   "Feuilles vertes, fromage fumé, noix et crevettes sautées",
+   22000,
+   "",
+   false,
+   true
+  ],
+  [
+   "goulash-de-cordero",
+   "montana",
+   1,
+   "Goulash de cordero",
+   "Lamb goulash",
+   "Goulasch d’agneau",
+   "",
+   "",
+   "",
+   40000,
+   "goulash",
+   false,
+   true
+  ],
+  [
+   "goulash-de-ternera",
+   "montana",
+   2,
+   "Goulash de ternera",
+   "Beef goulash",
+   "Goulasch de veau",
+   "",
+   "",
+   "",
+   40000,
+   "guiso-oscuro",
+   false,
+   true
+  ],
+  [
+   "goulash-de-guanaco",
+   "montana",
+   3,
+   "Goulash de guanaco",
+   "Guanaco goulash",
+   "Goulasch de guanaco",
+   "",
+   "",
+   "",
+   40000,
+   "goulash",
+   false,
+   true
+  ],
+  [
+   "lasagna-de-cordero",
+   "montana",
+   4,
+   "Lasagna de cordero con hongos del bosque",
+   "Lamb lasagna with wild mushrooms",
+   "Lasagnes à l’agneau et aux champignons des bois",
+   "",
+   "",
+   "",
+   48000,
+   "",
+   false,
+   true
+  ],
+  [
+   "parrilla-para-2",
+   "tradicionales",
+   1,
+   "Parrilla argentina para 2",
+   "Argentine BBQ for 2",
+   "Barbecue argentin pour 2",
+   "Con papas y ensalada mixta",
+   "With fries & garden salad",
+   "Avec frites et salade mixte",
+   110000,
+   "parrilla",
+   false,
+   true
+  ],
+  [
+   "parrilla-para-4",
+   "tradicionales",
+   2,
+   "Parrilla argentina para 4",
+   "Argentine BBQ for 4",
+   "Barbecue argentin pour 4",
+   "Con papas y ensalada mixta",
+   "With fries & garden salad",
+   "Avec frites et salade mixte",
+   220000,
+   "corte",
+   false,
+   true
+  ],
+  [
+   "milanesa-de-guanaco",
+   "tradicionales",
+   3,
+   "Milanesa de guanaco con huevo frito y papas",
+   "Breaded guanaco cutlet with fried egg & fries",
+   "Escalope panée de guanaco avec œuf au plat et frites",
+   "",
+   "",
+   "",
+   35000,
+   "",
+   false,
+   true
+  ],
+  [
+   "locro",
+   "tradicionales",
+   4,
+   "Locro",
+   "Traditional Andean corn & meat stew",
+   "Ragoût traditionnel andin",
+   "",
+   "",
+   "",
+   45000,
+   "guiso-oscuro",
+   false,
+   true
+  ],
+  [
+   "cordero-patagonico",
+   "tradicionales",
+   5,
+   "Cordero patagónico a la parrilla",
+   "Grilled Patagonian lamb",
+   "Agneau de Patagonie grillé",
+   "A la parrilla, como se hace en la estepa: fuego lento, sal gruesa y tiempo.",
+   "Grilled the way it is done on the steppe: slow fire, coarse salt and time.",
+   "Grillé comme dans la steppe : feu doux, gros sel et patience.",
+   70000,
+   "cordero-asador",
+   false,
+   true
+  ],
+  [
+   "lomo-a-las-tres-pimientas",
+   "principales",
+   1,
+   "Lomo a las tres pimientas",
+   "Three-pepper beef tenderloin",
+   "Filet de bœuf aux trois poivres",
+   "",
+   "",
+   "",
+   60000,
+   "lomo",
+   false,
+   true
+  ],
+  [
+   "bife-de-chorizo",
+   "principales",
+   2,
+   "Bife de chorizo con papas y salsa criolla",
+   "Sirloin steak with fries & criolla relish",
+   "Faux-filet avec frites et sauce criolla",
+   "",
+   "",
+   "",
+   60000,
+   "bife",
+   false,
+   true
+  ],
+  [
+   "trucha-a-las-finas-hierbas",
+   "principales",
+   3,
+   "Trucha a las finas hierbas con verduras grilladas",
+   "Trout with fine herbs and grilled vegetables",
+   "Truite aux fines herbes et légumes grillés",
+   "",
+   "",
+   "",
+   60000,
+   "pescado",
+   false,
+   true
+  ],
+  [
+   "merluza-negra",
+   "principales",
+   4,
+   "Merluza negra con puré de papa, brócoli y ajos asados",
+   "Patagonian toothfish with mashed potatoes, broccoli and roasted garlic",
+   "Légine noire avec purée de pommes de terre, brocoli et ail rôti",
+   "",
+   "",
+   "",
+   70000,
+   "pescado",
+   false,
+   true
+  ],
+  [
+   "guiso-de-lenteja",
+   "veggie",
+   1,
+   "Guiso de lenteja",
+   "Lentil stew",
+   "Ragoût de lentilles",
+   "",
+   "",
+   "",
+   35000,
+   "lentejas",
+   true,
+   true
+  ],
+  [
+   "canelones-de-verdura",
+   "veggie",
+   2,
+   "Canelones de verdura",
+   "Vegetable cannelloni",
+   "Cannellonis aux légumes",
+   "",
+   "",
+   "",
+   40000,
+   "",
+   true,
+   true
+  ],
+  [
+   "spatzle-con-salsa-mixta",
+   "veggie",
+   3,
+   "Spätzle con salsa mixta",
+   "Spätzle with mixed sauce",
+   "Spätzle avec sauce mixte",
+   "",
+   "",
+   "",
+   25000,
+   "",
+   true,
+   true
+  ],
+  [
+   "tarta-de-manzana",
+   "postres",
+   1,
+   "Tarta de manzana con crema",
+   "Apple pie with cream",
+   "Tarte aux pommes avec crème",
+   "",
+   "",
+   "",
+   18000,
+   "tarta-manzana",
+   false,
+   true
+  ],
+  [
+   "copa-ruibarbo",
+   "postres",
+   2,
+   "Copa ruibarbo",
+   "Rhubarb dessert cup",
+   "Coupe à la rhubarbe",
+   "",
+   "",
+   "",
+   18000,
+   "",
+   false,
+   true
+  ],
+  [
+   "duo-de-chocolate",
+   "postres",
+   3,
+   "Dúo de chocolate con salsa de frambuesas",
+   "Chocolate duo with raspberry sauce",
+   "Duo de chocolat avec sauce framboise",
+   "",
+   "",
+   "",
+   22000,
+   "chocolate",
+   false,
+   true
+  ],
+  [
+   "flan-casero",
+   "postres",
+   4,
+   "Flan casero con dulce de leche y caramelo",
+   "Homemade flan with dulce de leche & caramel",
+   "Flan maison au dulce de leche et caramel",
+   "",
+   "",
+   "",
+   15000,
+   "flan",
+   false,
+   true
+  ],
+  [
+   "arroz-blanco",
+   "guarniciones",
+   1,
+   "Arroz blanco",
+   "White rice",
+   "Riz blanc",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "arroz-negro",
+   "guarniciones",
+   2,
+   "Arroz negro",
+   "Black rice",
+   "Riz noir",
+   "",
+   "",
+   "",
+   15000,
+   "",
+   false,
+   true
+  ],
+  [
+   "ensalada-mixta",
+   "guarniciones",
+   3,
+   "Ensalada mixta",
+   "Garden salad",
+   "Salade mixte",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "papas-al-horno",
+   "guarniciones",
+   4,
+   "Papas al horno",
+   "Baked potatoes",
+   "Pommes de terre au four",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "pure-de-batata",
+   "guarniciones",
+   5,
+   "Puré de batata",
+   "Mashed sweet potato",
+   "Purée de patates douces",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "agua",
+   "bebidas",
+   1,
+   "Agua (con o sin gas)",
+   "Still or sparkling water",
+   "Eau plate ou gazeuse",
+   "",
+   "",
+   "",
+   4500,
+   "",
+   false,
+   true
+  ],
+  [
+   "gaseosas",
+   "bebidas",
+   2,
+   "Gaseosas",
+   "Soft drinks",
+   "Sodas",
+   "",
+   "",
+   "",
+   4500,
+   "",
+   false,
+   true
+  ],
+  [
+   "jugo-de-naranja",
+   "bebidas",
+   3,
+   "Jugo de naranja natural",
+   "Fresh orange juice",
+   "Jus d’orange naturel",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "jugo-de-naranja-y-manzana",
+   "bebidas",
+   4,
+   "Jugo de naranja y manzana verde natural",
+   "Fresh orange & green apple juice",
+   "Jus d’orange et pomme verte",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "limonada",
+   "bebidas",
+   5,
+   "Limonada con limón natural y menta",
+   "Fresh lemonade with mint",
+   "Limonade au citron et menthe",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "licuado",
+   "bebidas",
+   6,
+   "Licuado de banana y manzana verde",
+   "Banana & green apple smoothie",
+   "Smoothie banane et pomme verte",
+   "",
+   "",
+   "",
+   5000,
+   "",
+   false,
+   true
+  ],
+  [
+   "cerveza-patagonia",
+   "bebidas",
+   7,
+   "Cerveza Patagonia",
+   "Patagonia beer",
+   "Bière Patagonia",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "copa-vino-de-la-casa",
+   "bebidas",
+   8,
+   "Copa de vino de la casa",
+   "Glass of house wine",
+   "Verre de vin de la maison",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "copa-el-chivo",
+   "bebidas",
+   9,
+   "Copa El Chivo",
+   "Glass of “El Chivo” wine",
+   "Verre de vin « El Chivo »",
+   "",
+   "",
+   "",
+   16000,
+   "",
+   false,
+   true
+  ],
+  [
+   "cafe-expresso",
+   "bebidas",
+   10,
+   "Café expresso",
+   "Espresso coffee",
+   "Café espresso",
+   "",
+   "",
+   "",
+   8000,
+   "",
+   false,
+   true
+  ],
+  [
+   "cafe-mediano",
+   "bebidas",
+   11,
+   "Café mediano",
+   "Medium coffee",
+   "Café moyen",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ],
+  [
+   "infusiones",
+   "bebidas",
+   12,
+   "Infusiones",
+   "Hot infusions",
+   "Infusions",
+   "",
+   "",
+   "",
+   8000,
+   "",
+   false,
+   true
+  ],
+  [
+   "infusiones-en-hebra",
+   "bebidas",
+   13,
+   "Infusiones en hebra",
+   "Loose leaf teas",
+   "Infusions en feuilles",
+   "",
+   "",
+   "",
+   12000,
+   "",
+   false,
+   true
+  ]
+ ],
+ "Horarios": [
+  [
+   "dia_semana",
+   "hora",
+   "activo"
+  ],
+  [
+   1,
+   "19:30",
+   true
+  ],
+  [
+   1,
+   "20:00",
+   true
+  ],
+  [
+   1,
+   "20:30",
+   true
+  ],
+  [
+   1,
+   "21:00",
+   true
+  ],
+  [
+   1,
+   "21:30",
+   true
+  ],
+  [
+   1,
+   "22:00",
+   true
+  ],
+  [
+   1,
+   "22:30",
+   true
+  ],
+  [
+   2,
+   "19:30",
+   true
+  ],
+  [
+   2,
+   "20:00",
+   true
+  ],
+  [
+   2,
+   "20:30",
+   true
+  ],
+  [
+   2,
+   "21:00",
+   true
+  ],
+  [
+   2,
+   "21:30",
+   true
+  ],
+  [
+   2,
+   "22:00",
+   true
+  ],
+  [
+   2,
+   "22:30",
+   true
+  ],
+  [
+   3,
+   "19:30",
+   true
+  ],
+  [
+   3,
+   "20:00",
+   true
+  ],
+  [
+   3,
+   "20:30",
+   true
+  ],
+  [
+   3,
+   "21:00",
+   true
+  ],
+  [
+   3,
+   "21:30",
+   true
+  ],
+  [
+   3,
+   "22:00",
+   true
+  ],
+  [
+   3,
+   "22:30",
+   true
+  ],
+  [
+   4,
+   "19:30",
+   true
+  ],
+  [
+   4,
+   "20:00",
+   true
+  ],
+  [
+   4,
+   "20:30",
+   true
+  ],
+  [
+   4,
+   "21:00",
+   true
+  ],
+  [
+   4,
+   "21:30",
+   true
+  ],
+  [
+   4,
+   "22:00",
+   true
+  ],
+  [
+   4,
+   "22:30",
+   true
+  ],
+  [
+   5,
+   "19:30",
+   true
+  ],
+  [
+   5,
+   "20:00",
+   true
+  ],
+  [
+   5,
+   "20:30",
+   true
+  ],
+  [
+   5,
+   "21:00",
+   true
+  ],
+  [
+   5,
+   "21:30",
+   true
+  ],
+  [
+   5,
+   "22:00",
+   true
+  ],
+  [
+   5,
+   "22:30",
+   true
+  ],
+  [
+   6,
+   "19:30",
+   true
+  ],
+  [
+   6,
+   "20:00",
+   true
+  ],
+  [
+   6,
+   "20:30",
+   true
+  ],
+  [
+   6,
+   "21:00",
+   true
+  ],
+  [
+   6,
+   "21:30",
+   true
+  ],
+  [
+   6,
+   "22:00",
+   true
+  ],
+  [
+   6,
+   "22:30",
+   true
+  ],
+  [
+   7,
+   "19:30",
+   true
+  ],
+  [
+   7,
+   "20:00",
+   true
+  ],
+  [
+   7,
+   "20:30",
+   true
+  ],
+  [
+   7,
+   "21:00",
+   true
+  ],
+  [
+   7,
+   "21:30",
+   true
+  ],
+  [
+   7,
+   "22:00",
+   true
+  ],
+  [
+   7,
+   "22:30",
+   true
+  ]
+ ],
+ "Config": [
+  [
+   "clave",
+   "valor"
+  ],
+  [
+   "capacidad_salon",
+   ""
+  ],
+  [
+   "duracion_mesa_min",
+   105
+  ],
+  [
+   "max_personas_reserva",
+   8
+  ],
+  [
+   "dias_reserva_max",
+   30
+  ],
+  [
+   "minutos_anticipacion_min",
+   120
+  ],
+  [
+   "mail_restaurante",
+   ""
+  ],
+  [
+   "whatsapp",
+   ""
+  ],
+  [
+   "instagram",
+   ""
+  ],
+  [
+   "horario_atencion_es",
+   ""
+  ],
+  [
+   "horario_atencion_en",
+   ""
+  ],
+  [
+   "horario_atencion_fr",
+   ""
+  ],
+  [
+   "plato_destacado",
+   "cordero-patagonico"
+  ],
+  [
+   "panel_emails",
+   ""
+  ]
+ ]
+}
