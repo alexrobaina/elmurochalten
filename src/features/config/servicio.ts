@@ -3,11 +3,10 @@ import { log } from "@/lib/log";
 import { CLAVES_CONFIG, CONFIG_POR_DEFECTO, type ClaveConfig, type Config, type FilaConfig } from "./tipos";
 import type { ConfigRepo } from "./puerto";
 
-const ENTEROS = ["capacidad_salon", "duracion_mesa_min", "max_personas_reserva", "dias_reserva_max", "minutos_anticipacion_min"] as const;
+const ENTEROS = ["max_personas_reserva", "tolerancia_min", "dias_reserva_max", "minutos_anticipacion_min"] as const;
 const LIMITES: Record<(typeof ENTEROS)[number], [number, number]> = {
-  capacidad_salon: [1, 1000],
-  duracion_mesa_min: [30, 300],
   max_personas_reserva: [1, 100],
+  tolerancia_min: [0, 240],
   dias_reserva_max: [1, 365],
   minutos_anticipacion_min: [0, 60 * 24 * 7],
 };

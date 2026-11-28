@@ -5,7 +5,9 @@ import { z } from "zod";
 import type { Plato, Seccion } from "@/features/carta/tipos";
 import type { FilaConfig } from "@/features/config/tipos";
 import type { Horario } from "@/features/reservas/contrato";
-import { esHora, fraccionAHora } from "@/lib/fechas";
+import { ESTADOS_BLOQUEO, ESTADOS_RESERVA, ORIGENES, type Bloqueo, type Mesa, type Reserva } from "@/features/reservas/tipos";
+import { esFecha, esHora, fraccionAHora } from "@/lib/fechas";
+import { IDIOMAS } from "@/lib/i18n";
 import { log } from "@/lib/log";
 
 export type Celda = string | number | boolean | null | undefined;
@@ -31,6 +33,7 @@ export const HOJAS = {
     "visible",
   ],
   Horarios: ["dia_semana", "hora", "activo"],
+  Mesas: ["id", "nombre", "orden", "min_personas", "max_personas", "compartida", "web", "activo", "foto"],
   Config: ["clave", "valor"],
   Reservas: [
     "id",
@@ -42,6 +45,11 @@ export const HOJAS = {
     "email",
     "idioma",
     "nota",
+    "mesa_id",
+    "compartida",
+    "forzada",
+    "llego_en",
+    "liberada_en",
     "estado",
     "origen",
     "recordatorio_enviado",
@@ -56,6 +64,14 @@ export type NombreHoja = keyof typeof HOJAS;
 
 /** Columnas que pueden faltar: traducciones, descripciones, foto y casillas (toman su valor por defecto). */
 const OPCIONALES = new Set<string>(["nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "foto", "veggie", "visible", "activo"]);
+
+/**
+ * Columnas nuevas de Reservas (spec de reservas por mesas). Una hoja vieja a la que solo le faltan estas se lee
+ * igual, pero queda en "Filas con problemas" hasta que se corra `npm run planilla -- --migrar` (AD-2).
+ */
+export const NUEVAS: Partial<Record<NombreHoja, readonly string[]>> = {
+  Reservas: ["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"],
+};
 
 const vacio = (v: unknown) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
 
@@ -137,6 +153,122 @@ const horarioSchema = z
   })
   .transform((h): Horario => ({ diaSemana: h.dia_semana, hora: h.hora, activo: h.activo }));
 
+/** Texto escrito por personas que puede llegar como número (`Mesas.id` = 1). */
+const id = z.preprocess((v) => (vacio(v) ? undefined : String(v).trim()), z.string().min(1).max(64));
+const idOpcional = z.preprocess((v) => (vacio(v) ? undefined : String(v).trim()), z.string().optional());
+const fecha = z.preprocess((v) => (typeof v === "string" ? v.trim() : v), z.string().refine(esFecha, "fecha YYYY-MM-DD"));
+const horaOpcional = z.preprocess((v) => (vacio(v) ? undefined : v), hora.optional());
+const conDefecto = <T extends readonly [string, ...string[]]>(valores: T, porDefecto: T[number]) =>
+  z.preprocess((v) => (vacio(v) ? porDefecto : String(v).trim().toLowerCase()), z.enum(valores));
+
+const mesaSchema = z
+  .object({
+    id,
+    nombre: textoOpcional,
+    orden: entero,
+    min_personas: entero.pipe(z.number().min(1, "min_personas ≥ 1")),
+    max_personas: entero,
+    compartida: casilla(false),
+    web: casilla(true),
+    activo: casilla(true),
+    foto: textoOpcional,
+  })
+  .refine((m) => m.min_personas <= m.max_personas, { message: "min_personas ≤ max_personas", path: ["max_personas"] })
+  .refine((m) => !m.compartida || m.foto, { message: "una mesa compartida necesita foto", path: ["foto"] })
+  .transform(
+    (m): Mesa => ({
+      id: m.id,
+      nombre: m.nombre ?? `Mesa ${m.id}`,
+      orden: m.orden,
+      minPersonas: m.min_personas,
+      maxPersonas: m.max_personas,
+      compartida: m.compartida,
+      web: m.web,
+      activo: m.activo,
+      foto: m.foto,
+    }),
+  );
+
+/** Deshace el ' que celdaSegura antepone al texto libre que empieza con = + - @. */
+const sinComilla = (s: string) => s.replace(/^'(?=[=+\-@])/, "");
+const sinComillaOpcional = (s: string | undefined) => (s === undefined ? s : sinComilla(s));
+
+const reservaSchema = z
+  .object({
+    id,
+    fecha,
+    hora,
+    personas: entero.pipe(z.number().min(1)),
+    nombre: textoObligatorio,
+    telefono: textoObligatorio,
+    email: textoObligatorio,
+    idioma: conDefecto(IDIOMAS, "es"),
+    nota: textoOpcional,
+    mesa_id: idOpcional,
+    compartida: casilla(false),
+    forzada: casilla(false),
+    llego_en: textoOpcional,
+    liberada_en: textoOpcional,
+    estado: conDefecto(ESTADOS_RESERVA, "confirmada"),
+    origen: conDefecto(ORIGENES, "web"),
+    recordatorio_enviado: textoOpcional,
+    aviso_error: textoOpcional,
+    creado_en: textoOpcional,
+    actualizado_en: textoOpcional,
+  })
+  .transform(
+    (r): Reserva => ({
+      id: r.id,
+      fecha: r.fecha,
+      hora: r.hora,
+      personas: r.personas,
+      nombre: sinComilla(r.nombre),
+      telefono: r.telefono,
+      email: sinComilla(r.email),
+      idioma: r.idioma,
+      nota: sinComillaOpcional(r.nota),
+      mesaId: r.mesa_id ?? "",
+      compartida: r.compartida,
+      forzada: r.forzada,
+      llegoEn: r.llego_en,
+      liberadaEn: r.liberada_en,
+      estado: r.estado,
+      origen: r.origen,
+      recordatorioEnviado: r.recordatorio_enviado,
+      avisoError: sinComillaOpcional(r.aviso_error),
+      creadoEn: r.creado_en ?? "",
+      actualizadoEn: r.actualizado_en ?? "",
+    }),
+  );
+
+const bloqueoSchema = z
+  .object({
+    id,
+    desde: fecha,
+    hasta: fecha,
+    hora_desde: horaOpcional,
+    hora_hasta: horaOpcional,
+    motivo: textoOpcional,
+    estado: conDefecto(ESTADOS_BLOQUEO, "activo"),
+    creado_por: textoOpcional,
+    creado_en: textoOpcional,
+  })
+  .refine((b) => b.desde <= b.hasta, { message: "desde ≤ hasta", path: ["hasta"] })
+  .refine((b) => !b.hora_desde || !b.hora_hasta || b.hora_desde < b.hora_hasta, { message: "hora_desde < hora_hasta", path: ["hora_hasta"] })
+  .transform(
+    (b): Bloqueo => ({
+      id: b.id,
+      desde: b.desde,
+      hasta: b.hasta,
+      horaDesde: b.hora_desde,
+      horaHasta: b.hora_hasta,
+      motivo: b.motivo,
+      estado: b.estado,
+      creadoPor: b.creado_por,
+      creadoEn: b.creado_en,
+    }),
+  );
+
 const configSchema = z.object({
   clave: z.string().trim().min(1),
   valor: z.preprocess((v) => (vacio(v) ? "" : String(v)), z.string()),
@@ -160,12 +292,15 @@ function parsear<T>(hoja: NombreHoja, valores: Valores, schema: z.ZodType<T>, un
   const problemas: Problema[] = [];
   const vistos = new Set<string>();
   const faltantes = HOJAS[hoja].filter((c) => !(valores[0] ?? []).some((e) => String(e ?? "").trim().toLowerCase() === c));
-  const obligatorias = faltantes.filter((c) => !OPCIONALES.has(c));
+  const nuevas = NUEVAS[hoja] ?? [];
+  const obligatorias = faltantes.filter((c) => !OPCIONALES.has(c) && !nuevas.includes(c));
   if (obligatorias.length) {
     const p = { hoja, fila: 1, error: `faltan columnas: ${obligatorias.join(", ")}` };
     log({ evento: "sheets_hoja_invalida", ...p });
     return { filas, problemas: [p] };
   }
+  const sinMigrar = faltantes.filter((c) => nuevas.includes(c));
+  if (sinMigrar.length) problemas.push({ hoja, fila: 1, error: `faltan columnas nuevas: ${sinMigrar.join(", ")} (correr npm run planilla -- --migrar)` });
   for (const { fila, datos } of filasAObjetos(valores)) {
     const r = schema.safeParse(datos);
     if (!r.success) {
@@ -191,3 +326,46 @@ export const parsearSecciones = (v: Valores) => parsear("Secciones", v, seccionS
 export const parsearCarta = (v: Valores) => parsear("Carta", v, platoSchema, (p) => p.id);
 export const parsearHorarios = (v: Valores) => parsear("Horarios", v, horarioSchema);
 export const parsearConfig = (v: Valores) => parsear("Config", v, configSchema, (c) => c.clave);
+export const parsearMesas = (v: Valores) => parsear("Mesas", v, mesaSchema, (m) => m.id);
+export const parsearReservas = (v: Valores) => parsear("Reservas", v, reservaSchema, (r) => r.id);
+export const parsearBloqueos = (v: Valores) => parsear("Bloqueos", v, bloqueoSchema, (b) => b.id);
+
+/**
+ * Texto libre para escribir con RAW (AD-13): lo que empieza con = + - @ lleva un ' adelante para que Sheets
+ * nunca lo tome como fórmula. Fechas, horas, teléfonos e ids van como texto en columnas con formato texto.
+ */
+export function celdaSegura(v: string | number | boolean | undefined | null): string | number | boolean {
+  if (v === undefined || v === null) return "";
+  if (typeof v !== "string") return v;
+  return /^[=+\-@]/.test(v) ? `'${v}` : v;
+}
+
+/** Una Reserva en celdas, por nombre de columna (el adaptador las ordena según el encabezado real). */
+export function reservaACeldas(r: Reserva): Record<(typeof HOJAS)["Reservas"][number], string | number | boolean> {
+  return {
+    id: r.id,
+    fecha: r.fecha,
+    hora: r.hora,
+    personas: r.personas,
+    nombre: celdaSegura(r.nombre),
+    // E.164 validado: no es texto libre (y la columna tiene formato texto).
+    telefono: r.telefono,
+    email: celdaSegura(r.email),
+    idioma: r.idioma,
+    nota: celdaSegura(r.nota),
+    mesa_id: r.mesaId,
+    compartida: r.compartida,
+    forzada: r.forzada,
+    llego_en: r.llegoEn ?? "",
+    liberada_en: r.liberadaEn ?? "",
+    estado: r.estado,
+    origen: r.origen,
+    recordatorio_enviado: r.recordatorioEnviado ?? "",
+    aviso_error: celdaSegura(r.avisoError),
+    creado_en: r.creadoEn,
+    actualizado_en: r.actualizadoEn,
+  };
+}
+
+/** Columna de Reservas de cada campo que se puede cambiar. */
+export const COLUMNA_RESERVA = { estado: "estado", avisoError: "aviso_error", actualizadoEn: "actualizado_en" } as const;

@@ -10,6 +10,8 @@ vi.mock("./container", () => {
   };
 });
 
+vi.mock("./ventana", () => ({ cargarVentana: async () => null }));
+
 const { cargarSitio } = await import("./datos");
 
 describe("cargarSitio con la planilla caída", () => {
@@ -18,7 +20,7 @@ describe("cargarSitio con la planilla caída", () => {
       carta: null,
       destacado: null,
       config: CONFIG_POR_DEFECTO,
-      horarios: [],
+      ventana: null,
       reservasDisponibles: false,
     });
   });

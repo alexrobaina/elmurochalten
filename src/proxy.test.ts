@@ -51,5 +51,10 @@ describe("matcher del proxy", async () => {
     (url) => expect(coincide(url)).toBe(false),
   );
 
-  it.each(["/xyz", "/en/abc"])("pasa por el proxy: %s", (url) => expect(coincide(url)).toBe(true));
+  it.each(["/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9?f=abc", "/en/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9", "/fr/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9?f=x"])(
+    "la página de la reserva no pasa por el proxy: %s",
+    (url) => expect(coincide(url)).toBe(false),
+  );
+
+  it.each(["/xyz", "/en/abc", "/reserva", "/reserva/a/b", "/de/reserva/x"])("pasa por el proxy: %s", (url) => expect(coincide(url)).toBe(true));
 });

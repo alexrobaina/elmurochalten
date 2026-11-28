@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMetadata } from "./metadata";
+import { buildMetadata, metadataReserva } from "./metadata";
 import { structuredData } from "./structuredData";
 import { CONFIG_POR_DEFECTO } from "@/features/config/tipos";
 import type { DatosSitio } from "./datos";
@@ -21,7 +21,7 @@ describe("JSON-LD Restaurant", () => {
     carta: [{ id: "s", nombre: "Plats", veggie: false, platos: [{ id: "p", nombre: "Truite", bajada: "Trucha", precio: 60000, veggie: false }] }],
     destacado: null,
     config: { ...CONFIG_POR_DEFECTO, whatsapp: "5492962000000" },
-    horarios: [1, 2].flatMap((d) => ["19:30", "22:30"].map((hora) => ({ diaSemana: d, hora, activo: true }))),
+    ventana: { 2: { grupoGrande: false, dias: [{ fecha: "2026-11-27", estado: "libre", horas: [{ hora: "19:00", estado: "libre", compartida: false }] }] } },
     reservasDisponibles: true,
   };
 
@@ -42,5 +42,14 @@ describe("JSON-LD Restaurant", () => {
   it("sin carta no inventa un menú", () => {
     const g = structuredData("es", { ...datos, carta: null })["@graph"][0] as Record<string, unknown>;
     expect(g.hasMenu).toBeUndefined();
+  });
+});
+
+describe("página de la reserva", () => {
+  it("no se indexa, no se sigue y no manda el link firmado como referrer", () => {
+    const m = metadataReserva("es");
+    expect(m.robots).toEqual({ index: false, follow: false });
+    expect(m.referrer).toBe("no-referrer");
+    expect(m.title).toBe("Tu reserva · El Muro");
   });
 });

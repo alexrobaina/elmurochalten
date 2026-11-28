@@ -8,15 +8,23 @@ describe("config", () => {
     const c = armarConfig([
       { clave: "max_personas_reserva", valor: "10" },
       { clave: "dias_reserva_max", valor: "" },
-      { clave: "duracion_mesa_min", valor: "mucho" },
+      { clave: "tolerancia_min", valor: "mucho" },
+      { clave: "capacidad_salon", valor: "40" },
       { clave: "clave_inventada", valor: "x" },
     ]);
     expect(c.max_personas_reserva).toBe(10);
     expect(c.dias_reserva_max).toBe(30);
-    expect(c.duracion_mesa_min).toBe(105);
+    expect(c.tolerancia_min).toBe(15);
     expect(c.minutos_anticipacion_min).toBe(120);
-    expect(c.capacidad_salon).toBeNull();
     expect("clave_inventada" in c).toBe(false);
+    // Claves del modelo viejo de capacidad: ya no existen (AD-16).
+    expect("capacidad_salon" in c).toBe(false);
+    expect("duracion_mesa_min" in c).toBe(false);
+  });
+
+  it("valores por defecto de reservas: 4 personas y 15 minutos de tolerancia", () => {
+    expect(CONFIG_POR_DEFECTO.max_personas_reserva).toBe(4);
+    expect(CONFIG_POR_DEFECTO.tolerancia_min).toBe(15);
   });
 
   it("WhatsApp: E.164 sin +, con Argentina por defecto; inválido queda vacío", () => {

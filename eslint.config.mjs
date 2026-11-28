@@ -15,7 +15,7 @@ export default defineConfig([
   },
   {
     files: ["src/app/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}"],
-    ignores: ["**/*.test.ts"],
+    ignores: ["**/*.test.ts", "**/*.test-utils.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

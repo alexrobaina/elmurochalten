@@ -31,6 +31,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Todo lo que no es una página o un archivo conocido. `/`, `/en` y `/fr` (y sus server actions) no pasan por acá.
-  matcher: ["/((?!_next/|img/|en$|fr$|og\\.jpg$|favicon\\.svg$|robots\\.txt$|sitemap\\.xml$).+)"],
+  // Todo lo que no es una página o un archivo conocido. `/`, `/en` y `/fr` (y sus server actions) no pasan por acá,
+  // ni la página de la reserva de cada idioma (`/reserva/{id}`, `/en/reserva/{id}`, `/fr/reserva/{id}`).
+  matcher: ["/((?!_next/|img/|en$|fr$|reserva/[^/]+$|en/reserva/[^/]+$|fr/reserva/[^/]+$|og\\.jpg$|favicon\\.svg$|robots\\.txt$|sitemap\\.xml$).+)"],
 };

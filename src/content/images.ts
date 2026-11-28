@@ -6,6 +6,7 @@
 // La clave es el nombre del archivo en fotos/ (sin extensión). `Carta.foto` en la planilla es una de estas claves.
 import generadas from "./images.generated.json";
 import type { Idioma } from "@/lib/i18n";
+import { SITE_URL } from "@/lib/sitio";
 
 export type Origen = "el-muro" | "lenga" | "referencia";
 
@@ -144,6 +145,18 @@ export function urlPorDefecto(clave: ClaveImagen, formato: "avif" | "webp" = "we
   const anchos = variantes[clave]?.widths ?? [];
   if (!anchos.length) return "";
   return urlImagen(clave, anchos.find((w) => w >= 800) ?? anchos[anchos.length - 1], formato);
+}
+
+/** JPEG de 600 px con URL absoluta, para los mails (AD-6). undefined si la clave no está en el manifiesto. */
+export function urlFotoMail(clave: string): string | undefined {
+  if (!esClaveImagen(clave) || !variantes[clave]) return undefined;
+  return `${SITE_URL}/img/${clave}-600.jpg`;
+}
+
+/** Foto de una mesa para el widget, el ticket y la página de la reserva (de 800 px, WebP). */
+export function urlFotoMesa(clave: string | undefined): string | undefined {
+  if (!clave || !esClaveImagen(clave)) return undefined;
+  return urlPorDefecto(clave) || undefined;
 }
 
 export function hayReferencias(claves: Iterable<ClaveImagen>): boolean {

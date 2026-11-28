@@ -20,3 +20,8 @@ export const site = {
  * EL_MURO_TEMPORADAS): cada build y cada regeneración de la temporada siguiente las actualiza solas.
  */
 export const temporadas: number = Number(process.env.EL_MURO_TEMPORADAS) || new Date().getFullYear() - site.desde;
+
+/** Google Maps con la dirección de El Muro (pie, ticket y mails). */
+export const linkMapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+  `${site.nombre}, ${site.direccion.calle}, ${site.direccion.localidad}`,
+)}&center=${site.coordenadas.lat},${site.coordenadas.lng}`;

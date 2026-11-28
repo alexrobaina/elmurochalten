@@ -53,3 +53,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
 };
+
+/** Página de la reserva: con datos de una persona, nunca se indexa ni se sigue. */
+export function metadataReserva(idioma: Idioma): Metadata {
+  return { title: `${texto(idioma, "rv.t")} · ${site.nombre}`, robots: { index: false, follow: false }, referrer: "no-referrer" };
+}

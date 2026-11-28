@@ -1,4 +1,5 @@
-// Genera las fotos del sitio en AVIF + WebP en varios anchos, más un placeholder difuso (AD-17).
+// Genera las fotos del sitio en AVIF + WebP en varios anchos, más un placeholder difuso (AD-17)
+// y un JPEG de 600 px para los mails (AD-6).
 // Uso: npm run images   (lee fotos/*.jpg, escribe public/img y src/content/images.generated.json)
 // Las variantes al día no se vuelven a generar: solo las que faltan o son más viejas que su original
 // (por ejemplo, cuando la sesión real reemplaza una foto con el mismo nombre). Corre antes de cada build.
@@ -33,6 +34,9 @@ for (const archivo of archivos) {
     if (vieja(`${base}.avif`, file)) await resized().avif({ quality: 50, effort: 6, chromaSubsampling: "4:2:0" }).toFile(`${base}.avif`);
     if (vieja(`${base}.webp`, file)) await resized().webp({ quality: 72, smartSubsample: true, effort: 6 }).toFile(`${base}.webp`);
   }
+  // JPEG de 600 px para los mails (AD-6: la foto de la mesa compartida va con URL absoluta).
+  const jpg = path.join(OUT, `${id}-600.jpg`);
+  if (vieja(jpg, file)) await sharp(file).rotate().resize(Math.min(600, width)).jpeg({ quality: 78, mozjpeg: true }).toFile(jpg);
   const blur = await sharp(file).rotate().resize(24).blur(1.2).webp({ quality: 40 }).toBuffer();
   manifest[id] = { width, height, widths, blur: `data:image/webp;base64,${blur.toString("base64")}` };
   console.log(`✓ ${id} (${width}×${height}) → ${widths.join(", ")}`);

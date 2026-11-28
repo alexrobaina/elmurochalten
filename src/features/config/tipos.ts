@@ -1,8 +1,7 @@
 // Registro de configuración (AD-16): las únicas claves válidas de la hoja Config.
 export const CLAVES_CONFIG = [
-  "capacidad_salon",
-  "duracion_mesa_min",
   "max_personas_reserva",
+  "tolerancia_min",
   "dias_reserva_max",
   "minutos_anticipacion_min",
   "mail_restaurante",
@@ -20,9 +19,10 @@ export type ClaveConfig = (typeof CLAVES_CONFIG)[number];
 export type FilaConfig = { clave: string; valor: string };
 
 export type Config = {
-  capacidad_salon: number | null;
-  duracion_mesa_min: number;
+  /** Más personas → WhatsApp. Coincide con la mesa web más grande (AD-4). */
   max_personas_reserva: number;
+  /** Minutos que se guarda la mesa después de la hora (AD-5, AD-6). */
+  tolerancia_min: number;
   dias_reserva_max: number;
   minutos_anticipacion_min: number;
   mail_restaurante: string;
@@ -38,9 +38,8 @@ export type Config = {
 };
 
 export const CONFIG_POR_DEFECTO: Config = {
-  capacidad_salon: null,
-  duracion_mesa_min: 105,
-  max_personas_reserva: 8,
+  max_personas_reserva: 4,
+  tolerancia_min: 15,
   dias_reserva_max: 30,
   minutos_anticipacion_min: 120,
   mail_restaurante: "",

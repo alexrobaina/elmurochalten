@@ -12,6 +12,15 @@ const esquema = z
     GOOGLE_SERVICE_ACCOUNT_EMAIL: z.preprocess(vacioAIndefinido, z.email().optional()),
     GOOGLE_PRIVATE_KEY: texto,
     VERCEL_ENV: z.preprocess(vacioAIndefinido, z.enum(["production", "preview", "development"]).optional()),
+    // Reservas (AD-3, AD-6, AD-12): candado en Upstash, mails con Resend, firma de los links de cancelación.
+    UPSTASH_REDIS_REST_URL: z.preprocess(vacioAIndefinido, z.url().optional()),
+    UPSTASH_REDIS_REST_TOKEN: texto,
+    RESEND_API_KEY: texto,
+    /** Remitente, por ejemplo "El Muro <reservas@dominio>". */
+    MAIL_FROM: texto,
+    /** En preview, todos los mails van acá (Lenga), nunca al cliente. */
+    MAIL_REDIRECT: z.preprocess(vacioAIndefinido, z.email().optional()),
+    RESERVAS_SECRET: z.preprocess(vacioAIndefinido, z.string().min(32, "al menos 32 caracteres").optional()),
   })
   .superRefine((e, ctx) => {
     if (e.DATA_SOURCE === "sheets") {
@@ -26,6 +35,21 @@ const esquema = z
   });
 
 export type Env = z.infer<typeof esquema>;
+
+/** Entorno para el prefijo del candado (AD-12): producción y preview nunca comparten candado. */
+export const entorno = (e: Env) => (e.DATA_SOURCE === "local" ? "local" : (e.VERCEL_ENV ?? "development"));
+
+/**
+ * Lo que falta para tomar reservas con la planilla real. Sin esto el widget no escribe y ofrece WhatsApp
+ * (AD-18): mejor eso que un candado en memoria que no protege entre instancias o un mail que nunca sale.
+ */
+export function faltanParaReservar(e: Env): string[] {
+  if (e.DATA_SOURCE === "local") return [];
+  const obligatorias = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "RESEND_API_KEY", "MAIL_FROM", "RESERVAS_SECRET"] as const;
+  const faltan: string[] = obligatorias.filter((k) => !e[k]);
+  if (e.VERCEL_ENV !== "production" && !e.MAIL_REDIRECT) faltan.push("MAIL_REDIRECT");
+  return faltan;
+}
 
 export function leerEnv(fuente: Record<string, string | undefined> = process.env): Env {
   const r = esquema.safeParse(fuente);

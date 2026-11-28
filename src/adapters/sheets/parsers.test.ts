@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { filasAObjetos, parsearCarta, parsearConfig, parsearHorarios, parsearSecciones } from "./parsers";
+import { HOJAS, celdaSegura, filasAObjetos, parsearBloqueos, parsearCarta, parsearConfig, parsearHorarios, parsearMesas, parsearReservas, parsearSecciones, reservaACeldas } from "./parsers";
+import { columnasFaltantes, filaDeId, ordenarFila } from "./tabla";
 import planilla from "@/adapters/local/planilla.json";
 
 const ENC = ["id", "seccion_id", "orden", "nombre_es", "nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "precio", "foto", "veggie", "visible"];
@@ -104,5 +105,88 @@ describe("parsers de Secciones, Horarios y Config", () => {
     expect(parsearCarta(h.Carta as never).problemas).toEqual([]);
     expect(parsearHorarios(h.Horarios as never).problemas).toEqual([]);
     expect(parsearConfig(h.Config as never).problemas).toEqual([]);
+    expect(parsearMesas(h.Mesas as never).problemas).toEqual([]);
+    expect(parsearReservas(h.Reservas as never).problemas).toEqual([]);
+    expect(parsearBloqueos(h.Bloqueos as never).problemas).toEqual([]);
+  });
+});
+
+describe("parsers de Mesas, Reservas y Bloqueos", () => {
+  const MESAS = [...HOJAS.Mesas];
+  it("Mesas: ids escritos como número, casillas y reglas de min y max", () => {
+    const { filas, problemas } = parsearMesas([
+      MESAS,
+      [1, "", 1, 2, 2, false, true, true, ""],
+      ["5", "Mesa 5", 5, 3, 4, false, true, true, ""],
+      ["x", "", 9, 4, 2, false, true, true, ""],
+      ["y", "", 9, 0, 2, false, true, true, ""],
+      ["z", "", 9, 1, 8, true, true, true, ""],
+    ]);
+    expect(filas.map((m) => m.id)).toEqual(["1", "5"]);
+    expect(filas[0]).toMatchObject({ nombre: "Mesa 1", minPersonas: 2, maxPersonas: 2, compartida: false, web: true, activo: true });
+    expect(problemas.map((p) => p.fila)).toEqual([4, 5, 6]);
+    expect(problemas[2].error).toContain("foto");
+  });
+
+  it("Reservas: ida y vuelta por celdas, en el orden real de las columnas", () => {
+    const reserva = {
+      id: "01JDQ8Z6V3X9K2M4N5P6Q7R8S9",
+      fecha: "2026-11-27",
+      hora: "20:00",
+      personas: 2,
+      nombre: "=HYPERLINK(1)",
+      telefono: "+5492962123456",
+      email: "a@b.com",
+      idioma: "fr" as const,
+      nota: "-sin TACC",
+      mesaId: "1",
+      compartida: false,
+      forzada: false,
+      estado: "confirmada" as const,
+      origen: "web" as const,
+      creadoEn: "2026-11-25T12:00:00.000Z",
+      actualizadoEn: "2026-11-25T12:00:00.000Z",
+    };
+    const encabezado = [...HOJAS.Reservas].reverse();
+    const fila = ordenarFila(encabezado, reservaACeldas(reserva));
+    expect(fila[encabezado.indexOf("nombre")]).toBe("'=HYPERLINK(1)");
+    expect(fila[encabezado.indexOf("telefono")]).toBe("+5492962123456");
+    const { filas, problemas } = parsearReservas([encabezado, fila]);
+    expect(problemas).toEqual([]);
+    expect(filas[0]).toMatchObject({ ...reserva, nombre: "=HYPERLINK(1)", nota: "-sin TACC" });
+    expect(filaDeId([encabezado, ["x"], fila], reserva.id)).toBe(3);
+  });
+
+  it("Reservas sin las columnas nuevas: se leen igual y quedan en Filas con problemas hasta migrar", () => {
+    const viejas = HOJAS.Reservas.filter((c) => !["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"].includes(c));
+    const fila = viejas.map((c) => ({ id: "R1", fecha: "2026-11-27", hora: "20:00", personas: 2, nombre: "A", telefono: "+541", email: "a@b.c", idioma: "es", estado: "confirmada", origen: "web" })[c as "id"] ?? "");
+    const { filas, problemas } = parsearReservas([viejas, fila]);
+    expect(filas).toHaveLength(1);
+    expect(problemas[0].error).toMatch(/faltan columnas nuevas: mesa_id.*--migrar/);
+    expect(columnasFaltantes("Reservas", viejas)).toEqual(["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"]);
+  });
+
+  it("Bloqueos: días enteros u horas; estado por defecto activo", () => {
+    const { filas, problemas } = parsearBloqueos([
+      [...HOJAS.Bloqueos],
+      ["B1", "2026-12-01", "2026-12-01", "", "", "Feriado", "", "", ""],
+      ["B2", "2026-12-02", "2026-12-02", 0.75, "19:00", "", "anulado", "", ""],
+      ["B3", "2026-12-05", "2026-12-04", "", "", "", "activo", "", ""],
+      ["B4", "2026-12-06", "2026-12-06", "20:00", "19:00", "", "activo", "", ""],
+      ["B5", "2026-12-07", "2026-12-07", "19:00", "19:00", "", "activo", "", ""],
+    ]);
+    expect(filas).toEqual([
+      expect.objectContaining({ id: "B1", estado: "activo", horaDesde: undefined }),
+      expect.objectContaining({ id: "B2", estado: "anulado", horaDesde: "18:00", horaHasta: "19:00" }),
+    ]);
+    expect(problemas.map((p) => p.fila)).toEqual([4, 5, 6]);
+    expect(problemas[1].error).toContain("hora_desde < hora_hasta");
+  });
+
+  it("celdaSegura: solo el texto que empieza con = + - @", () => {
+    expect(celdaSegura("@x")).toBe("'@x");
+    expect(celdaSegura("Lucía")).toBe("Lucía");
+    expect(celdaSegura(3)).toBe(3);
+    expect(celdaSegura(undefined)).toBe("");
   });
 });

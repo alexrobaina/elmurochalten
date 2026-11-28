@@ -1,6 +1,7 @@
 import { dictionaries, type ClaveTexto, type T } from "@/content/dictionaries";
+import { linkMapa, site } from "@/content/site";
 import { reservar } from "@/app/acciones";
-import { linkGrupoWhatsapp, linkWhatsapp } from "@/features/reservas/whatsapp";
+import { linkWhatsapp } from "@/features/reservas/whatsapp";
 import type { DatosSitio } from "@/lib/datos";
 import { enfasis } from "@/lib/enfasis";
 import { LOCALE, type Idioma } from "@/lib/i18n";
@@ -8,9 +9,12 @@ import { WidgetReserva, type TextosWidget } from "./WidgetReserva";
 
 export function Reservas({ idioma, t, datos }: { idioma: Idioma; t: T; datos: DatosSitio }) {
   const { config } = datos;
-  // Al widget le llegan solo sus textos, ya en el idioma de la página.
+  // Al widget le llegan solo sus textos, ya en el idioma de la página y con las cifras de Config puestas.
+  const vars = { max: config.max_personas_reserva, tolerancia_min: config.tolerancia_min };
   const textos = Object.fromEntries(
-    Object.entries(dictionaries[idioma]).filter(([k]) => /^(w|e|t)\./.test(k)).map(([k]) => [k, t(k as ClaveTexto, { max: config.max_personas_reserva })]),
+    Object.keys(dictionaries[idioma])
+      .filter((k) => /^(w|e|t|wa)\./.test(k))
+      .map((k) => [k, t(k as ClaveTexto, vars)]),
   ) as TextosWidget;
   return (
     <section className="reserve" id="reservar">
@@ -22,7 +26,7 @@ export function Reservas({ idioma, t, datos }: { idioma: Idioma; t: T; datos: Da
           <div className="res-list">
             <div>
               <span>{t("r.a")}</span>
-              <span>{t("r.av")}</span>
+              <span>{t("r.av", vars)}</span>
             </div>
             <div>
               <span>{t("r.b")}</span>
@@ -34,32 +38,38 @@ export function Reservas({ idioma, t, datos }: { idioma: Idioma; t: T; datos: Da
             </div>
           </div>
         </div>
-        <div className="widget" id="widget">
-          {datos.reservasDisponibles ? (
-          <WidgetReserva
-            idioma={idioma}
-            locale={LOCALE[idioma]}
-            horarios={datos.horarios}
-            config={{
-              capacidad_salon: config.capacidad_salon,
-              max_personas_reserva: config.max_personas_reserva,
-              dias_reserva_max: config.dias_reserva_max,
-              minutos_anticipacion_min: config.minutos_anticipacion_min,
-            }}
-            linkGrupo={linkGrupoWhatsapp(config.whatsapp, config.max_personas_reserva, idioma)}
-            textos={textos}
-            accion={reservar}
-          />
-          ) : (
-            // Sin Horarios ni Config no se puede armar el widget: la salida es WhatsApp (AD-18).
-            <div className="ticket" role="status">
-              <h3>{t("t.title")}</h3>
-              <p>{t("e.servicio_no_disponible")}</p>
-              <a className="btn btn-wa" href={linkWhatsapp(config.whatsapp, t("wa.simple"))} target="_blank" rel="noopener">
-                {t("t.wa")} <span className="arr" aria-hidden="true">→</span>
-              </a>
-            </div>
-          )}
+        <div className="res-col">
+          <div className="widget" id="widget">
+            {datos.reservasDisponibles && datos.ventana ? (
+              <WidgetReserva
+                idioma={idioma}
+                locale={LOCALE[idioma]}
+                ventana={datos.ventana}
+                config={{
+                  max_personas_reserva: config.max_personas_reserva,
+                  dias_reserva_max: config.dias_reserva_max,
+                  minutos_anticipacion_min: config.minutos_anticipacion_min,
+                  tolerancia_min: config.tolerancia_min,
+                }}
+                whatsapp={config.whatsapp}
+                mapa={linkMapa}
+                direccion={`${site.nombre}, ${site.direccion.calle}, ${site.direccion.localidad}`}
+                textos={textos}
+                accion={reservar}
+              />
+            ) : (
+              // Sin Horarios, Mesas o Config no se puede armar el widget: la salida es WhatsApp (AD-18).
+              <div className="ticket ticket-wa" role="status">
+                <h3>{t("t.title")}</h3>
+                <p>{t("e.servicio_no_disponible")}</p>
+                <a className="btn btn-wa" href={linkWhatsapp(config.whatsapp, t("wa.simple"))} target="_blank" rel="noopener">
+                  {t("t.wa")}
+                  <span className="sr-only"> {t("w.abreWa")}</span>
+                </a>
+              </div>
+            )}
+          </div>
+          <p className="res-mediodia">{t("r.mediodia")}</p>
         </div>
       </div>
     </section>

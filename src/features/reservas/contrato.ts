@@ -1,13 +1,12 @@
-// Borde entre la interfaz y las reservas (AD-15). Lo usan el widget, la server action
-// y, más adelante, el servicio de reservas con candado (spec de reservas).
+// Borde entre la interfaz y las reservas (AD-15). Lo usan el widget, la server action y el servicio.
 // Este archivo no importa nada de servidor: el widget lo usa en el navegador.
-import { diaSemana, fechaEnChalten, instante, sumarDias, sumarMinutos } from "@/lib/fechas";
+import { fechaEnChalten, instante, sumarDias, sumarMinutos } from "@/lib/fechas";
 import type { Idioma } from "@/lib/i18n";
-import { falla, ok, type Resultado } from "@/lib/resultado";
 import type { Config } from "@/features/config/tipos";
 
 export const CODIGOS_ERROR = [
   "sin_cupo",
+  "solo_compartida",
   "fuera_de_ventana",
   "grupo_grande",
   "datos_invalidos",
@@ -27,40 +26,69 @@ export type EntradaReserva = {
   hora: string;
   personas: number;
   nombre: string;
-  /** E.164 (país por defecto AR). */
+  /** E.164. */
   telefono: string;
   email: string;
   idioma: Idioma;
   nota?: string;
+  /** FALSE por defecto: nadie se sienta en una compartida sin haberlo aceptado. */
+  acepta_compartida: boolean;
 };
 
 export type ResumenReserva = Pick<EntradaReserva, "fecha" | "hora" | "personas" | "nombre" | "nota">;
 
+/** Lo que el sitio público sabe de una reserva confirmada: nunca el número de mesa (AD-4, AD-6). */
+export type ReservaTicket = {
+  id: string;
+  fecha: string;
+  hora: string;
+  personas: number;
+  nombre: string;
+  email: string;
+  idioma: Idioma;
+  compartida: boolean;
+  /** URL de la foto de la mesa compartida. */
+  foto?: string;
+  /** Página de la reserva, con firma (linkCancelacion). */
+  linkCancelacion: string;
+};
+
+// Ventana del widget (AD-15): por cada día, su estado y el de cada horario, para unas personas.
+export type EstadoDia = "libre" | "compartida" | "completo" | "cerrado" | "no_abre";
+export type EstadoHora = "libre" | "compartida" | "completo" | "bloqueada" | "pasada";
+export type HoraVentana = { hora: string; estado: EstadoHora; compartida: boolean };
+/** `foto`: clave del manifiesto (en el servicio) o URL (en el widget) de la mesa compartida. */
+export type DiaVentana = { fecha: string; estado: EstadoDia; horas: HoraVentana[]; foto?: string };
+/** `grupoGrande`: ninguna mesa web activa admite a esas personas (sale por WhatsApp). */
+export type VentanaPersonas = { grupoGrande: boolean; dias: DiaVentana[] };
+/** De 1 a `max_personas_reserva` personas: el widget no vuelve al servidor al cambiar las personas. */
+export type VentanaPorPersonas = Record<number, VentanaPersonas>;
+
 /** Lo que devuelve la server action del widget. */
 export type EstadoReserva =
   | { estado: "inicial" }
-  | { estado: "confirmada"; reserva: ResumenReserva }
+  | { estado: "confirmada"; reserva: ReservaTicket }
   | {
       estado: "error";
       error: CodigoError;
-      /** Con servicio_no_disponible o grupo_grande: link wa.me con la reserva escrita. */
+      /** Con servicio_no_disponible, grupo_grande u ocupado_reintentar: link wa.me con la reserva escrita. */
       whatsapp?: string;
       reserva?: ResumenReserva;
       /** Campos con problemas (datos_invalidos). */
       campos?: string[];
       /** Lo que escribió la persona, para no perderlo al volver a mostrar el formulario. */
       valores?: Record<string, string>;
+      /** Ventana recalculada con la lectura del candado (sin_cupo, solo_compartida, fuera_de_ventana). */
+      ventana?: VentanaPorPersonas;
+      /** solo_compartida: URL de la foto de la mesa. */
+      foto?: string;
     };
 
-export type ConfigReservas = Pick<
-  Config,
-  "capacidad_salon" | "max_personas_reserva" | "dias_reserva_max" | "minutos_anticipacion_min"
->;
-
-export type ContextoDisponibilidad = { horarios: Horario[]; config: ConfigReservas; ahora: Date };
+export type ConfigReservas = Pick<Config, "max_personas_reserva" | "dias_reserva_max" | "minutos_anticipacion_min" | "tolerancia_min">;
+type ConfigVentana = Pick<ConfigReservas, "dias_reserva_max" | "minutos_anticipacion_min">;
 
 /** Días que ofrece el widget: de hoy + minutos_anticipacion_min a hoy + dias_reserva_max. */
-export function ventanaReserva(ahora: Date, config: ConfigReservas): { desde: string; hasta: string } {
+export function ventanaReserva(ahora: Date, config: ConfigVentana): { desde: string; hasta: string } {
   const hoy = fechaEnChalten(ahora);
   return {
     desde: fechaEnChalten(sumarMinutos(ahora, config.minutos_anticipacion_min)),
@@ -73,21 +101,42 @@ export function horasDelDia(horarios: Horario[], dia: number): string[] {
   return [...new Set(horarios.filter((h) => h.activo && h.diaSemana === dia).map((h) => h.hora))].sort();
 }
 
+/** Una hora dentro de la anticipación ya no se reserva online: "vení directo". */
+export function esPasada(fecha: string, hora: string, ahora: Date, config: Pick<ConfigReservas, "minutos_anticipacion_min">): boolean {
+  return instante(fecha, hora).getTime() < sumarMinutos(ahora, config.minutos_anticipacion_min).getTime();
+}
+
 /**
- * consultarDisponibilidad(fecha, personas): los horarios con lugar.
- * Por ahora sale solo de Horarios y Config; el spec de reservas suma la ocupación (AD-4) y los bloqueos.
+ * Estado del día a partir de sus horas. Sin horas: no abre. Cuentan las horas que todavía se pueden reservar:
+ * si alguna está libre, libre; si no, compartida; si todas están bloqueadas, cerrado; si no, completo.
+ * Un día con todas sus horas pasadas devuelve null: sale de la tira.
  */
-export function consultarDisponibilidad(
-  fecha: string,
-  personas: number,
-  { horarios, config, ahora }: ContextoDisponibilidad,
-): Resultado<string[], CodigoError> {
-  if (!Number.isInteger(personas) || personas < 1) return falla("datos_invalidos");
-  if (personas > config.max_personas_reserva) return falla("grupo_grande");
+export function estadoDelDia(horas: HoraVentana[]): EstadoDia | null {
+  if (horas.length === 0) return "no_abre";
+  const vigentes = horas.filter((h) => h.estado !== "pasada");
+  if (vigentes.length === 0) return null;
+  if (vigentes.some((h) => h.estado === "libre")) return "libre";
+  if (vigentes.some((h) => h.estado === "compartida")) return "compartida";
+  if (vigentes.every((h) => h.estado === "bloqueada")) return "cerrado";
+  return "completo";
+}
+
+/**
+ * La ventana se calcula en el servidor y la página puede servirse un rato después. El navegador vuelve a aplicar
+ * solo lo que depende del reloj, con las mismas funciones: saca los días fuera de la ventana, marca "pasada" la
+ * hora que entró en la anticipación y recalcula el estado del día.
+ */
+export function ajustarVentana(v: VentanaPersonas, ahora: Date, config: ConfigVentana): VentanaPersonas {
   const { desde, hasta } = ventanaReserva(ahora, config);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return falla("datos_invalidos");
-  if (fecha < desde || fecha > hasta) return falla("fuera_de_ventana");
-  if (config.capacidad_salon !== null && personas > config.capacidad_salon) return falla("sin_cupo");
-  const limite = sumarMinutos(ahora, config.minutos_anticipacion_min).getTime();
-  return ok(horasDelDia(horarios, diaSemana(fecha)).filter((h) => instante(fecha, h).getTime() >= limite));
+  const dias: DiaVentana[] = [];
+  for (const d of v.dias) {
+    if (d.fecha < desde || d.fecha > hasta) continue;
+    const horas = d.horas.map((h) =>
+      h.estado !== "pasada" && esPasada(d.fecha, h.hora, ahora, config) ? { ...h, estado: "pasada" as const, compartida: false } : h,
+    );
+    const estado = estadoDelDia(horas);
+    if (estado === null) continue;
+    dias.push({ ...d, estado, horas });
+  }
+  return { grupoGrande: v.grupoGrande, dias };
 }

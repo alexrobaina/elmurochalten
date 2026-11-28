@@ -1,10 +1,16 @@
 // Plantilla de la planilla de El Muro (ver docs/planilla.md).
-// Uso: npm run planilla
+// Uso: npm run planilla            (planilla nueva)
+//      npm run planilla -- --migrar (planilla que ya tiene datos)
 // Escribe en scripts/plantilla-planilla/salida/:
-//   - un CSV por hoja (Secciones, Carta, Horarios y Config con la carta real del PDF; Reservas y Bloqueos vacías);
+//   - un CSV por hoja (Secciones, Carta, Horarios, Mesas y Config con los datos de lanzamiento; Reservas y
+//     Bloqueos vacías);
 //   - crear-planilla.gs: Apps Script que arma todas las hojas con encabezados, formatos, casillas,
 //     validaciones, protecciones y los datos de ejemplo. Se pega en Extensiones → Apps Script de una
 //     planilla nueva y se corre `crearPlanilla` una vez.
+//   - con --migrar, migrar-planilla.gs: Apps Script idempotente (AD-2) para una planilla en uso. Suma las hojas
+//     y columnas que falten con sus formatos, casillas y validaciones, actualiza el desplegable de Config.clave,
+//     agrega al final las claves de Config que falten (vacías = valor por defecto) y nunca toca filas existentes.
+//     Se puede correr las veces que haga falta.
 // Las columnas salen de src/adapters/sheets/parsers.ts (HOJAS) y los datos de src/adapters/local/planilla.json.
 import fs from "node:fs";
 import path from "node:path";
@@ -36,9 +42,9 @@ for (const [hoja, columnas] of Object.entries(HOJAS)) {
 }
 
 // Formato por columna: texto (@), entero (0), casilla (checkbox).
-const TEXTO = new Set(["id", "seccion_id", "fecha", "hora", "telefono", "desde", "hasta", "hora_desde", "hora_hasta", "creado_en", "actualizado_en", "recordatorio_enviado", "clave", "valor", "foto", "email", "idioma", "estado", "origen"]);
-const ENTERO = new Set(["orden", "precio", "personas", "dia_semana"]);
-const CASILLA = new Set(["visible", "veggie", "activo"]);
+const TEXTO = new Set(["id", "seccion_id", "fecha", "hora", "telefono", "desde", "hasta", "hora_desde", "hora_hasta", "creado_en", "actualizado_en", "recordatorio_enviado", "clave", "valor", "foto", "email", "idioma", "estado", "origen", "mesa_id", "llego_en", "liberada_en", "creado_por"]);
+const ENTERO = new Set(["orden", "precio", "personas", "dia_semana", "min_personas", "max_personas"]);
+const CASILLA = new Set(["visible", "veggie", "activo", "compartida", "web", "forzada"]);
 const formatos = Object.fromEntries(
   Object.entries(HOJAS).map(([h, cols]) => [h, cols.map((c) => (CASILLA.has(c) ? "casilla" : ENTERO.has(c) ? "entero" : TEXTO.has(c) ? "texto" : "libre"))]),
 );
@@ -59,6 +65,32 @@ function letra(n) {
   return s;
 }
 
+// Formato, casillas y validaciones de una columna (filas 2 a "filas"). Con "casillasConValor" en false las
+// casillas se marcan solo con su validación, sin escribir FALSE: así una migración no cambia ningún valor.
+function prepararColumna(ss, sh, nombre, c, n, filas, casillasConValor) {
+  const f = FORMATOS[nombre][HOJAS[nombre].indexOf(c)];
+  const r = sh.getRange(2, n, filas - 1, 1);
+  if (f === "texto") r.setNumberFormat("@");
+  if (f === "entero") r.setNumberFormat("0").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(c === "min_personas" ? 1 : 0).setAllowInvalid(false).setHelpText("Número entero, sin $ ni puntos").build());
+  if (f === "casilla") {
+    if (casillasConValor) r.insertCheckboxes();
+    else r.setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+  }
+  if (c === "dia_semana") r.setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(1, 7).setAllowInvalid(false).setHelpText("1 = lunes … 7 = domingo").build());
+  if (nombre === "Horarios" && c === "hora") r.setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=REGEXMATCH(TO_TEXT(' + letra(n) + '2), "^([01][0-9]|2[0-3]):[0-5][0-9]$")').setAllowInvalid(false).setHelpText("Hora HH:mm, por ejemplo 20:30").build());
+  if ((nombre === "Carta" || nombre === "Mesas") && c === "foto") r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(FOTOS, true).setAllowInvalid(false).build());
+  if (nombre === "Carta" && c === "seccion_id") {
+    const colId = letra(HOJAS.Secciones.indexOf("id") + 1);
+    r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange("Secciones!" + colId + "2:" + colId), true).setAllowInvalid(false).build());
+  }
+  if (nombre === "Config" && c === "clave") r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(CLAVES_CONFIG, true).setAllowInvalid(false).build());
+}
+
+function proteger(sh, nombre) {
+  if (SOLO_APP.indexOf(nombre) < 0 || sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) return;
+  sh.protect().setDescription("Solo escribe la web (AD-2)").setWarningOnly(true);
+}
+
 function crearPlanilla() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   // Nunca pisar datos reales (Reservas incluida): solo se arma sobre hojas nuevas o vacías.
@@ -75,27 +107,10 @@ function crearPlanilla() {
     if (sh.getMaxRows() < filas) sh.insertRowsAfter(sh.getMaxRows(), filas - sh.getMaxRows());
     sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#E5DAC3");
     sh.setFrozenRows(1);
-    FORMATOS[nombre].forEach(function (f, i) {
-      const r = sh.getRange(2, i + 1, filas - 1, 1);
-      if (f === "texto") r.setNumberFormat("@");
-      if (f === "entero") r.setNumberFormat("0").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).setHelpText("Número entero, sin $ ni puntos").build());
-      if (f === "casilla") r.insertCheckboxes();
-    });
-    const col = function (c) { return sh.getRange(2, cols.indexOf(c) + 1, filas - 1, 1); };
-    if (cols.indexOf("dia_semana") >= 0) col("dia_semana").setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(1, 7).setAllowInvalid(false).setHelpText("1 = lunes … 7 = domingo").build());
-    if (nombre === "Horarios") col("hora").setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=REGEXMATCH(TO_TEXT(' + letra(cols.indexOf("hora") + 1) + '2), "^([01][0-9]|2[0-3]):[0-5][0-9]$")').setAllowInvalid(false).setHelpText("Hora HH:mm, por ejemplo 20:30").build());
-    if (nombre === "Carta") {
-      col("foto").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(FOTOS, true).setAllowInvalid(false).build());
-      const colId = letra(HOJAS.Secciones.indexOf("id") + 1);
-      col("seccion_id").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange("Secciones!" + colId + "2:" + colId), true).setAllowInvalid(false).build());
-    }
-    if (nombre === "Config") col("clave").setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(CLAVES_CONFIG, true).setAllowInvalid(false).build());
+    cols.forEach(function (c, i) { prepararColumna(ss, sh, nombre, c, i + 1, filas, true); });
     const datos = (DATOS[nombre] || []).slice(1);
     if (datos.length) sh.getRange(2, 1, datos.length, cols.length).setValues(datos.map(function (f) { return f.map(function (v) { return v === null ? "" : v; }); }));
-    if (SOLO_APP.indexOf(nombre) >= 0) {
-      const p = sh.protect().setDescription("Solo escribe la web (AD-2)");
-      p.setWarningOnly(true);
-    }
+    proteger(sh, nombre);
     sh.autoResizeColumns(1, cols.length);
   });
   const sobrante = ss.getSheetByName("Hoja 1") || ss.getSheetByName("Sheet1");
@@ -104,3 +119,65 @@ function crearPlanilla() {
 `;
 fs.writeFileSync(path.join(salida, "crear-planilla.gs"), gs);
 console.log(`✓ ${Object.keys(HOJAS).length} hojas → ${path.relative(raiz, salida)}/ (CSV + crear-planilla.gs)`);
+
+if (process.argv.includes("--migrar")) {
+  // Mismo archivo base (constantes y helpers) más migrarPlanilla(). Idempotente: la segunda corrida no cambia nada.
+  const migrar = gs.replace("// Arma la planilla de El Muro: Extensiones → Apps Script, pegar este archivo y ejecutar crearPlanilla().", "// Migra una planilla en uso: Extensiones → Apps Script, pegar este archivo y ejecutar migrarPlanilla().\n// Se puede correr las veces que haga falta: nunca toca filas existentes.") + `
+function migrarPlanilla() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const hecho = [];
+  Object.keys(HOJAS).forEach(function (nombre) {
+    const cols = HOJAS[nombre];
+    let sh = ss.getSheetByName(nombre);
+    if (!sh) {
+      // Hoja nueva (por ejemplo Mesas): encabezado, formatos y los datos de lanzamiento.
+      sh = ss.insertSheet(nombre);
+      const filas = Math.max(1000, (DATOS[nombre] || []).length + 200);
+      if (sh.getMaxRows() < filas) sh.insertRowsAfter(sh.getMaxRows(), filas - sh.getMaxRows());
+      sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight("bold").setBackground("#E5DAC3");
+      sh.setFrozenRows(1);
+      cols.forEach(function (c, i) { prepararColumna(ss, sh, nombre, c, i + 1, filas, true); });
+      const datos = (DATOS[nombre] || []).slice(1);
+      if (datos.length) sh.getRange(2, 1, datos.length, cols.length).setValues(datos.map(function (f) { return f.map(function (v) { return v === null ? "" : v; }); }));
+      proteger(sh, nombre);
+      hecho.push("hoja " + nombre);
+      return;
+    }
+    // Hoja existente: solo se suman al final las columnas que faltan, con su formato.
+    const ultima = Math.max(sh.getLastColumn(), 1);
+    const encabezado = sh.getRange(1, 1, 1, ultima).getValues()[0].map(function (v) { return String(v).trim().toLowerCase(); });
+    // Una hoja con solo el encabezado (getMaxRows() = 1) no tiene filas para formatear: se le suman filas vacías.
+    if (sh.getMaxRows() < 2) sh.insertRowsAfter(sh.getMaxRows(), 999);
+    const filas = sh.getMaxRows();
+    let siguiente = encabezado.filter(function (v) { return v !== ""; }).length ? ultima + 1 : 1;
+    cols.forEach(function (c) {
+      if (encabezado.indexOf(c) >= 0) return;
+      if (sh.getMaxColumns() < siguiente) sh.insertColumnsAfter(sh.getMaxColumns(), siguiente - sh.getMaxColumns());
+      sh.getRange(1, siguiente).setValue(c).setFontWeight("bold").setBackground("#E5DAC3");
+      prepararColumna(ss, sh, nombre, c, siguiente, filas, false);
+      hecho.push(nombre + "." + c);
+      siguiente++;
+    });
+    if (nombre === "Config") {
+      const colClave = encabezado.indexOf("clave") + 1;
+      if (colClave > 0) {
+        prepararColumna(ss, sh, nombre, "clave", colClave, filas, false);
+        const presentes = sh.getLastRow() > 1 ? sh.getRange(2, colClave, sh.getLastRow() - 1, 1).getValues().map(function (f) { return String(f[0]).trim(); }) : [];
+        CLAVES_CONFIG.forEach(function (k) {
+          if (presentes.indexOf(k) >= 0) return;
+          sh.getRange(sh.getLastRow() + 1, colClave).setValue(k);
+          hecho.push("Config." + k);
+        });
+        // Claves que ya no existen (por ejemplo capacidad_salon y duracion_mesa_min): no se tocan, se avisan.
+        const obsoletas = presentes.filter(function (k) { return k !== "" && CLAVES_CONFIG.indexOf(k) < 0; });
+        if (obsoletas.length) Logger.log("Config: borrar a mano: " + obsoletas.join(", "));
+      }
+    }
+    proteger(sh, nombre);
+  });
+  Logger.log(hecho.length ? "Migrado: " + hecho.join(", ") : "La planilla ya estaba al día.");
+}
+`;
+  fs.writeFileSync(path.join(salida, "migrar-planilla.gs"), migrar);
+  console.log(`✓ migrar-planilla.gs → ${path.relative(raiz, salida)}/`);
+}
