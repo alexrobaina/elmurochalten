@@ -8,7 +8,7 @@ export function Portada({ idioma, t }: { idioma: Idioma; t: T }) {
     <section className="hero" id="hero" aria-label={t("h.aria")}>
       <div className="hero-frame" id="heroFrame">
         <div className="hero-move" id="heroMove">
-          <Foto clave="salon" idioma={idioma} sizes="100vw" className="hero-img" id="heroImg" prioridad />
+          <Foto clave="fachada" idioma={idioma} sizes="100vw" className="hero-img" id="heroImg" prioridad />
         </div>
         <div className="hero-shade" />
       </div>

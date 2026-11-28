@@ -47,7 +47,7 @@ export function metadataNoEncontrada(idioma: Idioma): Metadata {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0E211A",
+  themeColor: "#2E1E15",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,

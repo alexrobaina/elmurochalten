@@ -93,21 +93,17 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
       if (hero) on(hero, "mousemove", (e: MouseEvent) => { mx((e.clientX / innerWidth - 0.5) * -26); my((e.clientY / innerHeight - 0.5) * -18); });
     }
 
-    // Manifiesto: las palabras se encienden y las fotos se abren al leer.
-    const tl = G.timeline({ scrollTrigger: { trigger: "#mtext", start: "top 80%", end: "bottom 40%", scrub: true } });
-    tl.fromTo("#mtext .mw", { opacity: 0.14 }, { opacity: 1, stagger: 0.1, ease: "none" }, 0);
-    tl.fromTo("#mtext .pill", { width: 0 }, { width: "1.9em", stagger: 0.6, ease: "power2.out", duration: 1 }, 0);
+    // La casa: el arco del logo se dibuja una sola vez al llegar a la sección.
+    G.fromTo("#historia .casa-arco path", { strokeDashoffset: 200 }, { strokeDashoffset: 0, duration: 1.6, ease: "power2.inOut", stagger: 0.15, scrollTrigger: { trigger: "#historia", start: "top 70%" } });
 
     // Un día: horizontal en escritorio, con el sol que cruza.
     mm.add("(min-width: 901px)", () => {
       const track = $("#dayTrack")!;
-      const orb = $("#orb")!;
+      const dia = $("#dia")!;
       const prog = $("#dayProgress")!;
       const bar = $("#dayProgress i")!;
-      orb.style.display = "block";
       prog.style.display = "block";
       const dist = () => track.scrollWidth - innerWidth;
-      const orbColor = G.utils.interpolate(["#F6D2A6", "#FFF1D6", "#F2A35E", "#E8E4D6"]);
       const h = G.to(track, {
         x: () => -dist(),
         ease: "none",
@@ -119,19 +115,20 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
           invalidateOnRefresh: true,
           onUpdate: (self) => {
             const p = self.progress;
-            G.set(orb, { left: 34 + 58 * p + "%", top: 14 - Math.sin(p * Math.PI) * 7 + "%", backgroundColor: orbColor(p), boxShadow: "0 0 70px 24px " + (p > 0.8 ? "rgba(232,228,214,.25)" : "rgba(246,190,130,.35)") });
             G.set(bar, { scaleX: p });
+            // En la cena (último panel, madera oscura) el título y la línea de horas pasan a claro.
+            dia.classList.toggle("is-night", p > 0.84);
           },
         },
       });
       $$(".panel").forEach((pnl, k) => {
-        G.fromTo(pnl.querySelector(".pmedia img"), { xPercent: -6 }, { xPercent: 6, ease: "none", scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left right", end: "right left", scrub: true } });
+        G.fromTo(pnl.querySelector(".pmedia img"), { xPercent: -3 }, { xPercent: 3, ease: "none", scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left right", end: "right left", scrub: true } });
         if (k === 0) return;
-        G.from(pnl.querySelectorAll(".ptime, .plabel, h3, .pcopy p"), { y: 60, autoAlpha: 0, stagger: 0.08, ease: "expo.out", duration: 1.2, scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left 65%", toggleActions: "play none none reverse" } });
+        G.from(pnl.querySelectorAll(".sol, .ptime, .plabel, h3, .pcopy p"), { y: 36, autoAlpha: 0, stagger: 0.08, ease: "expo.out", duration: 1.2, scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left 65%", toggleActions: "play none none reverse" } });
       });
       return () => {
-        orb.style.display = "none";
         prog.style.display = "none";
+        dia.classList.remove("is-night");
       };
     });
     mm.add("(max-width: 900px)", () => {
@@ -150,20 +147,19 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
       G.from("#featureTitle", { yPercent: 50, autoAlpha: 0, duration: 1.5, ease: "expo.out", scrollTrigger: { trigger: "#feature", start: "top 45%" } });
     }
 
-    // El lugar: el arco se abre a pantalla completa.
-    const ptl = G.timeline({ scrollTrigger: { trigger: "#placePin", start: "top top", end: "+=110%", pin: true, scrub: 1 } });
-    ptl.fromTo("#arch", { clipPath: "inset(14% 34% 0% 34% round 600px 600px 0px 0px)" }, { clipPath: "inset(0% 0% 0% 0% round 0px 0px 0px 0px)", ease: "power2.inOut" }, 0)
-      .fromTo("#arch img", { scale: 1.25 }, { scale: 1, ease: "power2.inOut" }, 0)
-      .fromTo(".place-words span", { y: 0, autoAlpha: 0.9 }, { y: -80, autoAlpha: 0, stagger: 0.05 }, 0)
-      .from(".place-title", { y: 60, autoAlpha: 0, ease: "power2.out", duration: 0.5 }, 0.45);
+    // El lugar: las postales entran de a una, una sola vez (el carrusel se mueve solo con la mano).
+    G.from(".postal", { x: 60, autoAlpha: 0, stagger: 0.09, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".carrusel", start: "top 78%" } });
+    G.from(".lugar-head > *",{ y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".lugar-head", start: "top 80%" } });
     $$(".countup").forEach((el) => {
       const o = { v: 0 };
       G.to(o, { v: Number(el.dataset.to), duration: 1.8, ease: "power2.out", scrollTrigger: { trigger: el, start: "top 85%" }, onUpdate: () => { el.textContent = String(Math.round(o.v)); } });
     });
 
     // Montaña.
-    G.fromTo("#bigMarquee", { xPercent: 0 }, { xPercent: -45, ease: "none", scrollTrigger: { trigger: "#mountain", start: "top bottom", end: "bottom top", scrub: true } });
-    G.fromTo("#mountainImg", { yPercent: -8 }, { yPercent: 8, ease: "none", scrollTrigger: { trigger: "#mountain", start: "top bottom", end: "bottom top", scrub: true } });
+    // Dónde estamos: la foto se mueve apenas dentro del marco y las tablas del cartel se acomodan con un vaivén.
+    G.fromTo("#mountainImg", { yPercent: -4 }, { yPercent: 4, ease: "none", scrollTrigger: { trigger: "#mountain", start: "top bottom", end: "bottom top", scrub: true } });
+    G.from(".tabla", { rotate: (k: number) => (k === 0 ? -16 : 14), autoAlpha: 0, stagger: 0.18, duration: 1.4, ease: "elastic.out(1, .45)", scrollTrigger: { trigger: ".cartel", start: "top 85%" } });
+    G.from(".donde-texto > *", { y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".donde", start: "top 75%" } });
 
     // Reservas y pie.
     G.from(".res-title", { yPercent: 30, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: "#reservar", start: "top 70%" } });
@@ -193,24 +189,33 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
     const ocultarCursor = (h: boolean) => { oculto = h; G.to(cursor, { scale: h ? 0 : 1, duration: 0.3 }); };
     on(window, "mousemove", (e: MouseEvent) => { cx(e.clientX); cy(e.clientY); px?.(e.clientX); py?.(e.clientY); }, { passive: true });
     on(document, "mouseover", (e: MouseEvent) => {
-      const el = (e.target as Element).closest<HTMLElement>("[data-cursor], .pmedia, .arch, .feature");
+      const el = (e.target as Element).closest<HTMLElement>("[data-cursor], .pmedia, .feature");
       if (el && !oculto) { cursor.classList.add("big"); label.textContent = el.dataset.cursor || verLabel; }
       else cursor.classList.remove("big");
     });
-    $$(".dish.has-photo").forEach((d) => {
-      on(d, "mouseenter", () => {
-        if (!peek || !peekImg) return;
-        const src = d.dataset.img!;
-        if (peekImg.getAttribute("src") !== src) peekImg.setAttribute("src", src);
-        if (peekRef) peekRef.hidden = d.dataset.origen !== "referencia";
-        G.to(peek, { autoAlpha: 1, scale: 1, rotate: Math.random() * 6 - 3, duration: 0.5, ease: "power3.out", overwrite: "auto" });
-        ocultarCursor(true);
-      });
-      on(d, "mouseleave", () => {
-        if (peek) G.to(peek, { autoAlpha: 0, scale: 0.85, duration: 0.35, ease: "power2.out", overwrite: "auto" });
+    // Vista previa de la carta: aparece al mover el mouse sobre un plato y se va al scrollear.
+    // En pantallas angostas los platos ocupan todo el ancho y el puntero siempre queda encima de uno:
+    // ahí no hay vista previa y se ven las miniaturas, como en el teléfono.
+    let platoActual: HTMLElement | null = null;
+    const mostrarPlato = (d: HTMLElement | null) => {
+      if (d === platoActual || !peek || !peekImg) return;
+      platoActual = d;
+      if (!d) {
+        G.to(peek, { autoAlpha: 0, scale: 0.85, duration: 0.35, ease: "power2.out", overwrite: "auto" });
         ocultarCursor(false);
-      });
-    });
+        return;
+      }
+      const src = d.dataset.img!;
+      if (peekImg.getAttribute("src") !== src) peekImg.setAttribute("src", src);
+      if (peekRef) peekRef.hidden = d.dataset.origen !== "referencia";
+      G.to(peek, { autoAlpha: 1, scale: 1, rotate: Math.random() * 6 - 3, duration: 0.5, ease: "power3.out", overwrite: "auto" });
+      ocultarCursor(true);
+    };
+    on(document, "mousemove", (e: MouseEvent) => {
+      const d = innerWidth > 900 ? (e.target as Element).closest<HTMLElement>(".dish.has-photo") : null;
+      mostrarPlato(d);
+    }, { passive: true });
+    on(window, "scroll", () => mostrarPlato(null), { passive: true });
     $$(".btn").forEach((b) => {
       on(b, "mousemove", (e: MouseEvent) => { const r = b.getBoundingClientRect(); G.to(b, { x: (e.clientX - r.left - r.width / 2) * 0.25, y: (e.clientY - r.top - r.height / 2) * 0.35, duration: 0.6, ease: "power3" }); });
       on(b, "mouseleave", () => { G.to(b, { x: 0, y: 0, duration: 0.8, ease: "elastic.out(1, .4)" }); });

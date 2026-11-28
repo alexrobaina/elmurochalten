@@ -13,7 +13,6 @@ import { Manifiesto } from "./Manifiesto";
 import { Montana } from "./Montana";
 import { Movimiento } from "./Movimiento";
 import { Pie } from "./Pie";
-import { PlatoDeLaCasa } from "./PlatoDeLaCasa";
 import { Portada } from "./Portada";
 import { Reservas } from "./Reservas";
 import { UnDia } from "./UnDia";
@@ -24,8 +23,7 @@ const FIJAS: ClaveImagen[] = ["salon", "goulash", "fuego-nieve", "torre-atardece
 export function Sitio({ idioma, datos }: { idioma: Idioma; datos: DatosSitio }) {
   const t = traductor(idioma);
   const fotosCarta = (datos.carta ?? []).flatMap((s) => s.platos.map((p) => p.foto)).filter(esClaveImagen);
-  const fotoDestacado = datos.destacado?.foto;
-  const conReferencias = hayReferencias([...FIJAS, ...fotosCarta, ...(esClaveImagen(fotoDestacado) ? [fotoDestacado] : [])]);
+  const conReferencias = hayReferencias([...FIJAS, ...fotosCarta]);
   const idiomas = <Idiomas idioma={idioma} etiqueta={t("lang.aria")} />;
   const jsonLd = JSON.stringify(structuredData(idioma, datos)).replace(/</g, "\\u003c");
   return (
@@ -59,7 +57,7 @@ export function Sitio({ idioma, datos }: { idioma: Idioma; datos: DatosSitio }) 
         <Manifiesto idioma={idioma} t={t} />
         <UnDia idioma={idioma} t={t} />
         <Carta idioma={idioma} t={t} secciones={datos.carta} />
-        <PlatoDeLaCasa idioma={idioma} t={t} plato={datos.destacado} />
+        {/* El plato de la casa (PlatoDeLaCasa) sale de la página el 27/11/2026: no hay foto propia y se va a rehacer. */}
         <ElLugar idioma={idioma} t={t} />
         <Montana idioma={idioma} t={t} />
         <Reservas idioma={idioma} t={t} datos={datos} />

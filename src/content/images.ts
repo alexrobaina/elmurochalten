@@ -24,6 +24,15 @@ export const imagenes = {
       fr: "La salle d’El Muro : tables en bois sculpté, baies vitrées et la montagne au fond",
     },
   },
+  // Frente de El Muro al anochecer, con las guirnaldas encendidas (sesión de Lenga Studio, 26/11/2026). Portada.
+  fachada: {
+    origen: "el-muro",
+    alt: {
+      es: "El frente de El Muro al anochecer: la casa de madera con las luces encendidas, el cartel tallado y los cerros detrás",
+      en: "El Muro's front at dusk: the wooden house with its lights on, the carved sign and the hills behind",
+      fr: "La façade d’El Muro à la tombée du jour : la maison en bois éclairée, l’enseigne sculptée et les collines derrière",
+    },
+  },
   "torre-atardecer": {
     origen: "lenga",
     credito: "Lenga Studio · El Chaltén",

@@ -49,6 +49,17 @@
     ],
     "blur": "data:image/webp;base64,UklGRqgAAABXRUJQVlA4IJwAAADQBQCdASoYAB4APu1cqk4ppKOiMBgMATAdiWwAnTKEfRjdgNKEOWEZDRjvM0P6YXLCRivb9LowAPt8XXjgeynknPFGauiqodhG9AX2UHWNq0CMvrHm2U5ttIy7jqKWXImAv5Bgb0+rXlmfkNAKHCAznRH6GFWJ9ZLYhfGJFAzNhtlSIq6oPtfBDaXAkpPGYW82pcEkFo69bZkYAAA="
   },
+  "fachada": {
+    "width": 1600,
+    "height": 1067,
+    "widths": [
+      480,
+      800,
+      1200,
+      1600
+    ],
+    "blur": "data:image/webp;base64,UklGRmAAAABXRUJQVlA4IFQAAADQAwCdASoYABAAPu1orU2ppqSiMAgBMB2JQBOnf9gLE0gq+O7/eAAAnlWMKBkbr/3wrEMrf9anb65phk95/QAFvdHKmZez6KIM7p3qkyCcoD5wAAA="
+  },
   "flan": {
     "width": 1200,
     "height": 800,
