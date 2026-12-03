@@ -68,3 +68,4 @@ Para revisarla sobre el último build: `GUARDA_BORRADORES=estricta node scripts/
 - **Guarniciones y bebidas**: cargadas en la planilla pero ocultas hasta que El Muro decida.
 - **Analítica y Search Console**: `NEXT_PUBLIC_GSC_VERIFICATION` ya está previsto en los metadatos.
 - **Textos de privacidad** (Ley 25.326) antes de tomar reservas reales.
+# elmurochalten
