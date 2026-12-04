@@ -29,6 +29,7 @@ npm run dev                  # http://localhost:3000
 ```text
 src/app/(es) (en)/en (fr)/fr   un layout raíz por idioma, page, not-found y no-encontrada
 src/app/acciones.ts            server action del widget de reservas
+src/app/(panel)/panel/         panel del equipo (layout raíz propio, login de Google, acciones); ver docs/panel.md
 src/proxy.ts                   rutas desconocidas → página 404 del idioma
 src/components/                una sección del boceto por archivo; Movimiento.tsx carga GSAP y Lenis tarde
 src/features/{carta,config,reservas}/   dominio: tipos, puertos y servicios (sin SDK externos)

@@ -20,7 +20,7 @@ vi.mock("@/lib/container", async (original) => {
     carta: { leerCarta: falla },
     config: { leerConfig: falla },
     horarios: { leerHorarios: falla },
-    reservas: { leerSnapshot: falla, leerParaEscribir: falla, agregarReserva: falla, actualizarReserva: falla },
+    reservas: { leerSnapshot: falla, leerParaEscribir: falla, agregarReserva: falla, actualizarReserva: falla, agregarBloqueo: falla, actualizarBloqueo: falla, escribirBloqueos: falla },
   });
   return {
     getRepos: async () => (planilla.caida ? caidos() : real.getRepos()),

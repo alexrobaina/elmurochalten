@@ -52,7 +52,8 @@ export function armarConfig(filas: FilaConfig[]): Config {
         break;
       }
       case "panel_emails":
-        config.panel_emails = v.split(/[\s,;]+/).filter(Boolean);
+        // En minúsculas: la lista del panel se compara sin importar cómo se escribió el mail (AD-8).
+        config.panel_emails = v.toLowerCase().split(/[\s,;]+/).filter(Boolean);
         break;
       default:
         config[clave as "mail_restaurante"] = v;

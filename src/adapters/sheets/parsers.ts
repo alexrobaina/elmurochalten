@@ -5,14 +5,15 @@ import { z } from "zod";
 import type { Plato, Seccion } from "@/features/carta/tipos";
 import type { FilaConfig } from "@/features/config/tipos";
 import type { Horario } from "@/features/reservas/contrato";
-import { ESTADOS_BLOQUEO, ESTADOS_RESERVA, ORIGENES, type Bloqueo, type Mesa, type Reserva } from "@/features/reservas/tipos";
+import type { CambiosReserva } from "@/features/reservas/puerto";
+import { ESTADOS_BLOQUEO, ESTADOS_RESERVA, ORIGENES, type Bloqueo, type Mesa, type ProblemaFila, type Reserva } from "@/features/reservas/tipos";
 import { esFecha, esHora, fraccionAHora } from "@/lib/fechas";
 import { IDIOMAS } from "@/lib/i18n";
 import { log } from "@/lib/log";
 
 export type Celda = string | number | boolean | null | undefined;
 export type Valores = Celda[][];
-export type Problema = { hoja: string; fila: number; error: string };
+export type Problema = ProblemaFila;
 export type Lectura<T> = { filas: T[]; problemas: Problema[] };
 
 export const HOJAS = {
@@ -262,7 +263,7 @@ const bloqueoSchema = z
       hasta: b.hasta,
       horaDesde: b.hora_desde,
       horaHasta: b.hora_hasta,
-      motivo: b.motivo,
+      motivo: sinComillaOpcional(b.motivo),
       estado: b.estado,
       creadoPor: b.creado_por,
       creadoEn: b.creado_en,
@@ -368,4 +369,54 @@ export function reservaACeldas(r: Reserva): Record<(typeof HOJAS)["Reservas"][nu
 }
 
 /** Columna de Reservas de cada campo que se puede cambiar. */
-export const COLUMNA_RESERVA = { estado: "estado", avisoError: "aviso_error", actualizadoEn: "actualizado_en" } as const;
+export const COLUMNA_RESERVA = {
+  estado: "estado",
+  avisoError: "aviso_error",
+  actualizadoEn: "actualizado_en",
+  fecha: "fecha",
+  hora: "hora",
+  personas: "personas",
+  nombre: "nombre",
+  telefono: "telefono",
+  email: "email",
+  nota: "nota",
+  mesaId: "mesa_id",
+  compartida: "compartida",
+  forzada: "forzada",
+  llegoEn: "llego_en",
+  liberadaEn: "liberada_en",
+  recordatorioEnviado: "recordatorio_enviado",
+} as const satisfies Record<keyof CambiosReserva, (typeof HOJAS)["Reservas"][number]>;
+
+/**
+ * Texto libre de Reservas: lo escribe una persona y puede empezar con = + - @, así que pasa por celdaSegura
+ * (AD-13). El resto (fecha, hora, teléfono E.164, ids, timestamps, casillas, enteros) es estructurado y va tal
+ * cual: un `'` adelante rompería, por ejemplo, el `+54…` del teléfono.
+ */
+const TEXTO_LIBRE_RESERVA = new Set<keyof CambiosReserva>(["nombre", "email", "nota", "avisoError"]);
+
+/** Los cambios de una reserva como celdas por nombre de columna. `undefined` y `""` vacían la celda. */
+export function cambiosACeldas(cambios: CambiosReserva): Record<string, string | number | boolean> {
+  const celdas: Record<string, string | number | boolean> = {};
+  for (const [campo, valor] of Object.entries(cambios) as [keyof CambiosReserva, string | number | boolean | undefined][]) {
+    const columna = COLUMNA_RESERVA[campo];
+    if (!columna) continue;
+    celdas[columna] = TEXTO_LIBRE_RESERVA.has(campo) ? celdaSegura(valor as string | undefined) : (valor ?? "");
+  }
+  return celdas;
+}
+
+/** Un Bloqueo en celdas, por nombre de columna. `motivo` es texto libre. */
+export function bloqueoACeldas(b: Bloqueo): Record<(typeof HOJAS)["Bloqueos"][number], string> {
+  return {
+    id: b.id,
+    desde: b.desde,
+    hasta: b.hasta,
+    hora_desde: b.horaDesde ?? "",
+    hora_hasta: b.horaHasta ?? "",
+    motivo: String(celdaSegura(b.motivo)),
+    estado: b.estado,
+    creado_por: b.creadoPor ?? "",
+    creado_en: b.creadoEn ?? "",
+  };
+}

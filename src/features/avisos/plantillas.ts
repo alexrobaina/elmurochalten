@@ -6,7 +6,7 @@ import { site } from "@/content/site";
 import { formatearFecha } from "@/lib/fechas";
 import { LOCALE, type Idioma } from "@/lib/i18n";
 
-export type EventoAviso = "confirmacion" | "cancelacion";
+export type EventoAviso = "confirmacion" | "modificacion" | "cancelacion";
 
 export type DatosMail = {
   idioma: Idioma;
@@ -27,8 +27,10 @@ const TEXTOS: Record<Idioma, Record<string, string>> = {
   es: {
     asuntoConfirmacion: "Tu mesa en El Muro: {dia}, {hora}",
     asuntoCancelacion: "Cancelamos tu reserva en El Muro",
+    asuntoModificacion: "Cambiamos tu reserva en El Muro: {dia}, {hora}",
     hola: "Hola {nombre},",
     confirmacion: "Te esperamos el {dia} a las {hora}. Mesa para {personas}.",
+    modificacion: "Cambiamos tu reserva: ahora te esperamos el {dia} a las {hora}. Mesa para {personas}.",
     cancelacion: "Cancelamos tu reserva del {dia} a las {hora}, para {personas}. Si querés otra fecha, reservá en la web o escribinos por WhatsApp.",
     direccion: "Estamos en {calle}, {localidad}.",
     verReserva: "Ver la reserva",
@@ -37,8 +39,10 @@ const TEXTOS: Record<Idioma, Record<string, string>> = {
   en: {
     asuntoConfirmacion: "Your table at El Muro: {dia}, {hora}",
     asuntoCancelacion: "Your El Muro booking is cancelled",
+    asuntoModificacion: "Your El Muro booking has changed: {dia}, {hora}",
     hola: "Hi {nombre},",
     confirmacion: "See you on {dia} at {hora}. Table for {personas}.",
+    modificacion: "We changed your booking: see you on {dia} at {hora}. Table for {personas}.",
     cancelacion: "We cancelled your booking for {dia} at {hora}, for {personas}. If you want another date, book on our website or message us on WhatsApp.",
     direccion: "We are at {calle}, {localidad}.",
     verReserva: "View your booking",
@@ -47,8 +51,10 @@ const TEXTOS: Record<Idioma, Record<string, string>> = {
   fr: {
     asuntoConfirmacion: "Votre table à El Muro : {dia}, {hora}",
     asuntoCancelacion: "Votre réservation à El Muro est annulée",
+    asuntoModificacion: "Votre réservation à El Muro a changé : {dia}, {hora}",
     hola: "Bonjour {nombre},",
     confirmacion: "Nous vous attendons le {dia} à {hora}. Table pour {personas}.",
+    modificacion: "Nous avons modifié votre réservation : nous vous attendons le {dia} à {hora}. Table pour {personas}.",
     cancelacion: "Nous avons annulé votre réservation du {dia} à {hora}, pour {personas}. Si vous souhaitez une autre date, réservez sur notre site ou écrivez-nous sur WhatsApp.",
     direccion: "Nous sommes au {calle}, {localidad}.",
     verReserva: "Voir la réservation",
@@ -76,20 +82,22 @@ export function plantilla(evento: EventoAviso, d: DatosMail): { asunto: string; 
   const t = (k: string) => rellenar(T[k], vars);
   const dic = (k: Parameters<typeof texto>[1]) => texto(d.idioma, k, { tolerancia_min: d.tolerancia });
 
-  const asunto = t(evento === "confirmacion" ? "asuntoConfirmacion" : "asuntoCancelacion");
+  // La modificación tiene el mismo formato que la confirmación (tolerancia, compartida, cómo llegar, cancelar).
+  const conDetalle = evento !== "cancelacion";
+  const asunto = t(evento === "confirmacion" ? "asuntoConfirmacion" : evento === "modificacion" ? "asuntoModificacion" : "asuntoCancelacion");
   const principal = t(evento);
-  const compartida = evento === "confirmacion" && d.compartida;
+  const compartida = conDetalle && d.compartida;
 
   const lineas = [
     t("hola"),
     "",
     principal,
-    ...(evento === "confirmacion" ? ["", dic("t.tolerancia")] : []),
+    ...(conDetalle ? ["", dic("t.tolerancia")] : []),
     ...(compartida ? ["", dic("t.compartida")] : []),
-    ...(evento === "confirmacion" ? ["", t("direccion"), `${dic("t.llegar")}: ${d.linkMapa}`] : []),
+    ...(conDetalle ? ["", t("direccion"), `${dic("t.llegar")}: ${d.linkMapa}`] : []),
     "",
     `${dic("t.whatsapp")}: ${d.linkWhatsapp}`,
-    `${evento === "confirmacion" ? dic("t.cancelar") : t("verReserva")}: ${d.linkReserva}`,
+    `${conDetalle ? dic("t.cancelar") : t("verReserva")}: ${d.linkReserva}`,
     "",
     T.firma,
   ];
@@ -103,7 +111,7 @@ export function plantilla(evento: EventoAviso, d: DatosMail): { asunto: string; 
 <div style="max-width:560px;margin:0 auto;background:${PAPEL};border-radius:24px;padding:28px 24px;font-size:17px;line-height:1.55">
 ${p(t("hola"))}
 ${p(principal, "font-size:20px")}
-${evento === "confirmacion" ? `<p style="margin:0 0 14px;background:${DURAZNO};border-radius:14px;padding:12px 14px">${escapar(dic("t.tolerancia"))}</p>` : ""}
+${conDetalle ? `<p style="margin:0 0 14px;background:${DURAZNO};border-radius:14px;padding:12px 14px">${escapar(dic("t.tolerancia"))}</p>` : ""}
 ${
   compartida
     ? `<div style="background:${LILA};border-radius:14px;padding:12px;margin:0 0 14px">${
@@ -111,11 +119,11 @@ ${
       }<p style="margin:0">${escapar(dic("t.compartida"))}</p></div>`
     : ""
 }
-${evento === "confirmacion" ? p(t("direccion")) : ""}
+${conDetalle ? p(t("direccion")) : ""}
 <div style="margin:8px 0 12px">
-${evento === "confirmacion" ? boton(d.linkMapa, dic("t.llegar")) : ""}${boton(d.linkWhatsapp, dic("t.whatsapp"))}
+${conDetalle ? boton(d.linkMapa, dic("t.llegar")) : ""}${boton(d.linkWhatsapp, dic("t.whatsapp"))}
 </div>
-<p style="margin:0 0 18px"><a href="${escapar(d.linkReserva)}" style="color:${MIEL};font-weight:700">${escapar(evento === "confirmacion" ? dic("t.cancelar") : t("verReserva"))}</a></p>
+<p style="margin:0 0 18px"><a href="${escapar(d.linkReserva)}" style="color:${MIEL};font-weight:700">${escapar(conDetalle ? dic("t.cancelar") : t("verReserva"))}</a></p>
 <p style="margin:0;font-style:italic">${escapar(T.firma)}</p>
 </div></body></html>`;
 

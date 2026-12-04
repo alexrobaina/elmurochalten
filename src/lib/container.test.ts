@@ -17,6 +17,9 @@ const sheets = {
   MAIL_FROM: "El Muro <reservas@elmuro.test>",
   MAIL_REDIRECT: "lenga@example.com",
   RESERVAS_SECRET: "s".repeat(32),
+  PANEL_SECRET: "p".repeat(32),
+  GOOGLE_OAUTH_CLIENT_ID: "id",
+  GOOGLE_OAUTH_CLIENT_SECRET: "secreto",
 };
 
 async function servicios(entorno: Record<string, string>) {

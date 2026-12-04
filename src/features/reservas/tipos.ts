@@ -69,6 +69,9 @@ export type Bloqueo = {
   creadoEn?: string;
 };
 
+/** Una fila inválida de cualquier hoja ("Filas con problemas" del panel, AD-13). `fila` 1 = encabezado. */
+export type ProblemaFila = { hoja: string; fila: number; error: string };
+
 /** Lo que decide un cupo: las filas de una misma lectura (AD-3). */
 export type Snapshot = { mesas: Mesa[]; reservas: Reserva[]; bloqueos: Bloqueo[] };
 

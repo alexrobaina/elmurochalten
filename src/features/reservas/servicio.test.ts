@@ -296,7 +296,7 @@ describe("cancelarReserva y la página de la reserva", () => {
 
   it("firma válida y la lectura cacheada todavía sin la fila: se lee sin caché antes de decir link inválido", async () => {
     const r = await creada();
-    const vieja: ReservasRepo = { ...reservasRepo, leerSnapshot: async () => ok({ mesas: [], reservas: [], bloqueos: [] }) };
+    const vieja: ReservasRepo = { ...reservasRepo, leerSnapshot: async () => ok({ mesas: [], reservas: [], bloqueos: [], problemas: [] }) };
     expect(await verReserva(r.id, firmar(r.id, SECRETO), deps({ repo: vieja }))).toMatchObject({ estado: "vigente", reserva: { id: r.id } });
     const inexistente = "01JDQ8Z6V3X9K2M4N5P6Q7R8S9";
     expect(await verReserva(inexistente, firmar(inexistente, SECRETO), deps({ repo: vieja }))).toEqual({ estado: "invalido" });
