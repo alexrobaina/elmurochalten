@@ -18,7 +18,7 @@ import { Reservas } from "./Reservas";
 import { UnDia } from "./UnDia";
 
 // Fotos fijas de la página (las de la carta se suman desde la planilla).
-const FIJAS: ClaveImagen[] = ["salon", "goulash", "fuego-nieve", "torre-atardecer", "empanadas", "lomo", "torre-bn"];
+const FIJAS: ClaveImagen[] = ["fachada", "salon", "torre-atardecer", "locro", "goulash", "cordero-asador", "bife", "torre-bn"];
 
 export function Sitio({ idioma, datos }: { idioma: Idioma; datos: DatosSitio }) {
   const t = traductor(idioma);

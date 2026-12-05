@@ -9,10 +9,10 @@ import { Foto, MarcaFoto } from "./Foto";
 // De 12:00 a 22:30, el horario de El Muro. Detrás de la ventana asoma el sol: alto al mediodía, de costado a la tarde,
 // bajo al atardecer y de noche es la luna.
 const PANELES: { hora: string; n: 1 | 2 | 3 | 4; foto: ClaveImagen }[] = [
-  { hora: "12:00", n: 1, foto: "empanadas" },
+  { hora: "12:00", n: 1, foto: "locro" },
   { hora: "14:00", n: 2, foto: "goulash" },
-  { hora: "18:00", n: 3, foto: "fuego-nieve" },
-  { hora: "21:00", n: 4, foto: "lomo" },
+  { hora: "18:00", n: 3, foto: "cordero-asador" },
+  { hora: "21:00", n: 4, foto: "bife" },
 ];
 
 // "12:00" → la hora grande y los minutos chicos, como en un horario impreso.

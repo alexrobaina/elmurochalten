@@ -23,7 +23,7 @@ const carta: CartaCruda = {
   platos: [
     plato({ id: "lomo", orden: 2, nombre: { es: "Lomo", en: "Tenderloin", fr: "" } }),
     plato({ id: "trucha", orden: 1, nombre: { es: "Trucha", en: "Trout", fr: "Truite" }, foto: "no-existe" }),
-    plato({ id: "guiso", seccionId: "v", nombre: { es: "Guiso", en: "Stew" }, veggie: true, foto: "lentejas" }),
+    plato({ id: "guiso", seccionId: "v", nombre: { es: "Guiso", en: "Stew" }, veggie: true, foto: "locro" }),
     plato({ id: "oculto", visible: false }),
     plato({ id: "huerfano", seccionId: "o" }),
   ],
@@ -52,8 +52,13 @@ describe("carta", () => {
   it("descarta fotos que no están en el manifiesto", () => {
     const vista = armarCarta(carta, "es");
     expect(vista[1].platos[0].foto).toBeUndefined();
-    expect(vista[0].platos[0].foto).toBe("lentejas");
+    expect(vista[0].platos[0].foto).toBe("locro");
     expect(vista[0].veggie).toBe(true);
+  });
+
+  it("no muestra fotos de referencia en la carta", () => {
+    const conReferencia: CartaCruda = { ...carta, platos: carta.platos.map((p) => (p.id === "guiso" ? { ...p, foto: "lentejas" } : p)) };
+    expect(armarCarta(conReferencia, "es")[0].platos[0].foto).toBeUndefined();
   });
 
   it("plato destacado por id, solo si está visible", () => {

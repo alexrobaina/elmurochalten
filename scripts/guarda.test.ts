@@ -30,9 +30,9 @@ describe("guarda de borradores", () => {
 describe("guarda sobre el HTML real de <Foto>", () => {
   it("reporta solo las fotos de referencia", () => {
     const html = renderToStaticMarkup(
-      createElement("main", null, createElement(Foto, { clave: "goulash", idioma: "es", sizes: "100vw" }), createElement(Foto, { clave: "salon", idioma: "es", sizes: "100vw" })),
+      createElement("main", null, createElement(Foto, { clave: "lentejas", idioma: "es", sizes: "100vw" }), createElement(Foto, { clave: "salon", idioma: "es", sizes: "100vw" })),
     );
-    expect(revisarPaginas({ "/": html }).fotos).toEqual(["goulash"]);
+    expect(revisarPaginas({ "/": html }).fotos).toEqual(["lentejas"]);
   });
 });
 

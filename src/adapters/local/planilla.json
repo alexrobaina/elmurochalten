@@ -101,7 +101,7 @@
    "",
    "",
    22000,
-   "sopa-pan",
+   "",
    false,
    true
   ],
@@ -116,7 +116,7 @@
    "",
    "",
    15000,
-   "sopa-calabaza",
+   "",
    false,
    true
   ],
@@ -131,7 +131,7 @@
    "",
    "",
    6000,
-   "empanadas",
+   "",
    false,
    true
   ],
@@ -146,7 +146,7 @@
    "",
    "",
    6000,
-   "empanadas",
+   "",
    false,
    true
   ],
@@ -206,7 +206,7 @@
    "",
    "",
    40000,
-   "guiso-oscuro",
+   "",
    false,
    true
   ],
@@ -221,7 +221,7 @@
    "",
    "",
    40000,
-   "goulash",
+   "",
    false,
    true
   ],
@@ -236,7 +236,7 @@
    "",
    "",
    48000,
-   "",
+   "lasagna",
    false,
    true
   ],
@@ -251,7 +251,7 @@
    "With fries & garden salad",
    "Avec frites et salade mixte",
    110000,
-   "parrilla",
+   "",
    false,
    true
   ],
@@ -266,7 +266,7 @@
    "With fries & garden salad",
    "Avec frites et salade mixte",
    220000,
-   "corte",
+   "",
    false,
    true
   ],
@@ -296,7 +296,7 @@
    "",
    "",
    45000,
-   "guiso-oscuro",
+   "locro",
    false,
    true
   ],
@@ -326,7 +326,7 @@
    "",
    "",
    60000,
-   "lomo",
+   "",
    false,
    true
   ],
@@ -356,7 +356,7 @@
    "",
    "",
    60000,
-   "pescado",
+   "",
    false,
    true
   ],
@@ -371,7 +371,7 @@
    "",
    "",
    70000,
-   "pescado",
+   "",
    false,
    true
   ],
@@ -386,7 +386,7 @@
    "",
    "",
    35000,
-   "lentejas",
+   "",
    true,
    true
   ],
@@ -431,7 +431,7 @@
    "",
    "",
    18000,
-   "tarta-manzana",
+   "",
    false,
    true
   ],
@@ -461,7 +461,7 @@
    "",
    "",
    22000,
-   "chocolate",
+   "",
    false,
    true
   ],
@@ -476,7 +476,7 @@
    "",
    "",
    15000,
-   "flan",
+   "",
    false,
    true
   ],

@@ -1,4 +1,4 @@
-import { esClaveImagen } from "@/content/images";
+import { esClaveImagen, imagen } from "@/content/images";
 import { IDIOMAS, traducir, type Idioma } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import { falla, ok, type Resultado } from "@/lib/resultado";
@@ -19,7 +19,8 @@ function bajada(plato: Plato, idioma: Idioma): string {
 export function platoVista(plato: Plato, idioma: Idioma): PlatoVista {
   let foto: string | undefined;
   if (plato.foto) {
-    if (esClaveImagen(plato.foto)) foto = plato.foto;
+    // Las fotos de referencia (stock) no van en la carta: un plato sin foto propia sale sin miniatura.
+    if (esClaveImagen(plato.foto)) foto = imagen(plato.foto).origen === "referencia" ? undefined : plato.foto;
     else log({ evento: "carta_foto_desconocida", plato: plato.id, foto: plato.foto });
   }
   return {

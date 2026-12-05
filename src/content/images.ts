@@ -60,9 +60,30 @@ export const imagenes = {
     origen: "referencia",
     alt: { es: "Empanadas doradas en un plato", en: "Golden empanadas on a plate", fr: "Empanadas dorées dans une assiette" },
   },
+  // Platos de El Muro (sesión del 5/12/2026): Un día y miniaturas de la carta.
   goulash: {
-    origen: "referencia",
-    alt: { es: "Guiso de carne con papas", en: "Meat stew with potatoes", fr: "Ragoût de viande aux pommes de terre" },
+    origen: "el-muro",
+    alt: {
+      es: "Goulash de El Muro con spätzle, una copa de vino tinto y una botella de El Chivo",
+      en: "El Muro's goulash with spätzle, a glass of red wine and a bottle of El Chivo",
+      fr: "Le goulasch d’El Muro aux spätzle, un verre de vin rouge et une bouteille d’El Chivo",
+    },
+  },
+  lasagna: {
+    origen: "el-muro",
+    alt: {
+      es: "Lasagna gratinada en su fuente, recién salida del horno",
+      en: "Baked lasagna in its dish, fresh from the oven",
+      fr: "Lasagnes gratinées dans leur plat, tout juste sorties du four",
+    },
+  },
+  locro: {
+    origen: "el-muro",
+    alt: {
+      es: "Locro en cazuela de barro, con maíz, porotos y pimentón",
+      en: "Locro in a clay bowl, with corn, beans and paprika",
+      fr: "Locro dans un bol en terre, au maïs, aux haricots et au paprika",
+    },
   },
   lomo: {
     origen: "referencia",
@@ -73,8 +94,12 @@ export const imagenes = {
     },
   },
   "cordero-asador": {
-    origen: "referencia",
-    alt: { es: "Cordero al asador sobre el fuego", en: "Lamb roasting over the fire", fr: "Agneau rôti au feu de bois" },
+    origen: "el-muro",
+    alt: {
+      es: "Cordero patagónico en la cruz, sobre las brasas del asador en el patio de El Muro, con el cerro detrás",
+      en: "Patagonian lamb on the cross over the embers in El Muro's yard, with the mountain behind",
+      fr: "Agneau de Patagonie à la croix sur les braises, dans la cour d’El Muro, la montagne derrière",
+    },
   },
   "sopa-pan": {
     origen: "referencia",
@@ -97,8 +122,12 @@ export const imagenes = {
     alt: { es: "Corte de carne a la parrilla", en: "Grilled cut of beef", fr: "Pièce de bœuf grillée" },
   },
   bife: {
-    origen: "referencia",
-    alt: { es: "Bife con papas", en: "Steak with potatoes", fr: "Steak et pommes de terre" },
+    origen: "el-muro",
+    alt: {
+      es: "Bife de chorizo con papas al horno, salsa criolla y una copa de vino tinto",
+      en: "Sirloin steak with roast potatoes, salsa criolla and a glass of red wine",
+      fr: "Faux-filet, pommes de terre au four, salsa criolla et un verre de vin rouge",
+    },
   },
   pescado: {
     origen: "referencia",
