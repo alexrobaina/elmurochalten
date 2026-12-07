@@ -1,14 +1,14 @@
 // Panel · Semana (AD-19, Flujo 5): abrir y cerrar días, cerrar varios días y cerrar unas horas.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BarraPanel } from "@/components/panel/BarraPanel";
-import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Encabezado";
-import { SincronizarRecientes } from "@/components/panel/PanelCliente";
-import { Semana } from "@/components/panel/Semana";
-import { armarSemana, hayAvisos } from "@/features/reservas/tablero";
-import { cargarPanel } from "@/lib/panel/datos";
-import { requerirSesion } from "@/lib/panel/sesion";
-import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/vista";
+import { BarraPanel } from "@/components/panel/PanelBar";
+import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Header";
+import { SincronizarRecientes } from "@/components/panel/PanelClient";
+import { Semana } from "@/components/panel/Week";
+import { armarSemana, hayAvisos } from "@/features/bookings/board";
+import { cargarPanel } from "@/lib/panel/data";
+import { requerirSesion } from "@/lib/panel/session";
+import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/view";
 
 export const metadata: Metadata = { title: "Semana" };
 

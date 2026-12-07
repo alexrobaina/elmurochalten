@@ -1,7 +1,7 @@
 // Candado y límite por IP en Upstash Redis (AD-3, AD-15). Redis guarda solo candados y contadores (AD-1).
 import { randomUUID } from "node:crypto";
 import { Redis } from "@upstash/redis";
-import type { Candado } from "@/features/reservas/puerto";
+import type { Candado } from "@/features/bookings/port";
 
 // Suelta el candado solo si sigue siendo nuestro (compare-and-delete).
 const SOLTAR = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end`;

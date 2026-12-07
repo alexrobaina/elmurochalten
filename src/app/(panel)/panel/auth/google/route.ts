@@ -3,11 +3,11 @@
 // ejemplo y sin cliente OAuth, el login es simulado.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { firmarTemporal, nuevoIntento, redirectUri, urlAutorizacion, vueltaSegura, DURACION_TEMPORAL_MS } from "@/features/panel/sesion";
+import { firmarTemporal, nuevoIntento, redirectUri, urlAutorizacion, vueltaSegura, DURACION_TEMPORAL_MS } from "@/features/panel/session";
 import { env, esLocalSinHost } from "@/lib/env";
 import { log } from "@/lib/log";
-import { crearSesion, loginSimulado, MAIL_SIMULADO, nombresCookie, opcionesCookie, revisarAcceso, secretoPanel } from "@/lib/panel/sesion";
-import { SITE_URL } from "@/lib/sitio";
+import { crearSesion, loginSimulado, MAIL_SIMULADO, nombresCookie, opcionesCookie, revisarAcceso, secretoPanel } from "@/lib/panel/session";
+import { SITE_URL } from "@/lib/site-url";
 
 const ir = (request: NextRequest, ruta: string) => NextResponse.redirect(new URL(ruta, request.nextUrl.origin), 303);
 

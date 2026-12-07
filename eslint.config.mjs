@@ -26,5 +26,5 @@ export default defineConfig([
       ],
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "public/**", "scripts/plantilla-planilla/salida/**"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "public/**", "scripts/sheet-template/output/**"]),
 ]);

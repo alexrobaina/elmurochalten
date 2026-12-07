@@ -1,15 +1,15 @@
 // Panel · Nueva (Flujo 4): una reserva que llegó por teléfono o WhatsApp.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BarraPanel } from "@/components/panel/BarraPanel";
-import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Encabezado";
-import { FormReserva } from "@/components/panel/FormReserva";
-import { SincronizarRecientes } from "@/components/panel/PanelCliente";
-import { hayAvisos } from "@/features/reservas/tablero";
-import { esFecha } from "@/lib/fechas";
-import { cargarPanel } from "@/lib/panel/datos";
-import { requerirSesion } from "@/lib/panel/sesion";
-import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/vista";
+import { BarraPanel } from "@/components/panel/PanelBar";
+import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Header";
+import { FormReserva } from "@/components/panel/BookingForm";
+import { SincronizarRecientes } from "@/components/panel/PanelClient";
+import { hayAvisos } from "@/features/bookings/board";
+import { esFecha } from "@/lib/dates";
+import { cargarPanel } from "@/lib/panel/data";
+import { requerirSesion } from "@/lib/panel/session";
+import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/view";
 
 export const metadata: Metadata = { title: "Nueva reserva" };
 

@@ -3,7 +3,7 @@
 // cookies() va dentro de <Suspense>).
 import "./panel.css";
 import type { Metadata, Viewport } from "next";
-import { PanelCliente } from "@/components/panel/PanelCliente";
+import { PanelCliente } from "@/components/panel/PanelClient";
 import { fuentes } from "@/lib/fonts";
 
 export const metadata: Metadata = {

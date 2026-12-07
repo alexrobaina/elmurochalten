@@ -1,6 +1,6 @@
 // Canal mail de DATA_SOURCE=local y tests: el mail sale al log de la terminal, nunca a un cliente.
-import type { Mailer } from "@/features/avisos/puerto";
-import { ok } from "@/lib/resultado";
+import type { Mailer } from "@/features/notices/port";
+import { ok } from "@/lib/result";
 
 export function mailerLog(escribir: (s: string) => void = (s) => (process.env.VITEST ? undefined : console.info(s))): Mailer {
   return {

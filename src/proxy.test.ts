@@ -7,7 +7,7 @@ vi.mock("@/lib/fonts", () => ({ fuentes: "f" }));
 vi.mock("@/lib/intro", () => ({ scriptIntro: "" }));
 
 const { proxy } = await import("./proxy");
-const { Raiz } = await import("@/components/Raiz");
+const { Raiz } = await import("@/components/Root");
 
 afterEach(() => vi.unstubAllGlobals());
 

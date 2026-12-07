@@ -2,11 +2,11 @@
 // Sin datos (build sin planilla ni caché): los puertos responden servicio_no_disponible.
 // Escrituras (AD-13, AD-14): la fila se ubica por id y la columna por encabezado; sin las columnas nuevas no se agrega nada.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Reserva } from "@/features/reservas/tipos";
+import type { Reserva } from "@/features/bookings/types";
 
 const cliente = vi.hoisted(() => ({ batchGet: vi.fn(), agregarFila: vi.fn(), escribirCeldas: vi.fn(), releerCeldas: vi.fn(), agregarYCambiar: vi.fn(), sheetIds: vi.fn() }));
-vi.mock("./cliente", async (original) => ({ ...(await original<typeof import("./cliente")>()), ...cliente }));
-vi.mock("./lectura", () => ({ leerHojasPublicas: async () => null, leerHojasReservas: async () => null, HOJAS_ESCRITURA: [] }));
+vi.mock("./client", async (original) => ({ ...(await original<typeof import("./client")>()), ...cliente }));
+vi.mock("./cached-reads", () => ({ leerHojasPublicas: async () => null, leerHojasReservas: async () => null, HOJAS_ESCRITURA: [] }));
 
 const { cartaRepo, configRepo, horariosRepo, reservasRepo } = await import("./index");
 const { HOJAS } = await import("./parsers");

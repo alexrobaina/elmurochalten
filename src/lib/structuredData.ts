@@ -2,9 +2,9 @@
 // Todo sale de los mismos datos que se ven en la página: carta de la planilla y Config.
 import { texto } from "@/content/dictionaries";
 import { site } from "@/content/site";
-import type { DatosSitio } from "./datos";
+import type { DatosSitio } from "./site-data";
 import { RUTA, type Idioma } from "./i18n";
-import { SITE_URL } from "./sitio";
+import { SITE_URL } from "./site-url";
 
 export function structuredData(idioma: Idioma, datos: DatosSitio) {
   const { config } = datos;

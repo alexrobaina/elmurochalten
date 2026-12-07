@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
 };
 
 // Marca el build para el adaptador de Sheets: sin planilla y sin caché previa, durante el build la página
-// sale sin carta y con aviso; en ejecución se conserva la última versión generada (src/adapters/sheets/respaldo.ts).
+// sale sin carta y con aviso; en ejecución se conserva la última versión generada (src/adapters/sheets/fallback.ts).
 export default function config(phase: string): NextConfig {
   if (phase === PHASE_PRODUCTION_BUILD) process.env.EL_MURO_FASE_BUILD = "1";
   return nextConfig;

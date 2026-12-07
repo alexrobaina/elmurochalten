@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { MarcoReserva, PaginaReserva } from "@/components/PaginaReserva";
+import { MarcoReserva, PaginaReserva } from "@/components/BookingPage";
 import { metadataReserva } from "@/lib/metadata";
 
 // Página de la reserva, desde el link del mail (linkCancelacion). El id y la firma son datos de la

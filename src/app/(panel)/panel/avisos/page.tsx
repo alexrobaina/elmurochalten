@@ -2,14 +2,14 @@
 // cancelaciones.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Avisos } from "@/components/panel/Avisos";
-import { BarraPanel } from "@/components/panel/BarraPanel";
-import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Encabezado";
-import { SincronizarRecientes } from "@/components/panel/PanelCliente";
-import { hayAvisos } from "@/features/reservas/tablero";
-import { cargarPanel } from "@/lib/panel/datos";
-import { requerirSesion } from "@/lib/panel/sesion";
-import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/vista";
+import { Avisos } from "@/components/panel/Notices";
+import { BarraPanel } from "@/components/panel/PanelBar";
+import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Header";
+import { SincronizarRecientes } from "@/components/panel/PanelClient";
+import { hayAvisos } from "@/features/bookings/board";
+import { cargarPanel } from "@/lib/panel/data";
+import { requerirSesion } from "@/lib/panel/session";
+import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/view";
 
 export const metadata: Metadata = { title: "Avisos" };
 

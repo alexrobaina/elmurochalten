@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOJAS, celdaSegura, filasAObjetos, parsearBloqueos, parsearCarta, parsearConfig, parsearHorarios, parsearMesas, parsearReservas, parsearSecciones, reservaACeldas } from "./parsers";
-import { columnasFaltantes, filaDeId, ordenarFila } from "./tabla";
-import planilla from "@/adapters/local/planilla.json";
+import { columnasFaltantes, filaDeId, ordenarFila } from "./rows";
+import planilla from "@/adapters/local/spreadsheet.json";
 
 const ENC = ["id", "seccion_id", "orden", "nombre_es", "nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "precio", "foto", "veggie", "visible"];
 

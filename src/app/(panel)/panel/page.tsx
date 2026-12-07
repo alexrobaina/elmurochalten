@@ -1,16 +1,16 @@
 // Panel · Hoy (EXPERIENCE.md, Flujo 3): tablero de mesas del día, lista y hoja de acciones.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BarraPanel } from "@/components/panel/BarraPanel";
-import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Encabezado";
-import { SincronizarRecientes } from "@/components/panel/PanelCliente";
-import { PantallaHoy } from "@/components/panel/PantallaHoy";
-import { fechaLarga } from "@/components/panel/textos";
-import { armarDia, hayAvisos } from "@/features/reservas/tablero";
-import { esFecha, fechaEnChalten, sumarDias } from "@/lib/fechas";
-import { cargarPanel } from "@/lib/panel/datos";
-import { requerirSesion } from "@/lib/panel/sesion";
-import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/vista";
+import { BarraPanel } from "@/components/panel/PanelBar";
+import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Header";
+import { SincronizarRecientes } from "@/components/panel/PanelClient";
+import { PantallaHoy } from "@/components/panel/TodayScreen";
+import { fechaLarga } from "@/components/panel/texts";
+import { armarDia, hayAvisos } from "@/features/bookings/board";
+import { esFecha, fechaEnChalten, sumarDias } from "@/lib/dates";
+import { cargarPanel } from "@/lib/panel/data";
+import { requerirSesion } from "@/lib/panel/session";
+import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/view";
 
 export const metadata: Metadata = { title: "Hoy" };
 

@@ -5,8 +5,8 @@ Google Sheets es la única base de datos de la web (AD-1). La carta, los horario
 ## Cómo crearla
 
 1. Con la cuenta de Google de El Muro, crear una planilla nueva ("El Muro · Web"). Una para producción y otra para previews (AD-12).
-2. `npm run planilla` genera `scripts/plantilla-planilla/salida/crear-planilla.gs` (y un CSV por hoja).
-3. En la planilla: **Extensiones → Apps Script**, pegar `crear-planilla.gs`, guardar y ejecutar `crearPlanilla`. Arma las siete hojas con encabezados, formatos, casillas, validaciones, protecciones, la carta del PDF y las mesas de lanzamiento.
+2. `npm run planilla` genera `scripts/sheet-template/output/create-spreadsheet.gs` (y un CSV por hoja).
+3. En la planilla: **Extensiones → Apps Script**, pegar `create-spreadsheet.gs`, guardar y ejecutar `crearPlanilla`. Arma las siete hojas con encabezados, formatos, casillas, validaciones, protecciones, la carta del PDF y las mesas de lanzamiento.
    > **Solo sobre una planilla nueva.** `crearPlanilla` se niega a correr si alguna de las siete hojas ya tiene filas debajo del encabezado (para no borrar la carta ni las reservas reales). Para rehacerla, crear otra planilla.
 4. Compartir la planilla con el mail de la service account como **Editor** (la web escribe Reservas).
 5. Cargar en Vercel `DATA_SOURCE=sheets`, `GOOGLE_SHEET_ID` (el id de la URL), `GOOGLE_SERVICE_ACCOUNT_EMAIL` y `GOOGLE_PRIVATE_KEY`, más lo que piden las reservas:
@@ -21,8 +21,8 @@ Google Sheets es la única base de datos de la web (AD-1). La carta, los horario
 
 Cuando cambian las hojas o las columnas (por ejemplo, la hoja Mesas y las columnas nuevas de Reservas), **antes de publicar** la versión nueva de la web:
 
-1. `npm run planilla -- --migrar` genera `scripts/plantilla-planilla/salida/migrar-planilla.gs`.
-2. En la planilla: **Extensiones → Apps Script**, pegar `migrar-planilla.gs` y ejecutar `migrarPlanilla`.
+1. `npm run planilla -- --migrar` genera `scripts/sheet-template/output/migrate-spreadsheet.gs`.
+2. En la planilla: **Extensiones → Apps Script**, pegar `migrate-spreadsheet.gs` y ejecutar `migrarPlanilla`.
 
 Suma las hojas que faltan (con sus datos de lanzamiento), agrega al final las columnas que faltan con su formato, casillas y validaciones, actualiza el desplegable de `Config.clave` y agrega abajo las claves de Config que falten (vacías = valor por defecto). **Nunca toca filas existentes** y se puede correr las veces que haga falta: la segunda vez no cambia nada. El registro de Apps Script dice qué agregó.
 

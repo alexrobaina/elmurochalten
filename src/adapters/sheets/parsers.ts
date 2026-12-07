@@ -2,12 +2,12 @@
 // casillas llegan como number y boolean. Las columnas se ubican por encabezado, nunca por posición (AD-14).
 // Las filas inválidas se saltean, se registran y quedan en `problemas` (para "Filas con problemas" del panel).
 import { z } from "zod";
-import type { Plato, Seccion } from "@/features/carta/tipos";
-import type { FilaConfig } from "@/features/config/tipos";
-import type { Horario } from "@/features/reservas/contrato";
-import type { CambiosReserva } from "@/features/reservas/puerto";
-import { ESTADOS_BLOQUEO, ESTADOS_RESERVA, ORIGENES, type Bloqueo, type Mesa, type ProblemaFila, type Reserva } from "@/features/reservas/tipos";
-import { esFecha, esHora, fraccionAHora } from "@/lib/fechas";
+import type { Plato, Seccion } from "@/features/menu/types";
+import type { FilaConfig } from "@/features/config/types";
+import type { Horario } from "@/features/bookings/contract";
+import type { CambiosReserva } from "@/features/bookings/port";
+import { ESTADOS_BLOQUEO, ESTADOS_RESERVA, ORIGENES, type Bloqueo, type Mesa, type ProblemaFila, type Reserva } from "@/features/bookings/types";
+import { esFecha, esHora, fraccionAHora } from "@/lib/dates";
 import { IDIOMAS } from "@/lib/i18n";
 import { log } from "@/lib/log";
 

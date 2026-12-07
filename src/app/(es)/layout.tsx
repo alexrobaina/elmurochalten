@@ -1,5 +1,5 @@
 import "../globals.css";
-import { Raiz } from "@/components/Raiz";
+import { Raiz } from "@/components/Root";
 import { buildMetadata } from "@/lib/metadata";
 
 export const metadata = buildMetadata("es");

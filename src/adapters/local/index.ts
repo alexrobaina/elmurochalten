@@ -2,10 +2,10 @@
 // Las filas tienen la forma de la planilla y pasan por los mismos parsers que el adaptador de Sheets.
 // Reservas y Bloqueos viven en memoria: se escriben como filas de celdas, igual que en la planilla, y se
 // pierden al reiniciar el servidor. Nunca se toca una planilla real.
-import type { CartaRepo } from "@/features/carta/puerto";
-import type { ConfigRepo } from "@/features/config/puerto";
-import type { HorariosRepo, ReservasRepo } from "@/features/reservas/puerto";
-import { falla, ok } from "@/lib/resultado";
+import type { CartaRepo } from "@/features/menu/port";
+import type { ConfigRepo } from "@/features/config/port";
+import type { HorariosRepo, ReservasRepo } from "@/features/bookings/port";
+import { falla, ok } from "@/lib/result";
 import {
   bloqueoACeldas,
   cambiosACeldas,
@@ -19,9 +19,9 @@ import {
   reservaACeldas,
   type Valores,
 } from "@/adapters/sheets/parsers";
-import { columna, filaDeId, ordenarFila } from "@/adapters/sheets/tabla";
-import planilla from "./planilla.json";
-import { ejemplosPanel } from "./ejemplos";
+import { columna, filaDeId, ordenarFila } from "@/adapters/sheets/rows";
+import planilla from "./spreadsheet.json";
+import { ejemplosPanel } from "./samples";
 
 type Hoja = "Secciones" | "Carta" | "Horarios" | "Mesas" | "Config" | "Reservas" | "Bloqueos";
 const hojas = planilla as unknown as Record<Hoja, Valores>;
@@ -31,13 +31,13 @@ const copiar = (v: Valores): Valores => v.map((f) => [...f]);
 // todas tienen que ver las mismas reservas.
 const global = globalThis as typeof globalThis & { __elMuroLocal?: { Reservas: Valores; Bloqueos: Valores } };
 // Fuera de los tests se siembran reservas y bloqueos de ejemplo relativos a hoy, para recorrer el panel
-// (src/adapters/local/ejemplos.ts). Los tests arrancan con las hojas vacías de planilla.json.
+// (src/adapters/local/samples.ts). Los tests arrancan con las hojas vacías de spreadsheet.json.
 const memoria = (global.__elMuroLocal ??= process.env.VITEST
   ? { Reservas: copiar(hojas.Reservas), Bloqueos: copiar(hojas.Bloqueos) }
   : ejemplosPanel(hojas.Reservas[0], hojas.Bloqueos[0], new Date()));
 const noDisponible = falla("servicio_no_disponible" as const);
 
-/** Vuelve Reservas y Bloqueos al estado de planilla.json, o a las filas dadas (tests). */
+/** Vuelve Reservas y Bloqueos al estado de spreadsheet.json, o a las filas dadas (tests). */
 export function reiniciarLocal(filas: { Reservas?: Valores; Bloqueos?: Valores } = {}) {
   memoria.Reservas = copiar(filas.Reservas ?? hojas.Reservas);
   memoria.Bloqueos = copiar(filas.Bloqueos ?? hojas.Bloqueos);

@@ -1,5 +1,5 @@
 // Único diccionario de textos fijos (AD-9). Las mismas claves en los tres idiomas (lo verifica un test).
-// Tono: voseo en español, "vous" en francés. `*texto*` se muestra en itálica (ver src/lib/enfasis.tsx).
+// Tono: voseo en español, "vous" en francés. `*texto*` se muestra en itálica (ver src/lib/emphasis.tsx).
 // Los textos entre [corchetes] son borradores: la guarda de build los bloquea en producción (AD-11).
 import type { Idioma } from "@/lib/i18n";
 

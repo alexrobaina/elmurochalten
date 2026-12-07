@@ -6,7 +6,7 @@
 
 Con `DATA_SOURCE=local` y sin `GOOGLE_OAUTH_CLIENT_ID`, el login es **simulado**: "Entrar con Google" entra con `equipo@elmuro.local` (o con el mail que escribas, para probar el aviso de sin acceso). Solo existe si `DATA_SOURCE=local` y no está seteada ninguna de `VERCEL`, `NETLIFY` ni `CF_PAGES` (`esLocalSinHost()` en `src/lib/env.ts`).
 
-- Las reservas y los bloqueos viven en memoria y arrancan con ejemplos relativos a hoy (`src/adapters/local/ejemplos.ts`): el servicio de la noche, una reserva en una mesa que no existe, un mail que falló, un día cerrado con una reserva, unas horas cerradas y un cierre de varios días. Se pierden al reiniciar el servidor.
+- Las reservas y los bloqueos viven en memoria y arrancan con ejemplos relativos a hoy (`src/adapters/local/samples.ts`): el servicio de la noche, una reserva en una mesa que no existe, un mail que falló, un día cerrado con una reserva, unas horas cerradas y un cierre de varios días. Se pierden al reiniciar el servidor.
 - `PANEL_AHORA=18:20` (o un ISO) arranca el reloj del panel a esa hora de hoy y lo deja correr, para probar la tolerancia. Se ignora en cualquier host.
 - Los mails salen a la terminal.
 
@@ -53,6 +53,6 @@ Google solo acepta los redirect URI registrados: por eso el login funciona en pr
 
 - **Login** (`src/app/(panel)/panel/auth/`): OIDC con código, `state` y PKCE (S256), con fetch directo a Google. `state`, el verifier y la ruta de vuelta van en una cookie temporal firmada (httpOnly, SameSite=Lax, 10 min) que se borra en el callback. La vuelta solo puede ser `/panel` o algo bajo `/panel/`. Del id_token se valida `aud`, `iss`, `exp` y `email_verified`.
 - **Cookie de sesión**: HMAC-SHA256 con `PANEL_SECRET`; httpOnly, SameSite=Lax y, fuera de desarrollo, `Secure` con prefijo `__Host-`.
-- **Escrituras** (`src/features/reservas/panel.ts`): todas bajo el mismo candado que la web (AD-3), con la misma lógica de cupo (`mesas.ts`, AD-4), escribiendo solo las celdas que cambian y releyendo la celda `id` antes (AD-14). Abrir un día dentro de un cierre de varios días anula el bloqueo y crea los tramos en una sola escritura. Después de cada una, `updateTag` de `hoja:reservas` y `hoja:bloqueos`: el widget de la web y el otro celular ven el cambio en su próxima carga (el panel se refresca cada 60 s y al volver a la pestaña).
+- **Escrituras** (`src/features/bookings/panel.ts`): todas bajo el mismo candado que la web (AD-3), con la misma lógica de cupo (`tables.ts`, AD-4), escribiendo solo las celdas que cambian y releyendo la celda `id` antes (AD-14). Abrir un día dentro de un cierre de varios días anula el bloqueo y crea los tramos en una sola escritura. Después de cada una, `updateTag` de `hoja:reservas` y `hoja:bloqueos`: el widget de la web y el otro celular ven el cambio en su próxima carga (el panel se refresca cada 60 s y al volver a la pestaña).
 - **Avisos al cliente**: "Nueva" siempre manda el mail de confirmación; Editar manda `modificacion` si cambian día, hora o personas; Cancelar manda `cancelacion`. Restaurar no manda mail (el toast ofrece el WhatsApp). Un mail que falla queda en Avisos con "Ya le avisé". WhatsApp nunca es automático: son links `wa.me` con el texto en el idioma de la reserva.
 - **Lo que el panel no hace**: editar Mesas, Horarios o Config (se editan en la planilla); recordatorios y `/api/salud` (próxima entrega).

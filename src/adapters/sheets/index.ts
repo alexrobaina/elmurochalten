@@ -1,11 +1,11 @@
 // Adaptador de Google Sheets: implementa los puertos de carta, config, horarios y reservas.
-import type { CartaRepo } from "@/features/carta/puerto";
-import type { ConfigRepo } from "@/features/config/puerto";
-import type { HorariosRepo, ReservasRepo } from "@/features/reservas/puerto";
+import type { CartaRepo } from "@/features/menu/port";
+import type { ConfigRepo } from "@/features/config/port";
+import type { HorariosRepo, ReservasRepo } from "@/features/bookings/port";
 import { log } from "@/lib/log";
-import { falla, ok } from "@/lib/resultado";
-import { agregarFila, agregarYCambiar, batchGet, escribirCeldas, letra, releerCeldas, sheetIds } from "./cliente";
-import { HOJAS_ESCRITURA, leerHojasPublicas, leerHojasReservas, type HojasPublicas, type HojasReservas } from "./lectura";
+import { falla, ok } from "@/lib/result";
+import { agregarFila, agregarYCambiar, batchGet, escribirCeldas, letra, releerCeldas, sheetIds } from "./client";
+import { HOJAS_ESCRITURA, leerHojasPublicas, leerHojasReservas, type HojasPublicas, type HojasReservas } from "./cached-reads";
 import {
   bloqueoACeldas,
   cambiosACeldas,
@@ -19,8 +19,8 @@ import {
   reservaACeldas,
   type Valores,
 } from "./parsers";
-import { conRespaldo } from "./respaldo";
-import { columna, columnasFaltantes, filaDeId, ordenarFila } from "./tabla";
+import { conRespaldo } from "./fallback";
+import { columna, columnasFaltantes, filaDeId, ordenarFila } from "./rows";
 
 const hojas = () => conRespaldo<HojasPublicas>(leerHojasPublicas, "hojas-publicas");
 const hojasReservas = () => conRespaldo<HojasReservas>(leerHojasReservas, "hojas-reservas");

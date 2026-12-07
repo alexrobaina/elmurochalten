@@ -1,14 +1,14 @@
 // Composición: la interfaz nunca importa un adaptador directo, los recibe armados desde acá.
 // DATA_SOURCE=local usa datos de ejemplo, candado en memoria y mails al log; producción usa siempre la
 // planilla, Upstash y Resend (AD-1, AD-12).
-import type { CartaRepo } from "@/features/carta/puerto";
-import type { ConfigRepo } from "@/features/config/puerto";
-import type { HorariosRepo, ReservasRepo } from "@/features/reservas/puerto";
-import type { DepsReservas } from "@/features/reservas/servicio";
+import type { CartaRepo } from "@/features/menu/port";
+import type { ConfigRepo } from "@/features/config/port";
+import type { HorariosRepo, ReservasRepo } from "@/features/bookings/port";
+import type { DepsReservas } from "@/features/bookings/service";
 import { urlFotoMail } from "@/content/images";
 import { entorno, env, faltanParaReservar } from "./env";
 import { log } from "./log";
-import { SITE_URL } from "./sitio";
+import { SITE_URL } from "./site-url";
 
 export type Repos = { carta: CartaRepo; config: ConfigRepo; horarios: HorariosRepo; reservas: ReservasRepo };
 
@@ -38,7 +38,7 @@ export function getServiciosReserva(): Promise<DepsReservas | null> {
     const { reservas } = await getRepos();
     const base = { repo: reservas, entorno: entorno(e), base: SITE_URL, urlFotoMail };
     if (e.DATA_SOURCE === "local") {
-      const [{ candadoMemoria }, { mailerLog }] = await Promise.all([import("@/adapters/lock/memoria"), import("@/adapters/mail/log")]);
+      const [{ candadoMemoria }, { mailerLog }] = await Promise.all([import("@/adapters/lock/memory"), import("@/adapters/mail/log")]);
       // Un solo candado por proceso, aunque Next cargue este módulo más de una vez.
       const g = globalThis as typeof globalThis & { __elMuroCandado?: ReturnType<typeof candadoMemoria> };
       return { ...base, candado: (g.__elMuroCandado ??= candadoMemoria()), mailer: mailerLog(), secreto: e.RESERVAS_SECRET ?? SECRETO_LOCAL };

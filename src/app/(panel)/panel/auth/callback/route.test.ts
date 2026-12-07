@@ -1,7 +1,7 @@
 // Vuelta del login de Google (AD-8): state, intercambio del código, lista de mails y cookie de sesión.
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { falla, ok } from "@/lib/resultado";
+import { falla, ok } from "@/lib/result";
 
 const estado = vi.hoisted(() => {
   process.env.PANEL_SECRET = "p".repeat(32);
@@ -23,7 +23,7 @@ vi.mock("@/lib/container", () => ({
 }));
 
 const { GET } = await import("./route");
-const { firmarTemporal, verificarSesion } = await import("@/features/panel/sesion");
+const { firmarTemporal, verificarSesion } = await import("@/features/panel/session");
 
 const SECRETO = "p".repeat(32);
 const TEMPORAL = "panel_login";

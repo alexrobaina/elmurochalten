@@ -1,6 +1,6 @@
 // 404 dentro del panel, con su layout (sin esto, un 404 bajo /panel sale vacío: hay un layout raíz por grupo).
 import Link from "next/link";
-import { Encabezado } from "@/components/panel/Encabezado";
+import { Encabezado } from "@/components/panel/Header";
 
 export const metadata = { title: "No encontrada" };
 

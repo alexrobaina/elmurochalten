@@ -3,9 +3,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Cargando, Encabezado } from "@/components/panel/Encabezado";
-import { vueltaSegura } from "@/features/panel/sesion";
-import { leerSesion, loginSimulado, MAIL_SIMULADO } from "@/lib/panel/sesion";
+import { Cargando, Encabezado } from "@/components/panel/Header";
+import { vueltaSegura } from "@/features/panel/session";
+import { leerSesion, loginSimulado, MAIL_SIMULADO } from "@/lib/panel/session";
 
 export const metadata: Metadata = { title: "Entrar" };
 

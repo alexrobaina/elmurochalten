@@ -3,11 +3,11 @@
 // lista, no se crea la cookie de sesión.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { intercambiarCodigo, redirectUri, validarIdToken, verificarTemporal } from "@/features/panel/sesion";
+import { intercambiarCodigo, redirectUri, validarIdToken, verificarTemporal } from "@/features/panel/session";
 import { env } from "@/lib/env";
 import { log } from "@/lib/log";
-import { crearSesion, nombresCookie, opcionesCookie, revisarAcceso, secretoPanel } from "@/lib/panel/sesion";
-import { SITE_URL } from "@/lib/sitio";
+import { crearSesion, nombresCookie, opcionesCookie, revisarAcceso, secretoPanel } from "@/lib/panel/session";
+import { SITE_URL } from "@/lib/site-url";
 
 const ir = (request: NextRequest, ruta: string) => NextResponse.redirect(new URL(ruta, request.nextUrl.origin), 303);
 

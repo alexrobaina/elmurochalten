@@ -1,8 +1,8 @@
 // Canal mail con Resend (AD-6). En preview todo va a MAIL_REDIRECT (Lenga), nunca al cliente (AD-12).
 import { Resend } from "resend";
-import type { Mailer } from "@/features/avisos/puerto";
+import type { Mailer } from "@/features/notices/port";
 import { log } from "@/lib/log";
-import { falla, ok } from "@/lib/resultado";
+import { falla, ok } from "@/lib/result";
 
 export function mailerResend({ apiKey, from, redirigirA }: { apiKey: string; from: string; redirigirA?: string }): Mailer {
   const resend = new Resend(apiKey);

@@ -2,11 +2,11 @@
 // - "el-muro": de El Muro (o de la sesión real).
 // - "lenga": de Lenga Studio.
 // - "referencia": stock (Unsplash) solo hasta la sesión real. Llevan la marca "Foto de referencia"
-//   y el build de producción falla si queda alguna (scripts/guarda-borradores.mjs).
+//   y el build de producción falla si queda alguna (scripts/draft-guard.mjs).
 // La clave es el nombre del archivo en fotos/ (sin extensión). `Carta.foto` en la planilla es una de estas claves.
 import generadas from "./images.generated.json";
 import type { Idioma } from "@/lib/i18n";
-import { SITE_URL } from "@/lib/sitio";
+import { SITE_URL } from "@/lib/site-url";
 
 export type Origen = "el-muro" | "lenga" | "referencia";
 

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { texto } from "@/content/dictionaries";
 import { site } from "@/content/site";
 import { IDIOMAS, OG_LOCALE, RUTA, type Idioma } from "./i18n";
-import { SITE_URL } from "./sitio";
+import { SITE_URL } from "./site-url";
 
 /** Alternativas por idioma (hreflang) para la portada. */
 export function alternativas(): Record<string, string> {

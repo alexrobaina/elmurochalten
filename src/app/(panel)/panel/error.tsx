@@ -2,7 +2,7 @@
 // Si algo se rompe al armar una pantalla del panel: la banda de error del panel, nunca la página genérica.
 // "Probá de nuevo" vuelve a pedir la pantalla (retry); si esta versión de Next no lo trae, reset().
 import Link from "next/link";
-import { Encabezado } from "@/components/panel/Encabezado";
+import { Encabezado } from "@/components/panel/Header";
 
 export default function Error({ retry, reset }: { error: Error & { digest?: string }; retry?: () => void; reset?: () => void }) {
   return (

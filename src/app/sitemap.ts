@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { IDIOMAS, RUTA } from "@/lib/i18n";
 import { alternativas } from "@/lib/metadata";
-import { SITE_URL } from "@/lib/sitio";
+import { SITE_URL } from "@/lib/site-url";
 
 // La portada en sus tres idiomas, enlazadas entre sí (hreflang).
 export default function sitemap(): MetadataRoute.Sitemap {

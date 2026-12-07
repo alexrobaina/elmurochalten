@@ -28,7 +28,7 @@ npm run dev                  # http://localhost:3000
 
 ```text
 src/app/(es) (en)/en (fr)/fr   un layout raíz por idioma, page, not-found y no-encontrada
-src/app/acciones.ts            server action del widget de reservas
+src/app/actions.ts            server action del widget de reservas
 src/app/(panel)/panel/         panel del equipo (layout raíz propio, login de Google, acciones); ver docs/panel.md
 src/proxy.ts                   rutas desconocidas → página 404 del idioma
 src/components/                una sección del boceto por archivo; Movimiento.tsx carga GSAP y Lenis tarde
@@ -43,19 +43,19 @@ fotos/                         originales de las fotos
 
 ## Datos
 
-- `DATA_SOURCE=local` usa `src/adapters/local/planilla.json`, que tiene la forma de la planilla y pasa por los mismos parsers.
+- `DATA_SOURCE=local` usa `src/adapters/local/spreadsheet.json`, que tiene la forma de la planilla y pasa por los mismos parsers.
 - `DATA_SOURCE=sheets` lee la planilla con una service account (`GOOGLE_*` en `.env.example`). Producción usa siempre `sheets` (lo valida `src/lib/env.ts`).
 - Las lecturas se cachean con `'use cache: remote'` y los tags `hoja:carta`, `hoja:secciones`, `hoja:horarios` y `hoja:config` (600 s). Si Sheets falla se sigue sirviendo lo último cacheado; si no hay nada (primer build), la página sale sin carta y con aviso.
 
 ## Fotos y borradores (AD-11)
 
-Cada foto está en `src/content/images.ts` con su origen (`el-muro`, `lenga` o `referencia`). Las de `referencia` (Unsplash) llevan la marca "Foto de referencia". Después de `next build`, `scripts/guarda-borradores.mjs` revisa las páginas generadas:
+Cada foto está en `src/content/images.ts` con su origen (`el-muro`, `lenga` o `referencia`). Las de `referencia` (Unsplash) llevan la marca "Foto de referencia". Después de `next build`, `scripts/draft-guard.mjs` revisa las páginas generadas:
 
 - en los deploys de Vercel (`VERCEL_ENV=production` o `preview`) o con `GUARDA_BORRADORES=estricta`, **falla** si quedan fotos de referencia (en las páginas o en el manifiesto, porque la planilla puede elegirlas después) o textos de borrador (`[…]`, "Demo", "boceto") y lista cuáles;
 - `ALLOW_DRAFT=1` la deja pasar (para previews mientras no esté la sesión de fotos);
 - en builds locales solo avisa.
 
-Para revisarla sobre el último build: `GUARDA_BORRADORES=estricta node scripts/guarda-borradores.mjs`.
+Para revisarla sobre el último build: `GUARDA_BORRADORES=estricta node scripts/draft-guard.mjs`.
 
 ## Pendientes
 

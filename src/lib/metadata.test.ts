@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildMetadata, metadataReserva } from "./metadata";
 import { structuredData } from "./structuredData";
-import { CONFIG_POR_DEFECTO } from "@/features/config/tipos";
-import type { DatosSitio } from "./datos";
+import { CONFIG_POR_DEFECTO } from "@/features/config/types";
+import type { DatosSitio } from "./site-data";
 
 describe("metadatos por idioma", () => {
   it("canonical y hreflang a los tres idiomas", () => {

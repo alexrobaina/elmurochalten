@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "next dev",
     "prebuild": "node scripts/optimize-images.mjs",
-    "build": "next build && node scripts/guarda-borradores.mjs",
+    "build": "next build && node scripts/draft-guard.mjs",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "images": "node scripts/optimize-images.mjs",
     "peso": "node scripts/check-weight.mjs",
-    "planilla": "node scripts/plantilla-planilla/generar.mjs"
+    "planilla": "node scripts/sheet-template/generate.mjs"
   },
   "dependencies": {
     "@upstash/redis": "1.41.1",

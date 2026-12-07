@@ -1,4 +1,4 @@
-import { NoEncontrada } from "@/components/NoEncontrada";
+import { NoEncontrada } from "@/components/NotFoundView";
 import { metadataNoEncontrada } from "@/lib/metadata";
 
 // Destino de las rutas desconocidas de este idioma (src/proxy.ts la sirve con estado 404).
