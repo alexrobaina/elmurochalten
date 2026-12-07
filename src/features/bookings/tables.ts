@@ -67,10 +67,10 @@ export const isClosed = (closures: Closure[], date: string, h: string) => closur
 
 const fits = (m: Table, p: number, channel: Channel) => m.active && (channel !== "web" || m.web) && m.minPartySize <= p && p <= m.maxPartySize;
 
-/** ¿Alguna mesa activa (web, si el canal es web) admite `p` personas? Si no, es `grupo_grande`. */
+/** ¿Alguna mesa activa (web, si el canal es web) admite `p` personas? Si no, es `large_group`. */
 export const anyTableFits = (p: number, channel: Channel, tables: Table[]) => tables.some((m) => fits(m, p, channel));
 
-export type AssignmentError = "sin_cupo" | "grupo_grande";
+export type AssignmentError = "no_availability" | "large_group";
 
 /**
  * Mesa para `p` personas en (fecha, h). Primero las propias, por `max − min`, `max` y `orden`, todo ascendente;
@@ -79,8 +79,8 @@ export type AssignmentError = "sin_cupo" | "grupo_grande";
  */
 export function assignTable(p: number, date: string, h: string, channel: Channel, snapshot: Snapshot): Result<Table, AssignmentError> {
   const { tables, bookings, closures } = snapshot;
-  if (!anyTableFits(p, channel, tables)) return fail("grupo_grande");
-  if (isClosed(closures, date, h)) return fail("sin_cupo");
+  if (!anyTableFits(p, channel, tables)) return fail("large_group");
+  if (isClosed(closures, date, h)) return fail("no_availability");
   const candidates = tables.filter((m) => fits(m, p, channel)).map((m) => ({ m, free: freeSeats(m, date, h, bookings) }));
   const own = candidates
     .filter(({ m, free }) => !m.shared && free >= p)
@@ -91,7 +91,7 @@ export function assignTable(p: number, date: string, h: string, channel: Channel
   if (own.length) return ok(own[0].m);
   const shared = candidates.filter(({ m, free }) => m.shared && free >= p).sort((a, b) => a.free - b.free || a.m.order - b.m.order);
   if (shared.length) return ok(shared[0].m);
-  return fail("sin_cupo");
+  return fail("no_availability");
 }
 
 export type AvailabilityContext = { schedules: Schedule[]; config: BookingConfig; now: Date; snapshot: Snapshot };
@@ -108,13 +108,13 @@ export function queryAvailability(partySize: number, { schedules, config, now, s
   for (const date of dateRange(from, to)) {
     let photo: string | undefined;
     const times = arrivalTimes(schedules, weekday(date)).map((time): AvailabilitySlot => {
-      if (isClosed(snapshot.closures, date, time)) return { time, status: "bloqueada", shared: false };
-      if (isPast(date, time, now, config)) return { time, status: "pasada", shared: false };
+      if (isClosed(snapshot.closures, date, time)) return { time, status: "blocked", shared: false };
+      if (isPast(date, time, now, config)) return { time, status: "past", shared: false };
       const m = assignTable(partySize, date, time, "web", snapshot);
-      if (!m.ok) return { time, status: "completo", shared: false };
-      if (!m.data.shared) return { time, status: "libre", shared: false };
+      if (!m.ok) return { time, status: "full", shared: false };
+      if (!m.data.shared) return { time, status: "free", shared: false };
       photo ??= m.data.photo;
-      return { time, status: "compartida", shared: true };
+      return { time, status: "shared", shared: true };
     });
     const status = dayStatus(times);
     if (status === null) continue;
@@ -125,7 +125,7 @@ export function queryAvailability(partySize: number, { schedules, config, now, s
 
 /**
  * La ventana de 1 a `max_personas_reserva` personas que la página manda al widget, sin pasar de la mesa web
- * activa más grande: para más personas ninguna mesa admite y el widget ya ofrece WhatsApp (grupo_grande).
+ * activa más grande: para más personas ninguna mesa admite y el widget ya ofrece WhatsApp (large_group).
  */
 export function availabilityByPartySize(ctx: AvailabilityContext): AvailabilityByPartySize {
   const largest = Math.max(0, ...ctx.snapshot.tables.filter((m) => m.active && m.web).map((m) => m.maxPartySize));

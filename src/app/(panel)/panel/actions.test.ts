@@ -31,7 +31,7 @@ vi.mock("@/lib/container", async () => {
   };
   const config = {
     readConfig: async () =>
-      status.configDown ? fail("servicio_no_disponible" as const) : ok([{ clave: "panel_emails", valor: status.emails }, { clave: "tolerancia_min", valor: "15" }]),
+      status.configDown ? fail("service_unavailable" as const) : ok([{ clave: "panel_emails", valor: status.emails }, { clave: "tolerancia_min", valor: "15" }]),
   };
   const deps = { repo: bookings, lock: memoryLock(), mailer: mailerLog(() => {}), environment: "test", secret: "s".repeat(40), base: "https://elmuro.test", mailPhotoUrl: () => undefined, lockWaitMs: 100 };
   return {
@@ -65,41 +65,41 @@ beforeEach(() => {
 });
 
 describe("acciones del panel", () => {
-  it("sin cookie: sesion_vencida y no escribe", async () => {
-    expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "sesion_vencida" });
+  it("sin cookie: session_expired y no escribe", async () => {
+    expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "session_expired" });
     expect(status.writes).toBe(0);
     expect(await arrivedAt()).toBeUndefined();
   });
 
-  it("cookie válida de un mail que ya no está en panel_emails: sesion_vencida y no escribe", async () => {
+  it("cookie válida de un mail que ya no está en panel_emails: session_expired y no escribe", async () => {
     signIn("virginia@elmuro.test");
     status.emails = "otra@elmuro.test";
-    expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "sesion_vencida" });
+    expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "session_expired" });
     expect(status.writes).toBe(0);
   });
 
-  it("Config caída: servicio_no_disponible (banda de error, no 'sin acceso') y no escribe", async () => {
+  it("Config caída: service_unavailable (banda de error, no 'sin acceso') y no escribe", async () => {
     signIn("virginia@elmuro.test");
     status.configDown = true;
-    expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "servicio_no_disponible" });
+    expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "service_unavailable" });
     expect(status.writes).toBe(0);
   });
 
-  it("mail de la lista (sin importar mayúsculas): escribe y vence hoja:reservas y hoja:bloqueos", async () => {
+  it("mail de la lista (sin importar mayúsculas): escribe y vence sheet:bookings y sheet:closures", async () => {
     signIn("Virginia@ElMuro.test");
     const r = await arrivalAction(today.id, false);
     expect(r.ok).toBe(true);
     expect(await arrivedAt()).toBeTruthy();
-    expect(cache.updateTag).toHaveBeenCalledWith("hoja:reservas");
-    expect(cache.updateTag).toHaveBeenCalledWith("hoja:bloqueos");
+    expect(cache.updateTag).toHaveBeenCalledWith("sheet:bookings");
+    expect(cache.updateTag).toHaveBeenCalledWith("sheet:closures");
   });
 
-  it("valores raros del navegador: datos_invalidos sin romper", async () => {
+  it("valores raros del navegador: invalid_data sin romper", async () => {
     signIn("virginia@elmuro.test");
-    expect(await arrivalAction("x".repeat(65), false)).toEqual({ ok: false, error: "datos_invalidos" });
-    expect(await arrivalAction(today.id, "si" as unknown as boolean)).toEqual({ ok: false, error: "datos_invalidos" });
-    expect(await closeAction(null as never)).toEqual({ ok: false, error: "datos_invalidos" });
-    expect(await closeAction({ from: "2030-01-01", to: "2030-01-01", reason: 5 as unknown as string })).toEqual({ ok: false, error: "datos_invalidos" });
+    expect(await arrivalAction("x".repeat(65), false)).toEqual({ ok: false, error: "invalid_data" });
+    expect(await arrivalAction(today.id, "si" as unknown as boolean)).toEqual({ ok: false, error: "invalid_data" });
+    expect(await closeAction(null as never)).toEqual({ ok: false, error: "invalid_data" });
+    expect(await closeAction({ from: "2030-01-01", to: "2030-01-01", reason: 5 as unknown as string })).toEqual({ ok: false, error: "invalid_data" });
     expect(status.writes).toBe(0);
   });
 });

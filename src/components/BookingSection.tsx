@@ -61,7 +61,7 @@ export function BookingSection({ locale, t, data }: { locale: Locale; t: T; data
               // Sin Horarios, Mesas o Config no se puede armar el widget: la salida es WhatsApp (AD-18).
               <div className="ticket ticket-wa" role="status">
                 <h3>{t("t.title")}</h3>
-                <p>{t("e.servicio_no_disponible")}</p>
+                <p>{t("e.service_unavailable")}</p>
                 <a className="btn btn-wa" href={linkWhatsapp(config.whatsapp, t("wa.simple"))} target="_blank" rel="noopener">
                   {t("t.wa")}
                   <span className="sr-only"> {t("w.abreWa")}</span>
@@ -69,7 +69,7 @@ export function BookingSection({ locale, t, data }: { locale: Locale; t: T; data
               </div>
             )}
           </div>
-          <p className="res-mediodia">{t("r.mediodia")}</p>
+          <p className="res-midday">{t("r.mediodia")}</p>
         </div>
       </div>
     </section>

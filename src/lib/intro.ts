@@ -3,5 +3,5 @@
 export const scriptIntro = `(function(){try{var d=document.documentElement,c=navigator.connection;
 if(matchMedia('(prefers-reduced-motion: reduce)').matches||(c&&c.saveData)||sessionStorage.getItem('intro'))return;
 sessionStorage.setItem('intro','1');d.classList.add('intro');
-var fin=function(){d.classList.add('intro-fin')};setTimeout(fin,1500);
+var fin=function(){d.classList.add('intro-done')};setTimeout(fin,1500);
 addEventListener('pointerdown',fin,{once:true});}catch(e){}})();`;

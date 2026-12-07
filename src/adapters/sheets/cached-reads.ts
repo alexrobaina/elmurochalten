@@ -37,7 +37,7 @@ export async function readPublicSheets(): Promise<PublicSheets | null> {
     return sheets;
   } catch (error) {
     if (!isBuildPhase()) throw error;
-    log({ event: "sheets_lectura_fallida_build", error });
+    log({ event: "sheets_read_failed_build", error });
     cacheLife({ stale: 60, revalidate: 60, expire: 600 });
     return null;
   }
@@ -53,7 +53,7 @@ export async function readBookingSheets(): Promise<BookingSheets | null> {
     return sheets;
   } catch (error) {
     if (!isBuildPhase()) throw error;
-    log({ event: "sheets_lectura_fallida_build", error });
+    log({ event: "sheets_read_failed_build", error });
     cacheLife({ stale: 60, revalidate: 60, expire: 600 });
     return null;
   }

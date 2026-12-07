@@ -36,7 +36,7 @@ async function Today({ searchParams }: Props) {
         <main className="pn-main">
           <Header title="Hoy" />
         </main>
-        <PanelBar current="hoy" hasNotices={false} />
+        <PanelBar current="today" hasNotices={false} />
       </div>
     );
   }
@@ -45,16 +45,16 @@ async function Today({ searchParams }: Props) {
   const date = requestedEmail ?? today;
   const yesterday = addDays(today, -1);
   const tomorrow = addDays(today, 1);
-  const current = date === today ? "hoy" : date === yesterday ? "ayer" : date === tomorrow ? "manana" : "otra";
+  const current = date === today ? "today" : date === yesterday ? "yesterday" : date === tomorrow ? "tomorrow" : "other";
   const title = longDate(date);
   const dayData = buildDay({ date, schedules: d.schedules, snapshot: d.snapshot, config: d.config, now: d.now });
   return (
     <div className="pn-app" id="pn-app">
-      <main className="pn-main pn-main-ancho">
+      <main className="pn-main pn-main-wide">
         <Header title={title} />
         <TodayScreen day={dayData} context={contextOf(d)} title={title} days={{ yesterday, today, tomorrow, current }} />
       </main>
-      <PanelBar current="hoy" hasNotices={hasNotices(noticesOf(d))} />
+      <PanelBar current="today" hasNotices={hasNotices(noticesOf(d))} />
       <SyncRecent items={recentOf(d)} today={today} />
     </div>
   );

@@ -13,20 +13,20 @@ export function Menu({ locale, t, sections }: { locale: Locale; t: T; sections: 
   // Las miniaturas no llevan la marca una por una (AD-11): se avisa en la nota de la carta.
   const withReferencePhotos = hasReferencePhotos((sections ?? []).flatMap((s) => s.dishes.map((p) => p.photo)).filter(isImageKey));
   return (
-    <section className="carta on-paper" id="carta">
+    <section className="menu on-paper" id="carta">
       <div className="wrap">
-        <div className="carta-top">
+        <div className="menu-top">
           <h2>{emphasis(t("c.t"))}</h2>
           <p>
-            {t("c.p")} <span className="solo-hover">{t("c.hover")}</span>
+            {t("c.p")} <span className="hover-only">{t("c.hover")}</span>
           </p>
         </div>
         {sections === null ? (
-          <p className="carta-aviso" role="status">
+          <p className="menu-notice" role="status">
             {t("c.aviso")}
           </p>
         ) : (
-          <div className="carta-grid">
+          <div className="menu-grid">
             <nav className="cindex" id="cindex" aria-label={t("c.indice")}>
               {sections.map((s, n) => (
                 <a key={s.id} href={`#cat-${s.id}`} data-n={n} className={n === 0 ? "active" : undefined}>
@@ -67,7 +67,7 @@ export function Menu({ locale, t, sections }: { locale: Locale; t: T; sections: 
             <ActiveMenuIndex />
           </div>
         )}
-        <p className="carta-note">
+        <p className="menu-note">
           {t("c.note")}
           {withReferencePhotos && ` · ${t("refs")}`}
         </p>

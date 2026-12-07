@@ -10,21 +10,21 @@ import { Arch } from "./Logo";
 // (salvia y azul petróleo, sus colores); a la derecha, la frase como titular, la bajada y la firma.
 export function Manifesto({ locale, t }: { locale: Locale; t: T }) {
   return (
-    <section className="manifesto" id="historia" aria-labelledby="casa-titulo">
-      <div className="wrap casa">
-        <figure className="casa-foto">
-          <Arch className="casa-arco" />
-          <div className="casa-marco">
+    <section className="manifesto" id="story" aria-labelledby="house-title">
+      <div className="wrap house">
+        <figure className="house-photo">
+          <Arch className="house-arch" />
+          <div className="house-frame">
             <Photo photoKey="asador-patio" locale={locale} sizes="(min-width: 901px) 44vw, 92vw" />
           </div>
           <figcaption>{t("m.cap")}</figcaption>
         </figure>
-        <div className="casa-texto">
+        <div className="house-text">
           <span className="kicker">{t("m.k")}</span>
-          <h2 id="casa-titulo" className="casa-titulo">
+          <h2 id="house-title" className="house-title">
             {t("m.title", { n: seasons })}
           </h2>
-          <p className="casa-bajada">{t("m.body")}</p>
+          <p className="house-subtitle">{t("m.body")}</p>
           <div className="msign">
             <span className="hand">{t("m.sign")}</span>
             <span>{t("m.note")}</span>

@@ -19,13 +19,13 @@ export function mailerResend({ apiKey, from, redirectTo }: { apiKey: string; fro
           text: m.text,
         });
         if (error) {
-          log({ event: "mail_fallido", error: error.name });
-          return fail("mail_fallido");
+          log({ event: "mail_failed", error: error.name });
+          return fail("mail_failed");
         }
         return ok(null);
       } catch (error) {
-        log({ event: "mail_fallido", error });
-        return fail("mail_fallido");
+        log({ event: "mail_failed", error });
+        return fail("mail_failed");
       }
     },
   };

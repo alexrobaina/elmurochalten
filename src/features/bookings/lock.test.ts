@@ -21,22 +21,22 @@ function repoRequiringRead() {
       return bookingsRepo.readForWrite();
     },
     async addBooking(r) {
-      if (!read) return fail("servicio_no_disponible");
+      if (!read) return fail("service_unavailable");
       read = false;
-      writes.push("agregar");
+      writes.push("add");
       return bookingsRepo.addBooking(r);
     },
     async updateBooking(id, c) {
-      if (!read) return fail("servicio_no_disponible");
+      if (!read) return fail("service_unavailable");
       read = false;
-      writes.push("actualizar");
+      writes.push("update");
       return bookingsRepo.updateBooking(id, c);
     },
   };
   return { repo, writes };
 }
 
-const failingMailer: Mailer = { send: async () => fail("mail_fallido") };
+const failingMailer: Mailer = { send: async () => fail("mail_failed") };
 
 function deps(repo: BookingsRepo): BookingDeps {
   return {
@@ -62,7 +62,7 @@ describe("avisarYRegistrar", () => {
       deps(repo),
     );
     expect(r).toMatchObject({ ok: true, data: { mailSent: false } });
-    expect(writes).toEqual(["agregar", "actualizar"]);
+    expect(writes).toEqual(["add", "update"]);
     const l = await bookingsRepo.readForWrite();
     expect(l.ok && l.data.bookings[0].noticeError).toBe("confirmacion");
   });

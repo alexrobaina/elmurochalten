@@ -37,21 +37,21 @@ export function TablePicker({
   const tables = snap.tables.filter((m) => m.active).sort((a, b) => a.order - b.order);
   const toggle = (id: string) => onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
-    <ul className="pn-mesas" role="group" aria-labelledby={legendId}>
+    <ul className="pn-tables" role="group" aria-labelledby={legendId}>
       {tables.map((m) => {
         const e = tableStatus(m, date, time, partySize, snap);
         const isChosen = chosen.includes(m.id);
         return (
           <li key={m.id}>
-            <button type="button" className="pn-mesa" data-sirve={e.serves || undefined} aria-pressed={isChosen} onClick={() => toggle(m.id)}>
-              <span className="pn-mesa-nombre">
+            <button type="button" className="pn-table" data-serves={e.serves || undefined} aria-pressed={isChosen} onClick={() => toggle(m.id)}>
+              <span className="pn-table-name">
                 Mesa {m.id}
                 <span className="sr-only">, {capacityLong(m)}</span>
                 <small aria-hidden="true">{capacity(m)}</small>
               </span>
-              <span className="pn-mesa-estado">
+              <span className="pn-table-status">
                 {e.text}
-                {isChosen ? <b className="pn-mesa-elegida"> · elegida</b> : null}
+                {isChosen ? <b className="pn-table-chosen"> · elegida</b> : null}
               </span>
             </button>
           </li>

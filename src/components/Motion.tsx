@@ -94,7 +94,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
     }
 
     // La casa: el arco del logo se dibuja una sola vez al llegar a la sección.
-    G.fromTo("#historia .casa-arco path", { strokeDashoffset: 200 }, { strokeDashoffset: 0, duration: 1.6, ease: "power2.inOut", stagger: 0.15, scrollTrigger: { trigger: "#historia", start: "top 70%" } });
+    G.fromTo("#story .house-arch path", { strokeDashoffset: 200 }, { strokeDashoffset: 0, duration: 1.6, ease: "power2.inOut", stagger: 0.15, scrollTrigger: { trigger: "#story", start: "top 70%" } });
 
     // Un día: horizontal en escritorio, con el sol que cruza.
     mm.add("(min-width: 901px)", () => {
@@ -123,7 +123,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
       });
       $$(".panel").forEach((pnl, k) => {
         if (k === 0) return;
-        G.from(pnl.querySelectorAll(".sol, .ptime, .plabel, h3, .pcopy p"), { y: 36, autoAlpha: 0, stagger: 0.08, ease: "expo.out", duration: 1.2, scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left 65%", toggleActions: "play none none reverse" } });
+        G.from(pnl.querySelectorAll(".sun, .ptime, .plabel, h3, .pcopy p"), { y: 36, autoAlpha: 0, stagger: 0.08, ease: "expo.out", duration: 1.2, scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left 65%", toggleActions: "play none none reverse" } });
       });
       return () => {
         prog.style.display = "none";
@@ -137,7 +137,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
     });
 
     // Carta.
-    G.from(".carta-top h2", { yPercent: 40, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: ".carta", start: "top 75%" } });
+    G.from(".menu-top h2", { yPercent: 40, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: ".menu", start: "top 75%" } });
     ST.batch(".dish", { start: "top 92%", once: true, onEnter: (els) => { G.from(els, { y: 30, autoAlpha: 0, stagger: 0.05, duration: 0.9, ease: "expo.out", overwrite: true }); } });
 
     // Plato de la casa.
@@ -147,8 +147,8 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
     }
 
     // El lugar: las postales entran de a una, una sola vez (el carrusel se mueve solo con la mano).
-    G.from(".postal", { x: 60, autoAlpha: 0, stagger: 0.09, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".carrusel", start: "top 78%" } });
-    G.from(".lugar-head > *",{ y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".lugar-head", start: "top 80%" } });
+    G.from(".postal", { x: 60, autoAlpha: 0, stagger: 0.09, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".carousel", start: "top 78%" } });
+    G.from(".place-head > *",{ y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".place-head", start: "top 80%" } });
     $$(".countup").forEach((el) => {
       const o = { v: 0 };
       G.to(o, { v: Number(el.dataset.to), duration: 1.8, ease: "power2.out", scrollTrigger: { trigger: el, start: "top 85%" }, onUpdate: () => { el.textContent = String(Math.round(o.v)); } });
@@ -157,8 +157,8 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
     // Montaña.
     // Dónde estamos: la foto se mueve apenas dentro del marco y las tablas del cartel se acomodan con un vaivén.
     G.fromTo("#mountainImg", { yPercent: -4 }, { yPercent: 4, ease: "none", scrollTrigger: { trigger: "#mountain", start: "top bottom", end: "bottom top", scrub: true } });
-    G.from(".tabla", { rotate: (k: number) => (k === 0 ? -16 : 14), autoAlpha: 0, stagger: 0.18, duration: 1.4, ease: "elastic.out(1, .45)", scrollTrigger: { trigger: ".cartel", start: "top 85%" } });
-    G.from(".donde-texto > *", { y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".donde", start: "top 75%" } });
+    G.from(".plank", { rotate: (k: number) => (k === 0 ? -16 : 14), autoAlpha: 0, stagger: 0.18, duration: 1.4, ease: "elastic.out(1, .45)", scrollTrigger: { trigger: ".sign", start: "top 85%" } });
+    G.from(".where-text > *", { y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".where", start: "top 75%" } });
 
     // Reservas y pie.
     G.from(".res-title", { yPercent: 30, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: "#reservar", start: "top 70%" } });

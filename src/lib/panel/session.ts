@@ -36,24 +36,24 @@ export const simulatedLogin = () => isLocalDevMachine(env()) && !env().GOOGLE_OA
 
 export type SessionState =
   | { status: "ok"; email: string; session: Session }
-  | { status: "sin_sesion" }
-  | { status: "sin_acceso"; email: string }
+  | { status: "no_session" }
+  | { status: "no_access"; email: string }
   /** Config no respondió: se muestra la banda de error, nunca "sin acceso". */
-  | { status: "config_caida"; email: string };
+  | { status: "config_down"; email: string };
 
 /** ¿Este mail entra? `panel_emails` (Config) + `PANEL_EMAILS_ADMIN` (env), revisado en cada pedido. */
-export async function checkAccess(email: string): Promise<"ok" | "sin_acceso" | "config_caida"> {
+export async function checkAccess(email: string): Promise<"ok" | "no_access" | "config_down"> {
   const e = env();
   const admin = adminEmails(e);
   if (isLocalDevMachine(e)) admin.push(SIMULATED_EMAIL);
   if (hasAccess(email, panelAllowlist([], admin))) return "ok";
   try {
     const { config, available } = await getConfig((await getRepos()).config);
-    if (!available) return "config_caida";
-    return hasAccess(email, panelAllowlist(config.panel_emails, admin)) ? "ok" : "sin_acceso";
+    if (!available) return "config_down";
+    return hasAccess(email, panelAllowlist(config.panel_emails, admin)) ? "ok" : "no_access";
   } catch (error) {
-    log({ event: "panel_config_caida", error });
-    return "config_caida";
+    log({ event: "panel_config_down", error });
+    return "config_down";
   }
 }
 
@@ -62,7 +62,7 @@ export async function readSession(): Promise<SessionState> {
   await connection();
   const value = (await cookies()).get(cookieNames().session)?.value;
   const session = verifySession(value, panelSecret(), Date.now());
-  if (!session) return { status: "sin_sesion" };
+  if (!session) return { status: "no_session" };
   const access = await checkAccess(session.email);
   return access === "ok" ? { status: "ok", email: session.email, session } : { status: access, email: session.email };
 }
@@ -78,13 +78,13 @@ export async function createSession(email: string) {
 
 /**
  * Para las páginas: sin sesión, a Entrar con la vuelta a esta pantalla; sin acceso, a Entrar con el aviso.
- * Si Config no responde, devuelve `config_caida` y la página muestra la banda de error.
+ * Si Config no responde, devuelve `config_down` y la página muestra la banda de error.
  */
 export async function requireSession(path: string): Promise<{ email: string; configDown: false } | { email: string; configDown: true }> {
   const s = await readSession();
-  if (s.status === "sin_sesion") redirect(`/panel/entrar?vuelta=${encodeURIComponent(path)}`);
-  if (s.status === "sin_acceso") redirect("/panel/entrar?error=acceso");
-  return { email: s.email, configDown: s.status === "config_caida" };
+  if (s.status === "no_session") redirect(`/panel/entrar?vuelta=${encodeURIComponent(path)}`);
+  if (s.status === "no_access") redirect("/panel/entrar?error=acceso");
+  return { email: s.email, configDown: s.status === "config_down" };
 }
 
 /**
@@ -97,7 +97,7 @@ export async function actionSession(): Promise<SessionState> {
     try {
       await saveSession(newSession(s.email, Date.now()));
     } catch (error) {
-      log({ event: "panel_sesion_no_renovada", error });
+      log({ event: "panel_session_not_renewed", error });
     }
   }
   return s;

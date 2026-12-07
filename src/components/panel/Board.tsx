@@ -4,27 +4,27 @@
 // mesas queda fija al deslizar. Las celdas tienen ids estables para devolverles el foco al cerrar la hoja.
 import { capacity, capacityLong, accessibleName, type BoardDay, type BookingItem } from "@/features/bookings/board";
 
-export const cellId = (bookingId: string, table: string) => `celda-${bookingId}-${table.replace(/\W/g, "")}`;
+export const cellId = (bookingId: string, table: string) => `cell-${bookingId}-${table.replace(/\W/g, "")}`;
 
 function BookingButton({ item, table, withTime, onOpen }: { item: BookingItem; table: string; withTime: boolean; onOpen: (i: BookingItem, backTo: string) => void }) {
   const r = item.booking;
   const id = cellId(r.id, table);
   return (
-    <button type="button" id={id} className={`pn-celda pn-celda-${item.status}`} aria-label={accessibleName(item, `Mesa ${table}`)} onClick={() => onOpen(item, id)}>
+    <button type="button" id={id} className={`pn-cell pn-cell-${item.status}`} aria-label={accessibleName(item, `Mesa ${table}`)} onClick={() => onOpen(item, id)}>
       <b>
         {r.name} · {r.partySize}
         {withTime ? ` · ${r.time}` : ""}
       </b>
-      <small>{withTime ? item.text : item.status === "confirmada" ? r.time : item.text}</small>
+      <small>{withTime ? item.text : item.status === "confirmed" ? r.time : item.text}</small>
     </button>
   );
 }
 
 export function Board({ day, title, onOpen }: { day: BoardDay; title: string; onOpen: (i: BookingItem, backTo: string) => void }) {
-  if (!day.times.length) return <p className="pn-vacio">Ese día no tiene horarios en la planilla.</p>;
+  if (!day.times.length) return <p className="pn-empty">Ese día no tiene horarios en la planilla.</p>;
   return (
-    <div className="pn-tablero-scroll">
-      <table className="pn-tablero" style={{ "--cols": day.times.length } as React.CSSProperties}>
+    <div className="pn-board-scroll">
+      <table className="pn-board" style={{ "--cols": day.times.length } as React.CSSProperties}>
         <caption className="sr-only">Mesas del {title}</caption>
         <thead>
           <tr>
@@ -46,24 +46,24 @@ export function Board({ day, title, onOpen }: { day: BoardDay; title: string; on
               </th>
               {cells.map((c) => (
                 <td key={c.from} colSpan={c.span}>
-                  {c.type === "libre" ? (
-                    <div className="pn-celda pn-celda-libre">{c.text}</div>
-                  ) : c.type === "compartida" ? (
-                    <div className="pn-celda pn-celda-compartida">
+                  {c.type === "free" ? (
+                    <div className="pn-cell pn-cell-free">{c.text}</div>
+                  ) : c.type === "shared" ? (
+                    <div className="pn-cell pn-cell-shared">
                       <b>
                         {c.taken} de {c.max} lugares
                       </b>
-                      <div className="pn-compartida-nombres">
+                      <div className="pn-shared-names">
                         {c.items.map((i) => (
                           <button key={i.booking.id} type="button" id={cellId(i.booking.id, table.id)} aria-label={accessibleName(i, `Mesa ${table.id}, compartida`)} onClick={() => onOpen(i, cellId(i.booking.id, table.id))}>
                             {i.booking.name} {i.booking.partySize} · {i.booking.time}
-                            {i.status !== "confirmada" ? <small> · {i.text}</small> : null}
+                            {i.status !== "confirmed" ? <small> · {i.text}</small> : null}
                           </button>
                         ))}
                       </div>
                     </div>
                   ) : (
-                    <div className={c.items.length > 1 ? "pn-celda-varias" : "pn-celda-una"}>
+                    <div className={c.items.length > 1 ? "pn-cell-several" : "pn-cell-single"}>
                       {c.items.map((i) => (
                         <BookingButton key={i.booking.id} item={i} table={table.id} withTime={c.span > 1 || c.items.length > 1} onOpen={onOpen} />
                       ))}
@@ -74,13 +74,13 @@ export function Board({ day, title, onOpen }: { day: BoardDay; title: string; on
             </tr>
           ))}
           {day.noTable.length ? (
-            <tr className="pn-fila-sin-mesa">
+            <tr className="pn-row-no-table">
               <th scope="row">
                 Sin mesa
                 <small>revisar</small>
               </th>
               <td colSpan={day.times.length}>
-                <div className="pn-celda-varias">
+                <div className="pn-cell-several">
                   {day.noTable.map((i) => (
                     <BookingButton key={i.booking.id} item={i} table={i.booking.tableId || "sin"} withTime onOpen={onOpen} />
                   ))}

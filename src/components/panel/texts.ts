@@ -56,32 +56,32 @@ export function fieldsSummary(fields: string[]): string {
  * El error de una acción, escrito. `contexto` cambia la frase de "sin mesa": en Nueva se eligen mesas y se fuerza;
  * en Editar se elige otra mesa; al deshacer, "No pudimos deshacer…".
  */
-export function errorText(error: ActionErrorCode, d: PanelErrorDetail = {}, context: "nueva" | "editar" | "deshacer" | "otro" = "otro"): string {
+export function errorText(error: ActionErrorCode, d: PanelErrorDetail = {}, context: "new" | "edit" | "undo" | "other" = "other"): string {
   const time = d.time ? shortTime(d.time) : "esa hora";
   switch (error) {
-    case "sin_cupo":
-    case "grupo_grande":
-      if (context === "deshacer") return `No pudimos deshacer: ${tablePhrase(d.table).toLowerCase()} ya está ocupada. Elegí otra.`;
-      if (context === "nueva") return `No hay mesa libre para ${d.partySize ?? ""} a las ${time}. Elegí mesas y forzá.`;
+    case "no_availability":
+    case "large_group":
+      if (context === "undo") return `No pudimos deshacer: ${tablePhrase(d.table).toLowerCase()} ya está ocupada. Elegí otra.`;
+      if (context === "new") return `No hay mesa libre para ${d.partySize ?? ""} a las ${time}. Elegí mesas y forzá.`;
       return `No hay mesa para ${d.partySize ?? ""} a las ${time}. Elegí otra mesa o forzá.`;
-    case "mesa_ocupada":
-      if (d.reason === "varias") return "Para juntar mesas, tocá Forzar: la reserva queda forzada.";
-      if (d.reason === "capacidad") return `${tablePhrase(d.table)} no es para ${d.partySize}. Elegí otra o forzá.`;
+    case "table_taken":
+      if (d.reason === "several") return "Para juntar mesas, tocá Forzar: la reserva queda forzada.";
+      if (d.reason === "capacity") return `${tablePhrase(d.table)} no es para ${d.partySize}. Elegí otra o forzá.`;
       return `${tablePhrase(d.table)} está ocupada a las ${time}. Elegí otra o forzá.`;
-    case "dia_cerrado":
+    case "day_closed":
       return DAY_CLOSED;
-    case "datos_invalidos":
+    case "invalid_data":
       return d.fields?.length ? fieldsSummary(d.fields) : "Revisá los datos.";
-    case "no_encontrada":
+    case "not_found":
       return "No encontramos esa reserva. Tocá Actualizar datos en Avisos.";
-    case "transicion_invalida":
+    case "invalid_transition":
       return "Esa reserva cambió mientras tanto. Cerrá la hoja y volvé a abrirla.";
-    case "fuera_de_servicio":
-      if (context === "editar") return "Esa reserva es de un día que ya pasó: no se edita.";
+    case "outside_service":
+      if (context === "edit") return "Esa reserva es de un día que ya pasó: no se edita.";
       return "Llegaron, Mesa liberada y No vino son solo para reservas de hoy o de ayer.";
-    case "sin_llegada":
+    case "no_arrival":
       return "Primero marcá Llegaron.";
-    case "sesion_vencida":
+    case "session_expired":
       return SESSION_BANNER;
     default:
       return ERROR_BANNER;

@@ -24,15 +24,15 @@ export async function GET(request: NextRequest) {
     const requestedEmail = (request.nextUrl.searchParams.get("email") ?? "").trim().toLowerCase();
     const email = /^[^\s@]+@[^\s@]+$/.test(requestedEmail) ? requestedEmail : SIMULATED_EMAIL;
     const access = await checkAccess(email);
-    if (access === "sin_acceso") return go(request, "/panel/entrar?error=acceso");
-    if (access === "config_caida") return go(request, "/panel/entrar?error=config");
+    if (access === "no_access") return go(request, "/panel/entrar?error=acceso");
+    if (access === "config_down") return go(request, "/panel/entrar?error=config");
     await createSession(email);
     return go(request, returnTo);
   }
 
   const e = env();
   if (!e.GOOGLE_OAUTH_CLIENT_ID) {
-    log({ event: "panel_sin_oauth" });
+    log({ event: "panel_no_oauth" });
     return go(request, "/panel/entrar?error=google");
   }
   const attempt = newLoginAttempt(returnTo, Date.now());

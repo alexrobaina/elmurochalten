@@ -34,7 +34,7 @@ async function Content({ searchParams }: Props) {
         <main className="pn-main">
           <Header title="Nueva reserva" />
         </main>
-        <PanelBar current="nueva" hasNotices={false} />
+        <PanelBar current="new" hasNotices={false} />
       </div>
     );
   }
@@ -45,9 +45,9 @@ async function Content({ searchParams }: Props) {
     <div className="pn-app" id="pn-app">
       <main className="pn-main">
         <Header title="Nueva reserva" />
-        <BookingForm mode="nueva" context={context} initialDate={date} />
+        <BookingForm mode="new" context={context} initialDate={date} />
       </main>
-      <PanelBar current="nueva" hasNotices={hasNotices(noticesOf(d))} />
+      <PanelBar current="new" hasNotices={hasNotices(noticesOf(d))} />
       <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );

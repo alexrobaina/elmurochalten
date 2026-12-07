@@ -43,7 +43,7 @@ export function Carousel({ children, label, previous, next }: Props) {
       x0 = e.clientX;
       s0 = el.scrollLeft;
       el.style.scrollSnapType = "none";
-      el.classList.add("arrastrando");
+      el.classList.add("dragging");
     };
     const move = (e: PointerEvent) => {
       if (!dragging) return;
@@ -54,7 +54,7 @@ export function Carousel({ children, label, previous, next }: Props) {
     const release = () => {
       if (!dragging) return;
       dragging = false;
-      el.classList.remove("arrastrando");
+      el.classList.remove("dragging");
       const destination = el.scrollLeft;
       el.style.scrollSnapType = "";
       // Al volver el imán, el navegador acomoda la postal más cercana.
@@ -93,21 +93,21 @@ export function Carousel({ children, label, previous, next }: Props) {
   };
 
   return (
-    <div className="carrusel">
-      <div className="carrusel-pista" ref={track} role="region" aria-label={label} tabIndex={0} id="carruselPista">
+    <div className="carousel">
+      <div className="carousel-track" ref={track} role="region" aria-label={label} tabIndex={0} id="carouselTrack">
         {children}
       </div>
-      <div className="carrusel-control wrap">
-        <span className="carrusel-linea" aria-hidden="true">
+      <div className="carousel-control wrap">
+        <span className="carousel-line" aria-hidden="true">
           <i style={{ transform: `scaleX(${Math.max(progress, 1 / total)})` }} />
         </span>
-        <span className="carrusel-cuenta" aria-live="polite">
+        <span className="carousel-count" aria-live="polite">
           {current + 1} / {total}
         </span>
-        <button type="button" className="carrusel-btn" onClick={() => go(-1)} disabled={current === 0} aria-label={previous} aria-controls="carruselPista">
+        <button type="button" className="carousel-btn" onClick={() => go(-1)} disabled={current === 0} aria-label={previous} aria-controls="carouselTrack">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
-        <button type="button" className="carrusel-btn" onClick={() => go(1)} disabled={current === total - 1} aria-label={next} aria-controls="carruselPista">
+        <button type="button" className="carousel-btn" onClick={() => go(1)} disabled={current === total - 1} aria-label={next} aria-controls="carouselTrack">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
         </button>
       </div>

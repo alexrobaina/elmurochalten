@@ -17,9 +17,9 @@ import { LOCALE_NAME, longDate, longDateLowercase, errorText } from "./texts";
 import type { PanelContext } from "./types";
 
 type Closure = { from: string; to: string; fromTime?: string; toTime?: string; reason?: string };
-type WeekSheet = { type: "confirmar"; closure: Closure; bookings: Booking[]; backTo: string } | { type: "dias" | "horas"; backTo: string };
+type WeekSheet = { type: "confirm"; closure: Closure; bookings: Booking[]; backTo: string } | { type: "days" | "times"; backTo: string };
 
-const idSwitch = (date: string) => `dia-${date}`;
+const idSwitch = (date: string) => `day-${date}`;
 
 export function Week({ days, context }: { days: WeekDay[]; context: PanelContext }) {
   const { execute, notify } = usePanel();
@@ -32,14 +32,14 @@ export function Week({ days, context }: { days: WeekDay[]; context: PanelContext
 
   async function close(c: Closure, confirmed: boolean, backTo: string) {
     const list = affected(c);
-    if (list.length && !confirmed) return setSheet({ type: "confirmar", closure: c, bookings: list, backTo });
+    if (list.length && !confirmed) return setSheet({ type: "confirm", closure: c, bookings: list, backTo });
     setSending(backTo);
     setMessage(null);
     const isDay = c.from === c.to && !c.fromTime;
     const r = await execute(isDay ? closeDayAction(c.from, c.reason) : closeAction(c));
     setSending(null);
     if (!r.ok) {
-      if (r.error === "datos_invalidos") setMessage(errorText(r.error, r.detail));
+      if (r.error === "invalid_data") setMessage(errorText(r.error, r.detail));
       return false;
     }
     setSheet(null);
@@ -64,55 +64,55 @@ export function Week({ days, context }: { days: WeekDay[]; context: PanelContext
 
   return (
     <>
-      <div className="pn-fila-botones pn-semana-botones">
-        <button type="button" id="cerrar-dias" className="pn-boton pn-boton-claro" onClick={() => setSheet({ type: "dias", backTo: "cerrar-dias" })}>
+      <div className="pn-button-row pn-week-buttons">
+        <button type="button" id="close-days" className="pn-button pn-button-light" onClick={() => setSheet({ type: "days", backTo: "close-days" })}>
           Cerrar varios días
         </button>
-        <button type="button" id="cerrar-horas" className="pn-boton pn-boton-claro" onClick={() => setSheet({ type: "horas", backTo: "cerrar-horas" })}>
+        <button type="button" id="close-times" className="pn-button pn-button-light" onClick={() => setSheet({ type: "times", backTo: "close-times" })}>
           Cerrar unas horas
         </button>
       </div>
-      <ul className="pn-semana">
+      <ul className="pn-week">
         {days.map((d) => {
           const name = longDate(d.date);
-          const isOpen = d.status === "abierto" || d.status === "parcial";
+          const isOpen = d.status === "open" || d.status === "partial";
           const busy = sending === idSwitch(d.date);
           return (
-            <li key={d.date} className={`pn-dia pn-dia-${d.status}`}>
-              <div className="pn-dia-texto">
-                <span className="pn-dia-nombre" id={`${idSwitch(d.date)}-nombre`}>
+            <li key={d.date} className={`pn-day pn-day-${d.status}`}>
+              <div className="pn-day-text">
+                <span className="pn-day-name" id={`${idSwitch(d.date)}-name`}>
                   {name}
                 </span>
                 {/* La palabra abierto / cerrado va junto al interruptor; acá, el motivo y las reservas. */}
-                {d.status === "no_abre" || d.reason || d.bookings.length ? (
-                  <span className="pn-dia-estado">
-                    {[d.status === "no_abre" ? "no abre en la planilla" : d.reason, d.bookings.length ? `${d.bookings.length} ${d.bookings.length === 1 ? "reserva" : "reservas"}` : ""]
+                {d.status === "not_open" || d.reason || d.bookings.length ? (
+                  <span className="pn-day-status">
+                    {[d.status === "not_open" ? "no abre en la planilla" : d.reason, d.bookings.length ? `${d.bookings.length} ${d.bookings.length === 1 ? "reserva" : "reservas"}` : ""]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
                 ) : null}
                 {d.closedTimes.map((h) => (
-                  <span key={h.id} className="pn-dia-horas">
+                  <span key={h.id} className="pn-day-times">
                     {h.text}
                     {h.reason ? ` · ${h.reason}` : ""}
-                    <button type="button" id={h.id} className="pn-link-boton" aria-disabled={sending === h.id || undefined} onClick={() => sending !== h.id && void openTimes(h.id, d.date)}>
+                    <button type="button" id={h.id} className="pn-link-button" aria-disabled={sending === h.id || undefined} onClick={() => sending !== h.id && void openTimes(h.id, d.date)}>
                       Abrir estas horas<span className="sr-only"> del {longDateLowercase(d.date)}</span>
                     </button>
                   </span>
                 ))}
               </div>
-              {d.status !== "no_abre" ? (
-                <div className="pn-interruptor-caja">
-                  <span className="pn-interruptor-texto" aria-hidden="true">
+              {d.status !== "not_open" ? (
+                <div className="pn-switch-box">
+                  <span className="pn-switch-text" aria-hidden="true">
                     {busy ? "…" : isOpen ? "abierto" : "cerrado"}
                   </span>
                   <button
                     type="button"
                     role="switch"
                     id={idSwitch(d.date)}
-                    className="pn-interruptor"
+                    className="pn-switch"
                     aria-checked={isOpen}
-                    aria-labelledby={`${idSwitch(d.date)}-nombre`}
+                    aria-labelledby={`${idSwitch(d.date)}-name`}
                     aria-disabled={busy || undefined}
                     onClick={() => {
                       if (busy) return;
@@ -127,41 +127,41 @@ export function Week({ days, context }: { days: WeekDay[]; context: PanelContext
         })}
       </ul>
 
-      {sheet?.type === "confirmar" ? (
+      {sheet?.type === "confirm" ? (
         <Sheet title={closureTitle(sheet.closure)} onClose={() => setSheet(null)} backTo={sheet.backTo}>
-          <p className="pn-confirmar-texto">
+          <p className="pn-confirm-text">
             {sheet.bookings.length === 1 ? "Hay 1 reserva confirmada." : `Hay ${sheet.bookings.length} reservas confirmadas.`} No se cancelan solas: escribiles desde acá y quedan en Avisos hasta que las canceles.
           </p>
-          <ul className="pn-afectadas">
+          <ul className="pn-affected">
             {sheet.bookings.map((r) => (
               <li key={r.id}>
                 <span>
                   <b>{r.name}</b> · {partySizeText(r.partySize)} · {longDateLowercase(r.date)} {r.time}
                 </span>
-                <a className="pn-boton pn-boton-claro pn-boton-chico" href={customerWhatsappLink("cerrado", r, context.grace)} target="_blank" rel="noreferrer">
+                <a className="pn-button pn-button-light pn-button-small" href={customerWhatsappLink("cerrado", r, context.grace)} target="_blank" rel="noreferrer">
                   WhatsApp<span className="sr-only"> a {r.name}, en {LOCALE_NAME[r.locale]} (se abre en WhatsApp)</span>
                 </a>
               </li>
             ))}
           </ul>
           {message ? (
-            <p className="pn-mensaje" role="alert">
+            <p className="pn-message" role="alert">
               {message}
             </p>
           ) : null}
-          <div className="pn-fila-botones">
-            <button type="button" className="pn-boton pn-boton-principal" aria-disabled={sending !== null || undefined} onClick={() => sending === null && void close(sheet.closure, true, sheet.backTo)}>
+          <div className="pn-button-row">
+            <button type="button" className="pn-button pn-button-main" aria-disabled={sending !== null || undefined} onClick={() => sending === null && void close(sheet.closure, true, sheet.backTo)}>
               {sending !== null ? "Cerrando…" : "Cerrar igual"}
             </button>
-            <button type="button" className="pn-boton pn-boton-claro" onClick={() => setSheet(null)}>
+            <button type="button" className="pn-button pn-button-light" onClick={() => setSheet(null)}>
               Volver
             </button>
           </div>
         </Sheet>
       ) : null}
 
-      {sheet?.type === "dias" || sheet?.type === "horas" ? (
-        <Sheet title={sheet.type === "dias" ? "Cerrar varios días" : "Cerrar unas horas"} onClose={() => setSheet(null)} backTo={sheet.backTo}>
+      {sheet?.type === "days" || sheet?.type === "times" ? (
+        <Sheet title={sheet.type === "days" ? "Cerrar varios días" : "Cerrar unas horas"} onClose={() => setSheet(null)} backTo={sheet.backTo}>
           <ClosureForm
             type={sheet.type}
             context={context}
@@ -188,7 +188,7 @@ function ClosureForm({
   onBack,
   onSend,
 }: {
-  type: "dias" | "horas";
+  type: "days" | "times";
   context: PanelContext;
   message: string | null;
   sending: boolean;
@@ -206,32 +206,32 @@ function ClosureForm({
   const hd = times.includes(fromTime) ? fromTime : (times[0] ?? "");
   const toOptions = [...times.filter((h) => h > hd), "23:59"];
   const hh = toOptions.includes(toTime) ? toTime : toOptions[0];
-  const p = `cierre-${type}`;
+  const p = `closure-${type}`;
   return (
     <form
       className="pn-form"
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (type === "dias" && to < from) return setError("El último día tiene que ser igual o posterior al primero.");
-        if (type === "horas" && !hd) return setError("Ese día no abre en la planilla.");
+        if (type === "days" && to < from) return setError("El último día tiene que ser igual o posterior al primero.");
+        if (type === "times" && !hd) return setError("Ese día no abre en la planilla.");
         setError(null);
-        onSend(type === "dias" ? { from, to, reason: reason || undefined } : { from, to: from, fromTime: hd, toTime: hh, reason: reason || undefined });
+        onSend(type === "days" ? { from, to, reason: reason || undefined } : { from, to: from, fromTime: hd, toTime: hh, reason: reason || undefined });
       }}
     >
-      <div className="pn-campos-fila">
-        <div className="pn-campo">
-          <label htmlFor={`${p}-desde`}>{type === "dias" ? "Desde" : "Día"}</label>
-          <input id={`${p}-desde`} type="date" min={context.today} value={from} onChange={(e) => (setFrom(e.target.value), to < e.target.value && setTo(e.target.value))} />
+      <div className="pn-fields-row">
+        <div className="pn-field">
+          <label htmlFor={`${p}-from`}>{type === "days" ? "Desde" : "Día"}</label>
+          <input id={`${p}-from`} type="date" min={context.today} value={from} onChange={(e) => (setFrom(e.target.value), to < e.target.value && setTo(e.target.value))} />
         </div>
-        {type === "dias" ? (
-          <div className="pn-campo">
-            <label htmlFor={`${p}-hasta`}>Hasta</label>
-            <input id={`${p}-hasta`} type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${p}-error` : undefined} />
+        {type === "days" ? (
+          <div className="pn-field">
+            <label htmlFor={`${p}-to`}>Hasta</label>
+            <input id={`${p}-to`} type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${p}-error` : undefined} />
           </div>
         ) : (
           <>
-            <div className="pn-campo">
+            <div className="pn-field">
               <label htmlFor={`${p}-hd`}>Desde la hora</label>
               <select id={`${p}-hd`} value={hd} onChange={(e) => setTimeFrom(e.target.value)}>
                 {times.map((h) => (
@@ -239,7 +239,7 @@ function ClosureForm({
                 ))}
               </select>
             </div>
-            <div className="pn-campo">
+            <div className="pn-field">
               <label htmlFor={`${p}-hh`}>Hasta la hora</label>
               <select id={`${p}-hh`} value={hh} onChange={(e) => setTimeTo(e.target.value)}>
                 {toOptions.map((h) => (
@@ -252,22 +252,22 @@ function ClosureForm({
           </>
         )}
       </div>
-      <div className="pn-campo">
-        <label htmlFor={`${p}-motivo`}>
-          Motivo <span className="pn-opcional">(opcional, lo ve solo el equipo)</span>
+      <div className="pn-field">
+        <label htmlFor={`${p}-reason`}>
+          Motivo <span className="pn-optional">(opcional, lo ve solo el equipo)</span>
         </label>
-        <input id={`${p}-motivo`} value={reason} maxLength={120} onChange={(e) => setReason(e.target.value)} />
+        <input id={`${p}-reason`} value={reason} maxLength={120} onChange={(e) => setReason(e.target.value)} />
       </div>
       {error || message ? (
-        <p className="pn-mensaje" role="alert" id={`${p}-error`}>
+        <p className="pn-message" role="alert" id={`${p}-error`}>
           {error ?? message}
         </p>
       ) : null}
-      <div className="pn-fila-botones">
-        <button type="submit" className="pn-boton pn-boton-principal" aria-disabled={sending || undefined}>
+      <div className="pn-button-row">
+        <button type="submit" className="pn-button pn-button-main" aria-disabled={sending || undefined}>
           {sending ? "Cerrando…" : "Cerrar"}
         </button>
-        <button type="button" className="pn-boton pn-boton-claro" onClick={onBack}>
+        <button type="button" className="pn-button pn-button-light" onClick={onBack}>
           Volver
         </button>
       </div>

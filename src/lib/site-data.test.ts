@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from "@/features/config/types";
 import { fail } from "@/lib/result";
 
 vi.mock("./container", () => {
-  const unavailable = async () => fail("servicio_no_disponible" as const);
+  const unavailable = async () => fail("service_unavailable" as const);
   return {
     getRepos: async () => ({ menu: { readMenu: unavailable }, config: { readConfig: unavailable }, schedules: { readSchedules: unavailable } }),
   };

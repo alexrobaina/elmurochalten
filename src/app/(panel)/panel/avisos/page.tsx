@@ -31,7 +31,7 @@ async function Content() {
         <main className="pn-main">
           <Header title="Avisos" />
         </main>
-        <PanelBar current="avisos" hasNotices={false} />
+        <PanelBar current="notices" hasNotices={false} />
       </div>
     );
   }
@@ -44,7 +44,7 @@ async function Content() {
         <Header title="Avisos" />
         <Notices notices={notices} context={context} />
       </main>
-      <PanelBar current="avisos" hasNotices={hasNotices(notices)} />
+      <PanelBar current="notices" hasNotices={hasNotices(notices)} />
       <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );

@@ -21,7 +21,7 @@ export function dishView(dish: Dish, locale: Locale): DishView {
   if (dish.photo) {
     // Las fotos de referencia (stock) no van en la carta: un plato sin foto propia sale sin miniatura.
     if (isImageKey(dish.photo)) photo = image(dish.photo).origin === "reference" ? undefined : dish.photo;
-    else log({ event: "carta_foto_desconocida", dish: dish.id, photo: dish.photo });
+    else log({ event: "menu_photo_unknown", dish: dish.id, photo: dish.photo });
   }
   return {
     id: dish.id,
@@ -50,7 +50,7 @@ export function buildMenu(menu: RawMenu, locale: Locale): MenuSectionView[] {
     .filter((s) => s.dishes.length > 0);
 }
 
-export async function getMenu(repo: MenuRepo, locale: Locale): Promise<Result<MenuSectionView[], "servicio_no_disponible">> {
+export async function getMenu(repo: MenuRepo, locale: Locale): Promise<Result<MenuSectionView[], "service_unavailable">> {
   const r = await repo.readMenu();
   if (!r.ok) return fail(r.error);
   return ok(buildMenu(r.data, locale));

@@ -20,15 +20,15 @@ type Props = {
 };
 
 export function CancelBooking({ action, id, signature, texts: t, otherHref, current, children, actions }: Props) {
-  const [status, send, sending] = useActionState(action, { status: "inicial" });
+  const [status, send, sending] = useActionState(action, { status: "idle" });
   const refMsg = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (status.status !== "inicial") refMsg.current?.focus();
+    if (status.status !== "idle") refMsg.current?.focus();
   }, [status]);
 
-  if (status.status === "cancelada") {
+  if (status.status === "cancelled") {
     return (
-      <div className="rv-fin">
+      <div className="rv-done">
         <p className="rv-msg" tabIndex={-1} ref={refMsg} role="status">
           {t.cancelOk}
         </p>
@@ -41,11 +41,11 @@ export function CancelBooking({ action, id, signature, texts: t, otherHref, curr
 
   const error =
     status.status === "error"
-      ? status.error === "ya_cancelada"
+      ? status.error === "already_cancelled"
         ? t.cancelled
-        : status.error === "pasada"
+        : status.error === "past"
           ? t.past
-          : status.error === "link_invalido"
+          : status.error === "invalid_link"
             ? t.invalid
             : t.error
       : "";
@@ -64,7 +64,7 @@ export function CancelBooking({ action, id, signature, texts: t, otherHref, curr
           </p>
         )}
         <div className="rv-acc">
-          <button type="submit" className="rv-cancelar" disabled={sending}>
+          <button type="submit" className="rv-cancel" disabled={sending}>
             {sending ? t.cancelling : t.cancel}
           </button>
           {actions}

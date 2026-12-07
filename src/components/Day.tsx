@@ -28,9 +28,9 @@ function HourMark({ time }: { time: string }) {
 
 export function Day({ locale, t }: { locale: Locale; t: T }) {
   return (
-    <section className="day" id="dia" aria-labelledby="dia-titulo">
+    <section className="day" id="dia" aria-labelledby="day-title-heading">
       <div className="day-head">
-        <h2 id="dia-titulo" className="day-title">
+        <h2 id="day-title-heading" className="day-title">
           {t("d.k")}
         </h2>
       </div>
@@ -43,8 +43,8 @@ export function Day({ locale, t }: { locale: Locale; t: T }) {
               <h3>{emphasis(t(`d${p.n}.t` as TextKey))}</h3>
               <p>{t(`d${p.n}.p` as TextKey)}</p>
             </div>
-            <div className="pventana">
-              <span className="sol" aria-hidden="true" />
+            <div className="pwindow">
+              <span className="sun" aria-hidden="true" />
               <div className="pmedia">
                 <Photo photoKey={p.photo} locale={locale} sizes="(max-width: 900px) 92vw, 34vw" />
                 <PhotoMark photoKey={p.photo} locale={locale} />

@@ -29,7 +29,7 @@ function refreshBookings() {
   try {
     updateTag(TAGS.bookings);
   } catch (error) {
-    log({ event: "update_tag_fallido", error });
+    log({ event: "update_tag_failed", error });
   }
 }
 
@@ -54,7 +54,7 @@ async function loadBookingDeps(): Promise<BookingDeps | null> {
   try {
     return await getBookingDeps();
   } catch (error) {
-    log({ event: "reserva_sin_servicios", error });
+    log({ event: "booking_no_deps", error });
     return null;
   }
 }
@@ -69,15 +69,15 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
 
   // Honeypot: las personas no ven este campo.
   if (read("website")) {
-    log({ event: "reserva_honeypot" });
-    return { status: "error", error: "datos_invalidos" };
+    log({ event: "booking_honeypot" });
+    return { status: "error", error: "invalid_data" };
   }
 
   const v = validateBookingInput({ ...values, locale, requestId: read("requestId") || ulid(), note: values.note || undefined });
-  if (!v.ok) return { status: "error", error: "datos_invalidos", fields: v.fields, values };
+  if (!v.ok) return { status: "error", error: "invalid_data", fields: v.fields, values };
   const input = v.data;
   const booking: BookingSummary = { date: input.date, time: input.time, partySize: input.partySize, name: input.name, note: input.note };
-  const viaWhatsapp = (error: "servicio_no_disponible" | "ocupado_reintentar", number: string): BookingFormState => ({
+  const viaWhatsapp = (error: "service_unavailable" | "busy_retry", number: string): BookingFormState => ({
     status: "error",
     error,
     booking,
@@ -86,28 +86,28 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
   });
 
   const deps = await loadBookingDeps();
-  if (!deps) return viaWhatsapp("servicio_no_disponible", (await readConfig()).whatsapp);
+  if (!deps) return viaWhatsapp("service_unavailable", (await readConfig()).whatsapp);
 
   // Límite por IP (AD-15): devuelve el mismo código que "mucha gente a la vez" (EXPERIENCE.md).
   try {
     const attempts = await deps.lock.count(`limite:${deps.environment}:reservas:${await clientIp()}`, IP_WINDOW_SEC);
     if (attempts > ATTEMPTS_PER_IP) {
-      log({ event: "reserva_limite_ip", bookingId: input.requestId });
-      return viaWhatsapp("ocupado_reintentar", (await readConfig()).whatsapp);
+      log({ event: "booking_ip_limit", bookingId: input.requestId });
+      return viaWhatsapp("busy_retry", (await readConfig()).whatsapp);
     }
   } catch (error) {
-    log({ event: "reserva_limite_no_disponible", error });
+    log({ event: "booking_limit_unavailable", error });
   }
 
   // Candado ocupado: un reintento automático con la misma clave; si vuelve a fallar, WhatsApp.
   let r = await createBooking(input, deps);
-  if (!r.ok && r.error === "ocupado_reintentar") r = await createBooking(input, deps);
+  if (!r.ok && r.error === "busy_retry") r = await createBooking(input, deps);
 
   if (r.ok) {
     refreshBookings();
     const { booking: row, shared, photo, cancelLink } = r.data;
     return {
-      status: "confirmada",
+      status: "confirmed",
       booking: {
         id: row.id,
         date: row.date,
@@ -125,13 +125,13 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
 
   const config = await readConfig();
   switch (r.error) {
-    case "servicio_no_disponible":
-    case "ocupado_reintentar":
+    case "service_unavailable":
+    case "busy_retry":
       return viaWhatsapp(r.error, config.whatsapp);
-    case "grupo_grande":
+    case "large_group":
       return {
         status: "error",
-        error: "grupo_grande",
+        error: "large_group",
         values,
         booking,
         whatsapp:
@@ -139,9 +139,9 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
             ? groupWhatsappLink(config.whatsapp, config.max_personas_reserva, locale)
             : bookingWhatsappLink(config.whatsapp, booking, locale),
       };
-    case "sin_cupo":
-    case "fuera_de_ventana":
-    case "solo_compartida":
+    case "no_availability":
+    case "outside_window":
+    case "shared_only":
       // La caché de la página quedó atrás: se vence, y el widget ya usa la ventana leída bajo el candado.
       refreshBookings();
       return {
@@ -156,17 +156,17 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
   }
 }
 
-export type CancelFormState = { status: "inicial" } | { status: "cancelada" } | { status: "error"; error: CancelError };
+export type CancelFormState = { status: "idle" } | { status: "cancelled" } | { status: "error"; error: CancelError };
 
 /** El POST de la página de la reserva: cancela con un toque (AD-5). Con el candado ocupado, un reintento. */
 export async function cancel(_previous: CancelFormState, form: FormData): Promise<CancelFormState> {
   const id = String(form.get("id") ?? "");
   const signature = String(form.get("f") ?? "");
   const deps = await loadBookingDeps();
-  if (!deps) return { status: "error", error: "servicio_no_disponible" };
+  if (!deps) return { status: "error", error: "service_unavailable" };
   let r = await cancelBooking(id, signature, deps);
-  if (!r.ok && r.error === "ocupado_reintentar") r = await cancelBooking(id, signature, deps);
+  if (!r.ok && r.error === "busy_retry") r = await cancelBooking(id, signature, deps);
   if (!r.ok) return { status: "error", error: r.error };
   refreshBookings();
-  return { status: "cancelada" };
+  return { status: "cancelled" };
 }

@@ -1,5 +1,5 @@
 // Adaptador de Sheets con el cliente simulado.
-// Sin datos (build sin planilla ni caché): los puertos responden servicio_no_disponible.
+// Sin datos (build sin planilla ni caché): los puertos responden service_unavailable.
 // Escrituras (AD-13, AD-14): la fila se ubica por id y la columna por encabezado; sin las columnas nuevas no se agrega nada.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Booking } from "@/features/bookings/types";
@@ -17,8 +17,8 @@ describe("adaptador de Sheets sin datos", () => {
     ["config", () => configRepo.readConfig()],
     ["horarios", () => schedulesRepo.readSchedules()],
     ["reservas (para mostrar)", () => bookingsRepo.readSnapshot()],
-  ])("%s → servicio_no_disponible", async (_, read) => {
-    expect(await read()).toEqual({ ok: false, error: "servicio_no_disponible" });
+  ])("%s → service_unavailable", async (_, read) => {
+    expect(await read()).toEqual({ ok: false, error: "service_unavailable" });
   });
 });
 
@@ -77,13 +77,13 @@ describe("escrituras en Reservas", () => {
   it("actualizarReserva: si la celda id ya no es esa reserva (alguien ordenó la hoja), no escribe", async () => {
     await readUnderLock([["id", "estado"], [booking.id, "confirmada"]]);
     client.rereadCells.mockResolvedValue(["OTRA"]);
-    expect(await bookingsRepo.updateBooking(booking.id, { status: "cancelada" })).toEqual({ ok: false, error: "servicio_no_disponible" });
+    expect(await bookingsRepo.updateBooking(booking.id, { status: "cancelada" })).toEqual({ ok: false, error: "service_unavailable" });
     expect(client.writeCells).not.toHaveBeenCalled();
   });
 
-  it("actualizarReserva con un id que no está: servicio_no_disponible, sin escribir", async () => {
+  it("actualizarReserva con un id que no está: service_unavailable, sin escribir", async () => {
     await readUnderLock([["id", "estado"], ["OTRA", "confirmada"]]);
-    expect(await bookingsRepo.updateBooking(booking.id, { status: "cancelada" })).toEqual({ ok: false, error: "servicio_no_disponible" });
+    expect(await bookingsRepo.updateBooking(booking.id, { status: "cancelada" })).toEqual({ ok: false, error: "service_unavailable" });
     expect(client.writeCells).not.toHaveBeenCalled();
   });
 
@@ -110,9 +110,9 @@ describe("escrituras en Reservas", () => {
     expect(r.ok && r.data.problems.map((p) => [p.sheet, p.row])).toEqual([["Reservas", 2]]);
   });
 
-  it("agregarReserva sin mesa_id en el encabezado (planilla sin migrar): servicio_no_disponible, sin agregar fila", async () => {
+  it("agregarReserva sin mesa_id en el encabezado (planilla sin migrar): service_unavailable, sin agregar fila", async () => {
     await readUnderLock([SHEETS.Reservas.filter((c) => c !== "mesa_id")]);
-    expect(await bookingsRepo.addBooking(booking)).toEqual({ ok: false, error: "servicio_no_disponible" });
+    expect(await bookingsRepo.addBooking(booking)).toEqual({ ok: false, error: "service_unavailable" });
     expect(client.addRow).not.toHaveBeenCalled();
   });
 

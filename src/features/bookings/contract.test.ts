@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG } from "@/features/config/types";
 const config = { ...DEFAULT_CONFIG };
 // Miércoles 25/11/2026, 18:00 en El Chaltén (21:00 UTC).
 const now = new Date("2026-11-25T21:00:00Z");
-const h = (time: string, status: AvailabilitySlot["status"]): AvailabilitySlot => ({ time, status, shared: status === "compartida" });
+const h = (time: string, status: AvailabilitySlot["status"]): AvailabilitySlot => ({ time, status, shared: status === "shared" });
 
 describe("ventana del widget", () => {
   it("de hoy + minutos_anticipacion_min a hoy + dias_reserva_max", () => {
@@ -43,17 +43,17 @@ describe("ventana del widget", () => {
 
 describe("estado del día", () => {
   it("libre si alguna hora está libre; compartida si solo queda compartida", () => {
-    expect(dayStatus([h("18:00", "completo"), h("19:00", "libre")])).toBe("libre");
-    expect(dayStatus([h("18:00", "compartida"), h("19:00", "completo")])).toBe("compartida");
+    expect(dayStatus([h("18:00", "full"), h("19:00", "free")])).toBe("free");
+    expect(dayStatus([h("18:00", "shared"), h("19:00", "full")])).toBe("shared");
   });
-  it("completo, cerrado y no_abre", () => {
-    expect(dayStatus([h("18:00", "completo"), h("19:00", "bloqueada")])).toBe("completo");
-    expect(dayStatus([h("18:00", "bloqueada"), h("19:00", "bloqueada")])).toBe("cerrado");
-    expect(dayStatus([h("18:00", "pasada"), h("19:00", "bloqueada")])).toBe("cerrado");
-    expect(dayStatus([])).toBe("no_abre");
+  it("completo, cerrado y not_open", () => {
+    expect(dayStatus([h("18:00", "full"), h("19:00", "blocked")])).toBe("full");
+    expect(dayStatus([h("18:00", "blocked"), h("19:00", "blocked")])).toBe("closed");
+    expect(dayStatus([h("18:00", "past"), h("19:00", "blocked")])).toBe("closed");
+    expect(dayStatus([])).toBe("not_open");
   });
   it("con todas las horas pasadas, el día sale de la tira", () => {
-    expect(dayStatus([h("18:00", "pasada"), h("19:00", "pasada")])).toBeNull();
+    expect(dayStatus([h("18:00", "past"), h("19:00", "past")])).toBeNull();
   });
 });
 
@@ -61,17 +61,17 @@ describe("ajustarVentana (reloj del navegador)", () => {
   const v = {
     largeGroup: false,
     days: [
-      { date: "2026-11-24", status: "libre" as const, times: [h("20:00", "libre")] },
-      { date: "2026-11-25", status: "libre" as const, times: [h("18:00", "libre"), h("19:00", "libre"), h("20:00", "libre")] },
-      { date: "2026-11-26", status: "libre" as const, times: [h("18:00", "libre")] },
+      { date: "2026-11-24", status: "free" as const, times: [h("20:00", "free")] },
+      { date: "2026-11-25", status: "free" as const, times: [h("18:00", "free"), h("19:00", "free"), h("20:00", "free")] },
+      { date: "2026-11-26", status: "free" as const, times: [h("18:00", "free")] },
     ],
   };
 
   it("saca los días que ya pasaron y marca las horas dentro de la anticipación", () => {
     const r = adjustAvailability(v, now, config);
     expect(r.days.map((d) => d.date)).toEqual(["2026-11-25", "2026-11-26"]);
-    expect(r.days[0].times.map((x) => x.status)).toEqual(["pasada", "pasada", "libre"]);
-    expect(r.days[0].status).toBe("libre");
+    expect(r.days[0].times.map((x) => x.status)).toEqual(["past", "past", "free"]);
+    expect(r.days[0].status).toBe("free");
   });
 
   it("un día que se quedó sin horas reservables sale de la tira", () => {
@@ -82,6 +82,6 @@ describe("ajustarVentana (reloj del navegador)", () => {
 
 describe("códigos de error", () => {
   it("son los de AD-15", () => {
-    expect(BOOKING_ERROR_CODES).toEqual(["sin_cupo", "solo_compartida", "fuera_de_ventana", "grupo_grande", "datos_invalidos", "ocupado_reintentar", "servicio_no_disponible"]);
+    expect(BOOKING_ERROR_CODES).toEqual(["no_availability", "shared_only", "outside_window", "large_group", "invalid_data", "busy_retry", "service_unavailable"]);
   });
 });

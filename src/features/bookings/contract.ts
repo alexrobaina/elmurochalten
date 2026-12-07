@@ -5,13 +5,13 @@ import type { Locale } from "@/lib/i18n";
 import type { Config } from "@/features/config/types";
 
 export const BOOKING_ERROR_CODES = [
-  "sin_cupo",
-  "solo_compartida",
-  "fuera_de_ventana",
-  "grupo_grande",
-  "datos_invalidos",
-  "ocupado_reintentar",
-  "servicio_no_disponible",
+  "no_availability",
+  "shared_only",
+  "outside_window",
+  "large_group",
+  "invalid_data",
+  "busy_retry",
+  "service_unavailable",
 ] as const;
 export type BookingErrorCode = (typeof BOOKING_ERROR_CODES)[number];
 
@@ -54,8 +54,8 @@ export type BookingTicket = {
 };
 
 // Ventana del widget (AD-15): por cada día, su estado y el de cada horario, para unas personas.
-export type DayStatus = "libre" | "compartida" | "completo" | "cerrado" | "no_abre";
-export type SlotStatus = "libre" | "compartida" | "completo" | "bloqueada" | "pasada";
+export type DayStatus = "free" | "shared" | "full" | "closed" | "not_open";
+export type SlotStatus = "free" | "shared" | "full" | "blocked" | "past";
 export type AvailabilitySlot = { time: string; status: SlotStatus; shared: boolean };
 /** `foto`: clave del manifiesto (en el servicio) o URL (en el widget) de la mesa compartida. */
 export type AvailabilityDay = { date: string; status: DayStatus; times: AvailabilitySlot[]; photo?: string };
@@ -66,21 +66,21 @@ export type AvailabilityByPartySize = Record<number, PartyAvailability>;
 
 /** Lo que devuelve la server action del widget. */
 export type BookingFormState =
-  | { status: "inicial" }
-  | { status: "confirmada"; booking: BookingTicket }
+  | { status: "idle" }
+  | { status: "confirmed"; booking: BookingTicket }
   | {
       status: "error";
       error: BookingErrorCode;
-      /** Con servicio_no_disponible, grupo_grande u ocupado_reintentar: link wa.me con la reserva escrita. */
+      /** Con service_unavailable, large_group u busy_retry: link wa.me con la reserva escrita. */
       whatsapp?: string;
       booking?: BookingSummary;
-      /** Campos con problemas (datos_invalidos). */
+      /** Campos con problemas (invalid_data). */
       fields?: string[];
       /** Lo que escribió la persona, para no perderlo al volver a mostrar el formulario. */
       values?: Record<string, string>;
-      /** Ventana recalculada con la lectura del candado (sin_cupo, solo_compartida, fuera_de_ventana). */
+      /** Ventana recalculada con la lectura del candado (no_availability, shared_only, outside_window). */
       availability?: AvailabilityByPartySize;
-      /** solo_compartida: URL de la foto de la mesa. */
+      /** shared_only: URL de la foto de la mesa. */
       photo?: string;
     };
 
@@ -112,13 +112,13 @@ export function isPast(date: string, time: string, now: Date, config: Pick<Booki
  * Un día con todas sus horas pasadas devuelve null: sale de la tira.
  */
 export function dayStatus(times: AvailabilitySlot[]): DayStatus | null {
-  if (times.length === 0) return "no_abre";
-  const current = times.filter((h) => h.status !== "pasada");
+  if (times.length === 0) return "not_open";
+  const current = times.filter((h) => h.status !== "past");
   if (current.length === 0) return null;
-  if (current.some((h) => h.status === "libre")) return "libre";
-  if (current.some((h) => h.status === "compartida")) return "compartida";
-  if (current.every((h) => h.status === "bloqueada")) return "cerrado";
-  return "completo";
+  if (current.some((h) => h.status === "free")) return "free";
+  if (current.some((h) => h.status === "shared")) return "shared";
+  if (current.every((h) => h.status === "blocked")) return "closed";
+  return "full";
 }
 
 /**
@@ -132,7 +132,7 @@ export function adjustAvailability(v: PartyAvailability, now: Date, config: Wind
   for (const d of v.days) {
     if (d.date < from || d.date > to) continue;
     const times = d.times.map((h) =>
-      h.status !== "pasada" && isPast(d.date, h.time, now, config) ? { ...h, status: "pasada" as const, shared: false } : h,
+      h.status !== "past" && isPast(d.date, h.time, now, config) ? { ...h, status: "past" as const, shared: false } : h,
     );
     const status = dayStatus(times);
     if (status === null) continue;

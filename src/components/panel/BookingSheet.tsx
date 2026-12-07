@@ -18,7 +18,7 @@ import { TablePicker } from "./TablePicker";
 import { LOCALE_NAME, errorText } from "./texts";
 import { snapshotOf, type PanelContext } from "./types";
 
-export type SheetView = "acciones" | "mesa" | "editar" | "cancelar" | "restaurar";
+export type SheetView = "actions" | "table" | "edit" | "cancel" | "restore";
 
 type Action = { label: string; note?: string; fn?: () => void; href?: string; main?: boolean; danger?: boolean };
 
@@ -27,7 +27,7 @@ const TableLabel = (r: Pick<Booking, "tableId">) => tablesText(r).replace(/^m/, 
 export function BookingSheet({
   item,
   context,
-  initialView = "acciones",
+  initialView = "actions",
   backTo,
   onClose,
   open,
@@ -49,14 +49,14 @@ export function BookingSheet({
   const inService = isInService(r.date, now);
   const table = TableLabel(r);
 
-  const run = async <T,>(p: () => Promise<{ ok: true; data: T } | { ok: false; error: Parameters<typeof errorText>[0]; detail?: PanelErrorDetail }>, context2: Parameters<typeof errorText>[2] = "otro") => {
+  const run = async <T,>(p: () => Promise<{ ok: true; data: T } | { ok: false; error: Parameters<typeof errorText>[0]; detail?: PanelErrorDetail }>, context2: Parameters<typeof errorText>[2] = "other") => {
     if (sending) return null;
     setSending(true);
     setMessage(null);
     const res = await execute(p());
     setSending(false);
     if (!res.ok) {
-      if (res.error !== "servicio_no_disponible" && res.error !== "ocupado_reintentar" && res.error !== "sesion_vencida") setMessage(errorText(res.error, res.detail, context2));
+      if (res.error !== "service_unavailable" && res.error !== "busy_retry" && res.error !== "session_expired") setMessage(errorText(res.error, res.detail, context2));
       return null;
     }
     return res.data;
@@ -72,13 +72,13 @@ export function BookingSheet({
         after?.(res.data);
         return;
       }
-      if (res.error === "sin_cupo" || res.error === "grupo_grande") {
+      if (res.error === "no_availability" || res.error === "large_group") {
         notify({
-          text: errorText(res.error, res.detail, "deshacer"),
+          text: errorText(res.error, res.detail, "undo"),
           priority: true,
-          action: { label: "Cambiar mesa", name: `Cambiar mesa de ${r.name}`, fn: () => open({ ...item, booking: { ...r, status: "no_vino" } }, "restaurar") },
+          action: { label: "Cambiar mesa", name: `Cambiar mesa de ${r.name}`, fn: () => open({ ...item, booking: { ...r, status: "no_vino" } }, "restore") },
         });
-      } else if (res.error !== "servicio_no_disponible" && res.error !== "ocupado_reintentar" && res.error !== "sesion_vencida") {
+      } else if (res.error !== "service_unavailable" && res.error !== "busy_retry" && res.error !== "session_expired") {
         notify({ text: errorText(res.error, res.detail), priority: true });
       }
     },
@@ -117,9 +117,9 @@ export function BookingSheet({
     extra?.(d);
   }
   async function restore(choice: { tableIds?: string[]; force?: boolean } = {}) {
-    const d = await run(() => statusAction(r.id, "confirmada", choice), "deshacer");
+    const d = await run(() => statusAction(r.id, "confirmada", choice), "undo");
     if (!d) {
-      if (view !== "restaurar") setView("restaurar");
+      if (view !== "restore") setView("restore");
       return;
     }
     onClose();
@@ -132,9 +132,9 @@ export function BookingSheet({
 
   const event: WhatsappEvent = r.status === "cancelada" ? "cancelacion" : isClosed(context.closures, r.date, r.time) ? "cerrado" : "confirmacion";
   const whatsapp: Action = { label: "Escribir por WhatsApp", note: `en ${LOCALE_NAME[r.locale]}`, href: customerWhatsappLink(event, r, context.grace) };
-  const changeTable: Action = { label: "Cambiar mesa", fn: () => setView("mesa") };
-  const edit: Action = { label: "Editar", fn: () => setView("editar") };
-  const cancel: Action = { label: "Cancelar reserva", danger: true, fn: () => setView("cancelar") };
+  const changeTable: Action = { label: "Cambiar mesa", fn: () => setView("table") };
+  const edit: Action = { label: "Editar", fn: () => setView("edit") };
+  const cancel: Action = { label: "Cancelar reserva", danger: true, fn: () => setView("cancel") };
 
   // El orden se arma una vez, al abrir: queda congelado mientras la hoja está abierta.
   const [actions] = useState<Action[]>(() => {
@@ -155,35 +155,35 @@ export function BookingSheet({
     return item.grace ? [{ ...noShowAt, main: true }, arrivedAt, ...rest] : [{ ...arrivedAt, main: true }, noShowAt, ...rest];
   });
 
-  const title = view === "mesa" ? `Cambiar mesa · ${r.name}` : view === "editar" ? `Editar · ${r.name}` : view === "restaurar" ? `Elegir mesa · ${r.name}` : `${r.name} · ${partySizeText(r.partySize)}`;
+  const title = view === "table" ? `Cambiar mesa · ${r.name}` : view === "edit" ? `Editar · ${r.name}` : view === "restore" ? `Elegir mesa · ${r.name}` : `${r.name} · ${partySizeText(r.partySize)}`;
   const meta = (
     <>
-      <p className="pn-hoja-meta">
+      <p className="pn-sheet-meta">
         {r.time} · {table} · {r.source === "web" ? "reservó por la web" : "cargada en el panel"} · {LOCALE_NAME[r.locale]}
         {r.forced ? " · forzada" : ""}
       </p>
       {r.note ? (
-        <p className="pn-hoja-nota">
+        <p className="pn-sheet-note">
           Nota: <span lang={r.locale}>«{r.note}»</span>
         </p>
       ) : null}
-      {view === "acciones" && item.status !== "confirmada" ? <span className={`pn-marca pn-marca-${item.status}`}>{item.text}</span> : null}
+      {view === "actions" && item.status !== "confirmed" ? <span className={`pn-mark pn-mark-${item.status}`}>{item.text}</span> : null}
     </>
   );
 
   return (
-    <Sheet title={title} subtitle={view === "acciones" ? meta : null} onClose={onClose} backTo={backTo} view={view}>
+    <Sheet title={title} subtitle={view === "actions" ? meta : null} onClose={onClose} backTo={backTo} view={view}>
       {message ? (
-        <p className="pn-mensaje" role="alert">
+        <p className="pn-message" role="alert">
           {message}
         </p>
       ) : null}
-      {view === "acciones" ? (
-        <ul className="pn-acciones">
+      {view === "actions" ? (
+        <ul className="pn-actions">
           {actions.map((a) => (
             <li key={a.label}>
               {a.href ? (
-                <a className="pn-accion" href={a.href} target="_blank" rel="noreferrer">
+                <a className="pn-action" href={a.href} target="_blank" rel="noreferrer">
                   {a.label}
                   <small>
                     {a.note}
@@ -191,7 +191,7 @@ export function BookingSheet({
                   </small>
                 </a>
               ) : (
-                <button type="button" className={`pn-accion${a.main ? " pn-accion-principal" : ""}${a.danger ? " pn-accion-peligro" : ""}`} aria-disabled={sending || undefined} onClick={a.fn}>
+                <button type="button" className={`pn-action${a.main ? " pn-action-main" : ""}${a.danger ? " pn-action-danger" : ""}`} aria-disabled={sending || undefined} onClick={a.fn}>
                   {a.label}
                   {a.note ? <small>{a.note}</small> : null}
                 </button>
@@ -201,15 +201,15 @@ export function BookingSheet({
         </ul>
       ) : null}
 
-      {view === "mesa" || view === "restaurar" ? (
+      {view === "table" || view === "restore" ? (
         <TableChoiceField
           booking={r}
           context={context}
           sending={sending}
-          onBack={view === "mesa" ? () => setView("acciones") : undefined}
+          onBack={view === "table" ? () => setView("actions") : undefined}
           onChoose={async (ids, force) => {
-            if (view === "restaurar") return restore({ tableIds: ids, force });
-            const d = await run(() => editAction(r.id, { tableIds: ids, force }), "editar");
+            if (view === "restore") return restore({ tableIds: ids, force });
+            const d = await run(() => editAction(r.id, { tableIds: ids, force }), "edit");
             if (!d) return;
             onClose();
             notify({ text: d.tableChanged ? `Ahora es la ${tablesText(d.booking)}${d.booking.forced ? " (forzada)" : ""}` : "La mesa no cambió." });
@@ -217,12 +217,12 @@ export function BookingSheet({
         />
       ) : null}
 
-      {view === "editar" ? (
+      {view === "edit" ? (
         <BookingForm
-          mode="editar"
+          mode="edit"
           context={context}
           booking={r}
-          onBack={() => setView("acciones")}
+          onBack={() => setView("actions")}
           onSaved={(d) => {
             onClose();
             notify({ text: d.mailSent === null ? "Reserva actualizada." : d.mailSent ? "Reserva actualizada · le mandamos el mail del cambio" : "Reserva actualizada · no pudimos mandar el mail (queda en Avisos)" });
@@ -231,21 +231,21 @@ export function BookingSheet({
         />
       ) : null}
 
-      {view === "cancelar" ? (
-        <div className="pn-confirmar">
+      {view === "cancel" ? (
+        <div className="pn-confirm">
           <p>
             ¿Cancelamos la reserva de {r.name}, {partySizeText(r.partySize)}, {r.time}? Le mandamos el mail de cancelación.
           </p>
-          <div className="pn-fila-botones">
+          <div className="pn-button-row">
             <button
               type="button"
-              className="pn-boton pn-boton-peligro"
+              className="pn-button pn-button-danger"
               aria-disabled={sending || undefined}
               onClick={() => void simple(() => statusAction(r.id, "cancelada"), (d) => (d.mailSent === false ? "Reserva cancelada · no pudimos mandar el mail (queda en Avisos)" : "Reserva cancelada · le mandamos el mail"))}
             >
               Cancelar reserva
             </button>
-            <button type="button" className="pn-boton pn-boton-claro" onClick={() => setView("acciones")}>
+            <button type="button" className="pn-button pn-button-light" onClick={() => setView("actions")}>
               Volver
             </button>
           </div>
@@ -271,24 +271,24 @@ function TableChoiceField({
 }) {
   const [chosen, setChosen] = useState<string[]>([]);
   const snap = snapshotOf(context, r.id);
-  const id = `mesas-${r.id}`;
+  const id = `tables-${r.id}`;
   return (
-    <div className="pn-elegir">
-      <p id={id} className="pn-ayuda">
+    <div className="pn-choose">
+      <p id={id} className="pn-help">
         {partySizeText(r.partySize)} a las {r.time}. Ahora: {tableIdsOf(r).length ? tablesText(r) : "sin mesa"}.
       </p>
       <TablePicker date={r.date} time={r.time} partySize={r.partySize} snap={snap} chosen={chosen} onChange={setChosen} legendId={id} />
-      <div className="pn-fila-botones">
-        <button type="button" className="pn-boton pn-boton-principal" aria-disabled={!chosen.length || sending || undefined} onClick={() => chosen.length && onChoose(chosen, false)}>
+      <div className="pn-button-row">
+        <button type="button" className="pn-button pn-button-main" aria-disabled={!chosen.length || sending || undefined} onClick={() => chosen.length && onChoose(chosen, false)}>
           Elegir{chosen.length ? ` ${tablesText({ tableId: chosen.join(",") })}` : " una mesa"}
         </button>
         {chosen.length ? (
-          <button type="button" className="pn-boton pn-boton-claro" aria-disabled={sending || undefined} onClick={() => onChoose(chosen, true)}>
+          <button type="button" className="pn-button pn-button-light" aria-disabled={sending || undefined} onClick={() => onChoose(chosen, true)}>
             Forzar
           </button>
         ) : null}
         {onBack ? (
-          <button type="button" className="pn-boton pn-boton-claro" onClick={onBack}>
+          <button type="button" className="pn-button pn-button-light" onClick={onBack}>
             Volver
           </button>
         ) : null}

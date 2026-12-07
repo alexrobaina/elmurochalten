@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mail } from "@/features/notices/port";
 import type { BookingDeps } from "@/features/bookings/service";
 
-// updateTag observado: cada escritura vence hoja:reservas (AD-10).
+// updateTag observado: cada escritura vence sheet:bookings (AD-10).
 const cache = vi.hoisted(() => ({ updateTag: vi.fn() }));
 vi.mock("next/cache", () => ({ updateTag: cache.updateTag, cacheTag: () => {}, cacheLife: () => {} }));
 
@@ -93,9 +93,9 @@ describe("server action reservar", () => {
   afterEach(() => vi.useRealTimers());
 
   it("confirmada: ticket sin número de mesa, la reserva queda en el repo y el mail sale al log", async () => {
-    const r = await book({ status: "inicial" }, form(base()));
-    expect(r).toMatchObject({ status: "confirmada", booking: { date: "2026-11-27", time: "20:00", partySize: 2, name: "Lucía", shared: false } });
-    if (r.status !== "confirmada") return;
+    const r = await book({ status: "idle" }, form(base()));
+    expect(r).toMatchObject({ status: "confirmed", booking: { date: "2026-11-27", time: "20:00", partySize: 2, name: "Lucía", shared: false } });
+    if (r.status !== "confirmed") return;
     expect(JSON.stringify(r)).not.toMatch(/mesa/i);
     expect(r.booking).not.toHaveProperty("mesaId");
     expect(r.booking.cancelLink).toMatch(/^https:\/\/elmuro\.test\/reserva\/[0-9A-Z]{26}\?f=/);
@@ -106,94 +106,94 @@ describe("server action reservar", () => {
     expect(spreadsheet.emails[0].text).toContain("Te guardamos la mesa 15 minutos");
   });
 
-  it("vence hoja:reservas después de confirmar", async () => {
-    expect((await book({ status: "inicial" }, form(base()))).status).toBe("confirmada");
-    expect(cache.updateTag).toHaveBeenCalledWith("hoja:reservas");
+  it("vence sheet:bookings después de confirmar", async () => {
+    expect((await book({ status: "idle" }, form(base()))).status).toBe("confirmed");
+    expect(cache.updateTag).toHaveBeenCalledWith("sheet:bookings");
   });
 
   it("candado ocupado en el primer intento: un reintento automático con la misma clave y confirmada", async () => {
     await lockHeldFor(150);
-    const r = await book({ status: "inicial" }, form(base()));
-    expect(r.status).toBe("confirmada");
+    const r = await book({ status: "idle" }, form(base()));
+    expect(r.status).toBe("confirmed");
     expect(await localRows()).toHaveLength(1);
   });
 
-  it("candado ocupado en los dos intentos: ocupado_reintentar con WhatsApp", async () => {
+  it("candado ocupado en los dos intentos: busy_retry con WhatsApp", async () => {
     await lockHeldFor(1_000);
-    const r = await book({ status: "inicial" }, form(base()));
-    expect(r).toMatchObject({ status: "error", error: "ocupado_reintentar" });
+    const r = await book({ status: "idle" }, form(base()));
+    expect(r).toMatchObject({ status: "error", error: "busy_retry" });
     expect(r.status === "error" && r.whatsapp).toMatch(/^https:\/\/wa\.me\//);
     await new Promise((ok) => setTimeout(ok, 1_000));
   });
 
   it("datos inválidos: marca los campos y conserva lo escrito", async () => {
-    const r = await book({ status: "inicial" }, form({ ...base(), email: "no" }));
-    expect(r).toMatchObject({ status: "error", error: "datos_invalidos", fields: ["email"], values: { name: "Lucía" } });
+    const r = await book({ status: "idle" }, form({ ...base(), email: "no" }));
+    expect(r).toMatchObject({ status: "error", error: "invalid_data", fields: ["email"], values: { name: "Lucía" } });
   });
 
   it("en inglés y francés el teléfono tiene que traer el código de país", async () => {
-    const r = await book({ status: "inicial" }, form({ ...base(), locale: "en" }));
-    expect(r).toMatchObject({ status: "error", error: "datos_invalidos", fields: ["phone"] });
-    const ok = await book({ status: "inicial" }, form({ ...base(), locale: "en", phone: "+44 7911 123456" }));
-    expect(ok.status).toBe("confirmada");
+    const r = await book({ status: "idle" }, form({ ...base(), locale: "en" }));
+    expect(r).toMatchObject({ status: "error", error: "invalid_data", fields: ["phone"] });
+    const ok = await book({ status: "idle" }, form({ ...base(), locale: "en", phone: "+44 7911 123456" }));
+    expect(ok.status).toBe("confirmed");
   });
 
   it("grupo grande: ofrece WhatsApp", async () => {
-    const r = await book({ status: "inicial" }, form({ ...base(), partySize: "12" }));
-    expect(r).toMatchObject({ status: "error", error: "grupo_grande" });
+    const r = await book({ status: "idle" }, form({ ...base(), partySize: "12" }));
+    expect(r).toMatchObject({ status: "error", error: "large_group" });
     expect(r.status === "error" && r.whatsapp).toMatch(/^https:\/\/wa\.me\//);
   });
 
-  it("1 persona sin mesa que la admita: grupo_grande con la reserva escrita para WhatsApp", async () => {
-    const r = await book({ status: "inicial" }, form({ ...base(), partySize: "1" }));
-    expect(r).toMatchObject({ status: "error", error: "grupo_grande" });
+  it("1 persona sin mesa que la admita: large_group con la reserva escrita para WhatsApp", async () => {
+    const r = await book({ status: "idle" }, form({ ...base(), partySize: "1" }));
+    expect(r).toMatchObject({ status: "error", error: "large_group" });
     const message = r.status === "error" && r.whatsapp ? decodeURIComponent(new URL(r.whatsapp).searchParams.get("text") ?? "") : "";
     for (const part of ["viernes, 27 de noviembre", "20:00", "Personas: 1", "Lucía"]) expect(message).toContain(part);
   });
 
-  it("día lleno: sin_cupo con los datos conservados y la ventana nueva", async () => {
-    for (let i = 0; i < 3; i++) expect((await book({ status: "inicial" }, form(base()))).status).toBe("confirmada");
-    const r = await book({ status: "inicial" }, form({ ...base(), time: "19:00" }));
-    expect(r).toMatchObject({ status: "error", error: "sin_cupo", values: { name: "Lucía", time: "19:00" } });
-    expect(r.status === "error" && r.availability?.[2].days.find((d) => d.date === "2026-11-27")?.status).toBe("completo");
+  it("día lleno: no_availability con los datos conservados y la ventana nueva", async () => {
+    for (let i = 0; i < 3; i++) expect((await book({ status: "idle" }, form(base()))).status).toBe("confirmed");
+    const r = await book({ status: "idle" }, form({ ...base(), time: "19:00" }));
+    expect(r).toMatchObject({ status: "error", error: "no_availability", values: { name: "Lucía", time: "19:00" } });
+    expect(r.status === "error" && r.availability?.[2].days.find((d) => d.date === "2026-11-27")?.status).toBe("full");
   });
 
-  it("una hora que el día no ofrece: fuera_de_ventana, sin reserva ni WhatsApp", async () => {
-    const r = await book({ status: "inicial" }, form({ ...base(), time: "23:59" }));
-    expect(r).toMatchObject({ status: "error", error: "fuera_de_ventana" });
+  it("una hora que el día no ofrece: outside_window, sin reserva ni WhatsApp", async () => {
+    const r = await book({ status: "idle" }, form({ ...base(), time: "23:59" }));
+    expect(r).toMatchObject({ status: "error", error: "outside_window" });
     expect(r).not.toHaveProperty("reserva");
     expect(r).not.toHaveProperty("whatsapp");
   });
 
-  it("una hora de hoy dentro de los 120 min de anticipación: fuera_de_ventana", async () => {
+  it("una hora de hoy dentro de los 120 min de anticipación: outside_window", async () => {
     vi.setSystemTime(new Date("2026-11-25T21:00:00Z")); // 18:00 en El Chaltén
-    const r = await book({ status: "inicial" }, form({ ...base(), date: "2026-11-25", time: "19:00" }));
-    expect(r).toMatchObject({ status: "error", error: "fuera_de_ventana" });
+    const r = await book({ status: "idle" }, form({ ...base(), date: "2026-11-25", time: "19:00" }));
+    expect(r).toMatchObject({ status: "error", error: "outside_window" });
   });
 
-  it("una fecha después de dias_reserva_max: fuera_de_ventana", async () => {
-    const r = await book({ status: "inicial" }, form({ ...base(), date: "2027-01-10" }));
-    expect(r).toMatchObject({ status: "error", error: "fuera_de_ventana" });
+  it("una fecha después de dias_reserva_max: outside_window", async () => {
+    const r = await book({ status: "idle" }, form({ ...base(), date: "2027-01-10" }));
+    expect(r).toMatchObject({ status: "error", error: "outside_window" });
     expect(r).not.toHaveProperty("whatsapp");
   });
 
-  it("honeypot completo: datos_invalidos, sin WhatsApp ni reserva", async () => {
-    const r = await book({ status: "inicial" }, form({ ...base(), website: "x" }));
-    expect(r).toEqual({ status: "error", error: "datos_invalidos" });
+  it("honeypot completo: invalid_data, sin WhatsApp ni reserva", async () => {
+    const r = await book({ status: "idle" }, form({ ...base(), website: "x" }));
+    expect(r).toEqual({ status: "error", error: "invalid_data" });
   });
 
-  it("más de 5 intentos de la misma IP en 10 minutos: ocupado_reintentar con WhatsApp", async () => {
-    for (let i = 0; i < 5; i++) await book({ status: "inicial" }, form({ ...base(), date: `2026-12-0${i + 1}` }));
-    const r = await book({ status: "inicial" }, form(base()));
-    expect(r).toMatchObject({ status: "error", error: "ocupado_reintentar" });
+  it("más de 5 intentos de la misma IP en 10 minutos: busy_retry con WhatsApp", async () => {
+    for (let i = 0; i < 5; i++) await book({ status: "idle" }, form({ ...base(), date: `2026-12-0${i + 1}` }));
+    const r = await book({ status: "idle" }, form(base()));
+    expect(r).toMatchObject({ status: "error", error: "busy_retry" });
     expect(r.status === "error" && r.whatsapp).toMatch(/^https:\/\/wa\.me\//);
   });
 
   it("si la planilla tira una excepción, igual ofrece WhatsApp con la reserva escrita", async () => {
     spreadsheet.down = true;
     try {
-      const r = await book({ status: "inicial" }, form(base()));
-      expect(r).toMatchObject({ status: "error", error: "servicio_no_disponible", booking: { name: "Lucía", partySize: 2 } });
+      const r = await book({ status: "idle" }, form(base()));
+      expect(r).toMatchObject({ status: "error", error: "service_unavailable", booking: { name: "Lucía", partySize: 2 } });
       expect(r.status === "error" && r.whatsapp).toMatch(/^https:\/\/wa\.me\/\?text=/);
     } finally {
       spreadsheet.down = false;
@@ -206,26 +206,26 @@ describe("server action cancelar", () => {
   afterEach(() => vi.useRealTimers());
 
   it("cancela con el link firmado y manda el mail de cancelación", async () => {
-    const r = await book({ status: "inicial" }, form(base()));
-    if (r.status !== "confirmada") throw new Error("debería confirmar");
+    const r = await book({ status: "idle" }, form(base()));
+    if (r.status !== "confirmed") throw new Error("debería confirmar");
     const url = new URL(r.booking.cancelLink);
     const f = form({ id: r.booking.id, f: url.searchParams.get("f") ?? "" });
     cache.updateTag.mockClear();
-    expect(await cancel({ status: "inicial" }, f)).toEqual({ status: "cancelada" });
-    expect(cache.updateTag).toHaveBeenCalledWith("hoja:reservas");
+    expect(await cancel({ status: "idle" }, f)).toEqual({ status: "cancelled" });
+    expect(cache.updateTag).toHaveBeenCalledWith("sheet:bookings");
     expect(spreadsheet.emails.at(-1)?.text).toContain("Cancelamos tu reserva");
-    expect(await cancel({ status: "inicial" }, f)).toEqual({ status: "error", error: "ya_cancelada" });
+    expect(await cancel({ status: "idle" }, f)).toEqual({ status: "error", error: "already_cancelled" });
   });
 
   it("candado ocupado en el primer intento: un reintento y cancelada", async () => {
-    const r = await book({ status: "inicial" }, form(base()));
-    if (r.status !== "confirmada") throw new Error("debería confirmar");
+    const r = await book({ status: "idle" }, form(base()));
+    if (r.status !== "confirmed") throw new Error("debería confirmar");
     await lockHeldFor(150);
     const f = form({ id: r.booking.id, f: new URL(r.booking.cancelLink).searchParams.get("f") ?? "" });
-    expect(await cancel({ status: "inicial" }, f)).toEqual({ status: "cancelada" });
+    expect(await cancel({ status: "idle" }, f)).toEqual({ status: "cancelled" });
   });
 
-  it("firma mala: link_invalido", async () => {
-    expect(await cancel({ status: "inicial" }, form({ id: "01JDQ8Z6V3X9K2M4N5P6Q7R8S9", f: "x" }))).toEqual({ status: "error", error: "link_invalido" });
+  it("firma mala: invalid_link", async () => {
+    expect(await cancel({ status: "idle" }, form({ id: "01JDQ8Z6V3X9K2M4N5P6Q7R8S9", f: "x" }))).toEqual({ status: "error", error: "invalid_link" });
   });
 });

@@ -45,7 +45,7 @@ fotos/                         originales de las fotos
 
 - `DATA_SOURCE=local` usa `src/adapters/local/spreadsheet.json`, que tiene la forma de la planilla y pasa por los mismos parsers.
 - `DATA_SOURCE=sheets` lee la planilla con una service account (`GOOGLE_*` en `.env.example`). Producción usa siempre `sheets` (lo valida `src/lib/env.ts`).
-- Las lecturas se cachean con `'use cache: remote'` y los tags `hoja:carta`, `hoja:secciones`, `hoja:horarios` y `hoja:config` (600 s). Si Sheets falla se sigue sirviendo lo último cacheado; si no hay nada (primer build), la página sale sin carta y con aviso.
+- Las lecturas se cachean con `'use cache: remote'` y los tags `sheet:menu`, `sheet:sections`, `sheet:schedules` y `sheet:config` (600 s). Si Sheets falla se sigue sirviendo lo último cacheado; si no hay nada (primer build), la página sale sin carta y con aviso.
 
 ## Fotos y borradores (AD-11)
 
@@ -63,7 +63,7 @@ Para revisarla sobre el último build: `GUARDA_BORRADORES=estricta node scripts/
 - **Texto del manifiesto** con Virginia: hoy es la propuesta del boceto, con la nota "[texto a escribir juntos]" (borrador).
 - **Datos de Config**: WhatsApp, Instagram, mail, horario de atención y capacidad del salón. Sin WhatsApp cargado, los links de wa.me dejan elegir el chat.
 - **Coordenadas** de `src/content/site.ts`: aproximadas, verificar.
-- **Reservas** (spec propio): `createBooking` con candado (Upstash), escritura en `Reservas`, mails (Resend), panel, recordatorios, límite de 5 intentos por IP y `/api/salud`. Hoy la server action valida y responde `servicio_no_disponible` con la reserva escrita para WhatsApp.
+- **Reservas** (spec propio): `createBooking` con candado (Upstash), escritura en `Reservas`, mails (Resend), panel, recordatorios, límite de 5 intentos por IP y `/api/salud`. Hoy la server action valida y responde `service_unavailable` con la reserva escrita para WhatsApp.
 - **Cuentas y dominio** (AD-12): Google, Vercel Pro, Resend y Upstash a nombre de El Muro; dominio propio (`NEXT_PUBLIC_SITE_URL`).
 - **Horario real para buscadores**: el JSON-LD no lleva `openingHoursSpecification` hasta tener el horario de El Muro (foodtruck, almuerzo y cena); los horarios de la hoja Horarios son solo de llegada a la cena.
 - **Guarniciones y bebidas**: cargadas en la planilla pero ocultas hasta que El Muro decida.

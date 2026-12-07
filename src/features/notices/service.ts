@@ -1,6 +1,6 @@
 // avisar(evento, reserva, mesa) (AD-6): al cliente, por mail y en el idioma de la reserva.
 // `mesa` ({ compartida, foto }) la resuelve features/bookings desde el mismo snapshot que usó la operación.
-// Un fallo de mail no deshace nada: devuelve mail_fallido y quien llama escribe `aviso_error`.
+// Un fallo de mail no deshace nada: devuelve mail_failed y quien llama escribe `aviso_error`.
 import type { Config } from "@/features/config/types";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
 import type { Booking } from "@/features/bookings/types";
@@ -33,7 +33,7 @@ export function bookingReplyWhatsappLink(number: string, r: Pick<Booking, "date"
 
 export function createNotices({ mailer, config, bookingLink, mailPhotoUrl }: NoticeDeps) {
   return {
-    async notify(event: NoticeEvent, booking: Booking, table: NoticeTable): Promise<Result<null, "mail_fallido">> {
+    async notify(event: NoticeEvent, booking: Booking, table: NoticeTable): Promise<Result<null, "mail_failed">> {
       try {
         const { subject, html, text: body } = template(event, {
           locale: booking.locale,
@@ -57,8 +57,8 @@ export function createNotices({ mailer, config, bookingLink, mailPhotoUrl }: Not
           locale: booking.locale,
         });
       } catch (error) {
-        log({ event: "aviso_fallido", bookingId: booking.id, notice: event, error });
-        return fail("mail_fallido");
+        log({ event: "notice_failed", bookingId: booking.id, notice: event, error });
+        return fail("mail_failed");
       }
     },
   };

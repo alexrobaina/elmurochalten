@@ -55,7 +55,7 @@ export async function withLock<T>(deps: BookingDeps, fn: (start: number) => Prom
     try {
       token = await deps.lock.acquire(key, LOCK_TTL_MS);
     } catch (error) {
-      log({ event: "candado_fallido", error });
+      log({ event: "lock_failed", error });
       throw error;
     }
     if (token || clock() >= limit) break;
@@ -65,7 +65,7 @@ export async function withLock<T>(deps: BookingDeps, fn: (start: number) => Prom
   try {
     return { acquired: true, value: await fn(clock()) };
   } finally {
-    await deps.lock.release(key, token).catch((error) => log({ event: "candado_no_soltado", error }));
+    await deps.lock.release(key, token).catch((error) => log({ event: "lock_not_released", error }));
   }
 }
 
@@ -100,7 +100,7 @@ export async function notifyAndRecord(deps: BookingDeps, event: NoticeEvent, boo
   });
   const r = await notices.notify(event, booking, table);
   if (r.ok) return true;
-  log({ event: "aviso_error", bookingId: booking.id, notice: event });
+  log({ event: "notice_error", bookingId: booking.id, notice: event });
   try {
     const written = await withLock(deps, async (start) => {
       // La fila se ubica con una lectura de esta misma operación (AD-14).
@@ -109,9 +109,9 @@ export async function notifyAndRecord(deps: BookingDeps, event: NoticeEvent, boo
       if (!hasTimeToWrite(deps, start, UPDATE_MS)) return { ok: false as const };
       return deps.repo.updateBooking(booking.id, { noticeError: event, updatedAt: (deps.now ?? (() => new Date()))().toISOString() });
     });
-    if (!written.acquired || !written.value.ok) log({ event: "aviso_error_no_escrito", bookingId: booking.id });
+    if (!written.acquired || !written.value.ok) log({ event: "notice_error_not_written", bookingId: booking.id });
   } catch (error) {
-    log({ event: "aviso_error_no_escrito", bookingId: booking.id, error });
+    log({ event: "notice_error_not_written", bookingId: booking.id, error });
   }
   return false;
 }

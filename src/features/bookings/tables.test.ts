@@ -65,13 +65,13 @@ describe("asignarMesa", () => {
   it("4 personas: la 2 (justa) antes que la 5", () => {
     expect(assigned(assignTable(4, F, "19:00", "web", snap()))).toBe("2");
   });
-  it("día lleno para 2: sin_cupo", () => {
+  it("día lleno para 2: no_availability", () => {
     const bookings = ["1", "7", "8"].map((tableId) => booking({ tableId }));
-    expect(assigned(assignTable(2, F, "19:00", "web", snap({ bookings })))).toBe("sin_cupo");
+    expect(assigned(assignTable(2, F, "19:00", "web", snap({ bookings })))).toBe("no_availability");
   });
-  it("1 persona sin compartida: ninguna mesa web la admite → grupo_grande", () => {
-    expect(assigned(assignTable(1, F, "19:00", "web", snap()))).toBe("grupo_grande");
-    expect(assigned(assignTable(5, F, "19:00", "web", snap()))).toBe("grupo_grande");
+  it("1 persona sin compartida: ninguna mesa web la admite → large_group", () => {
+    expect(assigned(assignTable(1, F, "19:00", "web", snap()))).toBe("large_group");
+    expect(assigned(assignTable(5, F, "19:00", "web", snap()))).toBe("large_group");
   });
   it("mesas inactivas o fuera de la web no cuentan para la web", () => {
     const tables = TABLES.map((m) => (m.id === "1" ? { ...m, web: false } : m.id === "7" ? { ...m, active: false } : m));
@@ -85,7 +85,7 @@ describe("asignarMesa", () => {
     expect(assigned(assignTable(4, F, "19:00", "web", snap({ tables: [...TABLES, SHARED, other], bookings: [...bookings, booking({ tableId: "2", partySize: 4 }), booking({ tableId: "5", partySize: 4 })] })))).toBe("9");
   });
   it("un bloqueo activo que cubre la hora: sin mesa", () => {
-    expect(assigned(assignTable(2, F, "19:00", "web", snap({ closures: [closure({ fromTime: "19:00", toTime: "20:00" })] })))).toBe("sin_cupo");
+    expect(assigned(assignTable(2, F, "19:00", "web", snap({ closures: [closure({ fromTime: "19:00", toTime: "20:00" })] })))).toBe("no_availability");
     expect(assigned(assignTable(2, F, "20:00", "web", snap({ closures: [closure({ fromTime: "19:00", toTime: "20:00" })] })))).toBe("1");
   });
 });
@@ -110,41 +110,41 @@ describe("consultarVentana", () => {
     expect(v.days).toHaveLength(31);
     expect(v.days[0]).toEqual({
       date: "2026-11-25",
-      status: "libre",
+      status: "free",
       times: [
-        { time: "18:00", status: "pasada", shared: false },
-        { time: "19:00", status: "pasada", shared: false },
-        { time: "20:00", status: "libre", shared: false },
+        { time: "18:00", status: "past", shared: false },
+        { time: "19:00", status: "past", shared: false },
+        { time: "20:00", status: "free", shared: false },
       ],
     });
   });
 
   it("día completo para 2, libre para 3", () => {
     const bookings = ["1", "7", "8"].map((tableId) => booking({ tableId }));
-    expect(queryAvailability(2, ctx({ bookings })).days.find((d) => d.date === F)?.status).toBe("completo");
-    expect(queryAvailability(3, ctx({ bookings })).days.find((d) => d.date === F)?.status).toBe("libre");
+    expect(queryAvailability(2, ctx({ bookings })).days.find((d) => d.date === F)?.status).toBe("full");
+    expect(queryAvailability(3, ctx({ bookings })).days.find((d) => d.date === F)?.status).toBe("free");
   });
 
   it("día cerrado por bloqueo de día entero; hora bloqueada", () => {
     const d1 = queryAvailability(2, ctx({ closures: [closure({})] })).days.find((d) => d.date === F)!;
-    expect(d1.status).toBe("cerrado");
-    expect(d1.times.every((h) => h.status === "bloqueada")).toBe(true);
+    expect(d1.status).toBe("closed");
+    expect(d1.times.every((h) => h.status === "blocked")).toBe(true);
     const d2 = queryAvailability(2, ctx({ closures: [closure({ fromTime: "18:00", toTime: "19:00" })] })).days.find((d) => d.date === F)!;
-    expect(d2.status).toBe("libre");
-    expect(d2.times.map((h) => h.status)).toEqual(["bloqueada", "libre", "libre"]);
+    expect(d2.status).toBe("free");
+    expect(d2.times.map((h) => h.status)).toEqual(["blocked", "free", "free"]);
   });
 
   it("un día sin Horarios no abre", () => {
     const schedules = SCHEDULES.filter((h) => h.weekday !== 5);
     const v = queryAvailability(2, { ...ctx(), schedules });
-    expect(v.days.find((d) => d.date === F)).toEqual({ date: F, status: "no_abre", times: [] });
+    expect(v.days.find((d) => d.date === F)).toEqual({ date: F, status: "not_open", times: [] });
   });
 
-  it("1 persona sin compartida: grupo_grande; con compartida: compartida y su foto", () => {
+  it("1 persona sin compartida: large_group; con compartida: compartida y su foto", () => {
     expect(queryAvailability(1, ctx()).largeGroup).toBe(true);
     const d = queryAvailability(1, ctx({ tables: [...TABLES, SHARED] })).days.find((x) => x.date === F)!;
-    expect(d).toMatchObject({ status: "compartida", photo: "salon" });
-    expect(d.times.every((h) => h.status === "compartida" && h.shared)).toBe(true);
+    expect(d).toMatchObject({ status: "shared", photo: "salon" });
+    expect(d.times.every((h) => h.status === "shared" && h.shared)).toBe(true);
   });
 
   it("al widget nunca le llega una mesa ni una reserva", () => {

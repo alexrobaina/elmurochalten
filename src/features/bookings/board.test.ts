@@ -10,14 +10,14 @@ const NOW = new Date("2026-11-27T21:16:00Z");
 
 const day = (snapshot: Snapshot, now = NOW) => buildDay({ date: TODAY, schedules: SCHEDULES, snapshot, config: CONFIG, now });
 const cells = (d: ReturnType<typeof day>, table: string) => d.rows.find((f) => f.table.id === table)!.cells;
-const shape = (c: BoardCell[]) => c.map((x) => (x.type === "libre" ? `libre:${x.span}:${x.text}` : `${x.type}:${x.span}:${x.items.map((i) => i.booking.name).join("+")}`));
+const shape = (c: BoardCell[]) => c.map((x) => (x.type === "free" ? `free:${x.span}:${x.text}` : `${x.type}:${x.span}:${x.items.map((i) => i.booking.name).join("+")}`));
 
 describe("tablero de Hoy", () => {
   it("una reserva es un td con colspan desde su hora hasta el final; antes, 'libre hasta las HH'", () => {
     const d = day({ tables: TABLES, closures: [], bookings: [booking({ date: TODAY, time: "19:00", tableId: "5", name: "Müller", partySize: 4 })] });
     expect(d.times).toEqual(["18:00", "19:00", "20:00"]);
-    expect(shape(cells(d, "5"))).toEqual(["libre:1:libre hasta las 19", "reservas:2:Müller"]);
-    expect(shape(cells(d, "6"))).toEqual(["libre:3:libre"]);
+    expect(shape(cells(d, "5"))).toEqual(["free:1:libre hasta las 19", "bookings:2:Müller"]);
+    expect(shape(cells(d, "6"))).toEqual(["free:3:libre"]);
     expect(d.rows.map((f) => f.table.id)).toEqual(["1", "2", "5", "6", "7", "8"]);
   });
 
@@ -25,9 +25,9 @@ describe("tablero de Hoy", () => {
     const garcia = booking({ date: TODAY, time: "18:00", tableId: "7", name: "García", arrivedAt: "2026-11-27T21:05:00.000Z", releasedAt: "2026-11-27T22:40:00.000Z" });
     const okafor = booking({ date: TODAY, time: "20:00", tableId: "7", name: "Okafor" });
     const d = day({ tables: TABLES, closures: [], bookings: [garcia, okafor] }, new Date("2026-11-27T22:45:00Z"));
-    expect(shape(cells(d, "7"))).toEqual(["reservas:2:García", "reservas:1:Okafor"]);
+    expect(shape(cells(d, "7"))).toEqual(["bookings:2:García", "bookings:1:Okafor"]);
     const item = (cells(d, "7")[0] as { items: { status: string; text: string }[] }).items[0];
-    expect(item).toMatchObject({ status: "liberada", text: "liberada 19:40" });
+    expect(item).toMatchObject({ status: "released", text: "liberada 19:40" });
   });
 
   it("llegaron, pasó la tolerancia y el nombre accesible completo", () => {
@@ -35,19 +35,19 @@ describe("tablero de Hoy", () => {
     const garcia = booking({ date: TODAY, time: "18:00", tableId: "7", name: "García", arrivedAt: "2026-11-27T21:05:00.000Z" });
     const d = day({ tables: TABLES, closures: [], bookings: [dupont, garcia] });
     const it1 = (cells(d, "1")[0] as { items: Parameters<typeof accessibleName>[0][] }).items[0];
-    expect(it1).toMatchObject({ status: "tolerancia", text: "pasó la tolerancia · 18:15", grace: "18:15" });
+    expect(it1).toMatchObject({ status: "grace", text: "pasó la tolerancia · 18:15", grace: "18:15" });
     expect(accessibleName(it1, "Mesa 1")).toBe("Mesa 1, Dupont, 2 personas, 18:00, pasó la tolerancia a las 18:15");
     expect((cells(d, "7")[0] as { items: { text: string }[] }).items[0].text).toBe("llegaron 18:05");
     // A las 18:10 todavía no pasó.
     const before = day({ tables: TABLES, closures: [], bookings: [dupont] }, new Date("2026-11-27T21:10:00Z"));
-    expect((cells(before, "1")[0] as { items: { status: string }[] }).items[0].status).toBe("confirmada");
+    expect((cells(before, "1")[0] as { items: { status: string }[] }).items[0].status).toBe("confirmed");
   });
 
   it("dos reservas sin forzar en la misma mesa: una celda con las dos, 'revisar mesa'", () => {
     const a = booking({ date: TODAY, time: "18:00", tableId: "8", name: "A" });
     const b = booking({ date: TODAY, time: "20:00", tableId: "8", name: "B" });
     const d = day({ tables: TABLES, closures: [], bookings: [a, b] });
-    expect(shape(cells(d, "8"))).toEqual(["reservas:3:A+B"]);
+    expect(shape(cells(d, "8"))).toEqual(["bookings:3:A+B"]);
     expect(conflictOf(b, { tables: TABLES, closures: [], bookings: [a, b] })).toBe("la mesa 8 también la tiene A");
     expect(d.review).toHaveLength(2);
   });
@@ -69,7 +69,7 @@ describe("tablero de Hoy", () => {
       closures: [],
       bookings: [booking({ date: TODAY, time: "19:00", tableId: "9", partySize: 1, name: "Lucía", shared: true }), booking({ date: TODAY, time: "20:00", tableId: "9", partySize: 2, name: "Tom", shared: true })],
     });
-    expect(cells(d, "9")).toMatchObject([{ type: "compartida", span: 3, taken: 3, max: 8 }]);
+    expect(cells(d, "9")).toMatchObject([{ type: "shared", span: 3, taken: 3, max: 8 }]);
     expect(d.groups.find((g) => g.time === "19:00")!.items[0].table).toBe("mesa 9 · 3 de 8 lugares");
   });
 
@@ -99,11 +99,11 @@ describe("Semana", () => {
     };
     const s = buildWeek(schedules, snap, { dias_reserva_max: 4 }, NOW);
     expect(s.map((d) => [d.date, d.status])).toEqual([
-      ["2026-11-27", "abierto"],
-      ["2026-11-28", "cerrado"],
-      ["2026-11-29", "parcial"],
-      ["2026-11-30", "abierto"],
-      ["2026-12-01", "no_abre"],
+      ["2026-11-27", "open"],
+      ["2026-11-28", "closed"],
+      ["2026-11-29", "partial"],
+      ["2026-11-30", "open"],
+      ["2026-12-01", "not_open"],
     ]);
     expect(s[1]).toMatchObject({ reason: "Franco", bookings: [{ time: "19:00" }] });
     expect(s[2].closedTimes).toEqual([{ id: "H", text: "cerrado de 18 a 19", reason: undefined }]);

@@ -29,11 +29,11 @@ describe("mailer de Resend", () => {
     expect(send.mock.calls[0][0]).toMatchObject({ to: ["camille@example.com"], subject: "Votre table à El Muro" });
   });
 
-  it("si Resend devuelve error o tira, mail_fallido", async () => {
+  it("si Resend devuelve error o tira, mail_failed", async () => {
     send.mockResolvedValueOnce({ data: null, error: { name: "validation_error" } });
     const m = mailerResend({ apiKey: "re_x", from: "El Muro <r@e.test>" });
-    expect(await m.send(mail)).toEqual({ ok: false, error: "mail_fallido" });
+    expect(await m.send(mail)).toEqual({ ok: false, error: "mail_failed" });
     send.mockRejectedValueOnce(new Error("red"));
-    expect(await m.send(mail)).toEqual({ ok: false, error: "mail_fallido" });
+    expect(await m.send(mail)).toEqual({ ok: false, error: "mail_failed" });
   });
 });

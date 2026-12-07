@@ -33,16 +33,16 @@ const ERRORS: Record<string, string> = {
 const ORDER = ["partySize", "date", "time", "name", "phone", "email", "note", "table"];
 
 type Props =
-  | { mode: "nueva"; context: PanelContext; initialDate: string }
-  | { mode: "editar"; context: PanelContext; booking: Booking; onSaved: (r: PanelBookingResult & { mailSent: boolean | null }) => void; onBack: () => void };
+  | { mode: "new"; context: PanelContext; initialDate: string }
+  | { mode: "edit"; context: PanelContext; booking: Booking; onSaved: (r: PanelBookingResult & { mailSent: boolean | null }) => void; onBack: () => void };
 
 export function BookingForm(props: Props) {
   const { context } = props;
-  const initial = props.mode === "editar" ? props.booking : null;
+  const initial = props.mode === "edit" ? props.booking : null;
   const { execute } = usePanel();
   const [requestId, setRequestId] = useState(() => ulid());
   const [partySize, setPartySize] = useState(String(initial?.partySize ?? 2));
-  const [date, setDate] = useState(initial?.date ?? (props.mode === "nueva" ? props.initialDate : context.today));
+  const [date, setDate] = useState(initial?.date ?? (props.mode === "new" ? props.initialDate : context.today));
   const times = useMemo(() => arrivalTimes(context.schedules, weekday(date)), [context.schedules, date]);
   const [chosenTime, setTime] = useState(initial?.time ?? "");
   const time = times.includes(chosenTime) ? chosenTime : (initial && date === initial.date ? initial.time : (times[0] ?? ""));
@@ -61,7 +61,7 @@ export function BookingForm(props: Props) {
   /** Datos del último intento que falló (para saber si un reintento es el mismo pedido). */
   const failed = useRef<string | null>(null);
   const messageRef = useRef<HTMLParagraphElement>(null);
-  const idf = props.mode === "editar" ? `ed-${initial?.id}` : "nueva";
+  const idf = props.mode === "edit" ? `ed-${initial?.id}` : "new";
 
   // Vacío o 0 no es "1": se marca el campo al guardar. Para proponer mesa mientras se escribe, al menos 1.
   const validPartySize = Number.parseInt(partySize, 10) || 0;
@@ -70,11 +70,11 @@ export function BookingForm(props: Props) {
   const current = initial ? tableIdsOf(initial) : [];
   const proposal = time ? resolveTable(p, date, time, {}, snap, current) : null;
   const changesDay = initial && date !== initial.date && (initial.arrivedAt || initial.releasedAt);
-  const showSelector = selector || chosen.length > 0 || (proposal !== null && !proposal.ok && proposal.error !== "dia_cerrado");
+  const showSelector = selector || chosen.length > 0 || (proposal !== null && !proposal.ok && proposal.error !== "day_closed");
 
   const errorFor = (c: string) =>
     errors[c] ? (
-      <p className="pn-error-campo" id={`${idf}-${c}-error`}>
+      <p className="pn-field-error" id={`${idf}-${c}-error`}>
         {errors[c]}
       </p>
     ) : null;
@@ -92,10 +92,10 @@ export function BookingForm(props: Props) {
   }
 
   function showError(error: ActionErrorCode, detail?: PanelErrorDetail) {
-    if (error === "datos_invalidos" && detail?.fields?.length) return showFields(detail.fields);
-    const forceable = error === "sin_cupo" || error === "grupo_grande" || error === "mesa_ocupada";
+    if (error === "invalid_data" && detail?.fields?.length) return showFields(detail.fields);
+    const forceable = error === "no_availability" || error === "large_group" || error === "table_taken";
     if (forceable) setSelector(true);
-    setMessage({ text: errorText(error, detail, props.mode === "nueva" ? "nueva" : "editar"), forceable });
+    setMessage({ text: errorText(error, detail, props.mode === "new" ? "new" : "edit"), forceable });
     requestAnimationFrame(() => messageRef.current?.focus());
   }
 
@@ -112,11 +112,11 @@ export function BookingForm(props: Props) {
     // cambió algún dato, es otro pedido y lleva otra clave (si no, el servidor lo toma por un duplicado distinto).
     const signature = JSON.stringify({ ...data, locale });
     let usedRequestId = requestId;
-    if (props.mode === "nueva" && failed.current !== null && failed.current !== signature) {
+    if (props.mode === "new" && failed.current !== null && failed.current !== signature) {
       usedRequestId = ulid();
       setRequestId(usedRequestId);
     }
-    if (props.mode === "nueva") r = await execute(newBookingAction({ ...data, requestId: usedRequestId, locale }));
+    if (props.mode === "new") r = await execute(newBookingAction({ ...data, requestId: usedRequestId, locale }));
     else {
       // Solo lo que cambió: un dato viejo que no se tocó (un teléfono cargado a mano) no frena la edición.
       const before = props.booking;
@@ -128,7 +128,7 @@ export function BookingForm(props: Props) {
     setSending(false);
     failed.current = r.ok ? null : signature;
     if (!r.ok) return showError(r.error, r.detail);
-    if (props.mode === "editar") return props.onSaved(r.data);
+    if (props.mode === "edit") return props.onSaved(r.data);
     setSaved({ booking: r.data.booking, mail: r.data.mailSent });
     setRequestId(ulid());
   }
@@ -136,22 +136,22 @@ export function BookingForm(props: Props) {
   if (saved) {
     const r = saved.booking;
     return (
-      <div className="pn-guardada" role="status">
-        <p className="pn-guardada-titulo" tabIndex={-1} ref={(el) => el?.focus()}>
+      <div className="pn-saved" role="status">
+        <p className="pn-saved-title" tabIndex={-1} ref={(el) => el?.focus()}>
           Reserva guardada · {tablesText(r).replace(/^m/, "M")}, {r.time} · {saved.mail === null ? "ya estaba cargada" : saved.mail === false ? "no pudimos mandar el mail (queda en Avisos)" : "le mandamos el mail"}
         </p>
-        <p className="pn-guardada-detalle">
+        <p className="pn-saved-detail">
           {r.name}, {r.partySize} {r.partySize === 1 ? "persona" : "personas"}
           {r.forced ? " · forzada" : ""}
         </p>
-        <div className="pn-fila-botones">
-          <a className="pn-boton" href={customerWhatsappLink("confirmacion", r, context.grace)} target="_blank" rel="noreferrer">
-            Escribir por WhatsApp<span className="pn-boton-nota"> en {LOCALE_NAME[r.locale]}</span>
+        <div className="pn-button-row">
+          <a className="pn-button" href={customerWhatsappLink("confirmacion", r, context.grace)} target="_blank" rel="noreferrer">
+            Escribir por WhatsApp<span className="pn-button-note"> en {LOCALE_NAME[r.locale]}</span>
             <span className="sr-only"> (se abre en WhatsApp)</span>
           </a>
           <button
             type="button"
-            className="pn-boton pn-boton-claro"
+            className="pn-button pn-button-light"
             onClick={() => {
               setSaved(null);
               setName("");
@@ -179,8 +179,8 @@ export function BookingForm(props: Props) {
         void send(false);
       }}
     >
-      <div className="pn-campos-fila">
-        <div className="pn-campo pn-campo-personas">
+      <div className="pn-fields-row">
+        <div className="pn-field pn-field-party-size">
           <label htmlFor={`${idf}-partySize`}>Personas</label>
           <div className="pn-stepper">
             <button type="button" aria-label="Una persona menos" onClick={() => setPartySize(String(Math.max(1, p - 1)))}>
@@ -193,12 +193,12 @@ export function BookingForm(props: Props) {
           </div>
           {errorFor("partySize")}
         </div>
-        <div className="pn-campo">
+        <div className="pn-field">
           <label htmlFor={`${idf}-date`}>Día</label>
           <input id={`${idf}-date`} name="date" type="date" min={context.today} value={date} onChange={(e) => setDate(e.target.value)} {...aria("date", changesDay ? `${idf}-aviso-dia` : undefined)} />
           {errorFor("date")}
         </div>
-        <div className="pn-campo">
+        <div className="pn-field">
           <label htmlFor={`${idf}-time`}>Hora</label>
           <select id={`${idf}-time`} name="time" value={time} onChange={(e) => setTime(e.target.value)} {...aria("time")}>
             {times.length ? times.map((h) => <option key={h}>{h}</option>) : <option value="">Ese día no abre</option>}
@@ -207,13 +207,13 @@ export function BookingForm(props: Props) {
         </div>
       </div>
       {changesDay ? (
-        <p className="pn-aviso" id={`${idf}-aviso-dia`} role="status">
+        <p className="pn-notice" id={`${idf}-day-notice`} role="status">
           Cambiar el día borra Llegaron y Mesa liberada.
         </p>
       ) : null}
 
-      <div className="pn-mesa-propuesta">
-        <span id={`${idf}-mesa-leyenda`}>Mesa</span>
+      <div className="pn-table-proposal">
+        <span id={`${idf}-table-legend`}>Mesa</span>
         {chosen.length ? (
           <b>{tablesText({ tableId: chosen.join(",") }).replace(/^m/, "M")} · elegida</b>
         ) : proposal?.ok ? (
@@ -222,46 +222,46 @@ export function BookingForm(props: Props) {
             {initial && proposal.data.tableId !== initial.tableId ? " · cambia" : ""}
             {proposal.data.shared ? " · compartida" : ""}
           </b>
-        ) : proposal && proposal.error === "dia_cerrado" ? (
-          <b className="pn-texto-alerta">día cerrado</b>
+        ) : proposal && proposal.error === "day_closed" ? (
+          <b className="pn-text-alert">día cerrado</b>
         ) : (
-          <b className="pn-texto-alerta">sin mesa libre</b>
+          <b className="pn-text-alert">sin mesa libre</b>
         )}
-        <button type="button" className="pn-link-boton" aria-expanded={showSelector} onClick={() => (showSelector ? (setSelector(false), setChosen([])) : setSelector(true))}>
+        <button type="button" className="pn-link-button" aria-expanded={showSelector} onClick={() => (showSelector ? (setSelector(false), setChosen([])) : setSelector(true))}>
           {showSelector ? "Usar la propuesta" : "Cambiar"}
         </button>
       </div>
       {proposal && !proposal.ok && !message ? (
-        <p className="pn-aviso" role="status">
-          {proposal.error === "dia_cerrado" ? DAY_CLOSED : errorText(proposal.error, proposal.detail, props.mode === "nueva" ? "nueva" : "editar")}
+        <p className="pn-notice" role="status">
+          {proposal.error === "day_closed" ? DAY_CLOSED : errorText(proposal.error, proposal.detail, props.mode === "new" ? "new" : "edit")}
         </p>
       ) : null}
       {showSelector && time ? <TablePicker date={date} time={time} partySize={p} snap={snap} chosen={chosen} onChange={setChosen} legendId={`${idf}-mesa-leyenda`} /> : null}
 
-      <div className="pn-campo">
+      <div className="pn-field">
         <label htmlFor={`${idf}-name`}>Nombre</label>
         <input id={`${idf}-name`} name="name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...aria("name")} />
         {errorFor("name")}
       </div>
-      <div className="pn-campo">
+      <div className="pn-field">
         <label htmlFor={`${idf}-phone`}>Teléfono</label>
         <input id={`${idf}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} {...aria("phone", `${idf}-tel-ayuda`)} />
-        <p className="pn-ayuda" id={`${idf}-tel-ayuda`}>
+        <p className="pn-help" id={`${idf}-phone-help`}>
           Con código de país si no es de Argentina, por ejemplo +44 7911 123456.
         </p>
         {errorFor("phone")}
       </div>
-      <div className="pn-campo">
+      <div className="pn-field">
         <label htmlFor={`${idf}-email`}>Mail</label>
         <input id={`${idf}-email`} name="email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} {...aria("email")} />
         {errorFor("email")}
       </div>
-      {props.mode === "nueva" ? (
-        <fieldset className="pn-campo pn-idiomas">
+      {props.mode === "new" ? (
+        <fieldset className="pn-field pn-locales">
           <legend>Idioma de la reserva</legend>
           <div>
             {LOCALES.map((i) => (
-              <label key={i} className="pn-opcion">
+              <label key={i} className="pn-option">
                 <input type="radio" name="locale" value={i} checked={locale === i} onChange={() => setLocale(i)} />
                 <span>{LOCALE_OPTION[i]}</span>
               </label>
@@ -269,35 +269,35 @@ export function BookingForm(props: Props) {
           </div>
         </fieldset>
       ) : null}
-      <div className="pn-campo">
+      <div className="pn-field">
         <label htmlFor={`${idf}-note`}>
-          Nota <span className="pn-opcional">(opcional)</span>
+          Nota <span className="pn-optional">(opcional)</span>
         </label>
         <textarea id={`${idf}-note`} name="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} lang={locale} {...aria("note")} />
         {errorFor("note")}
       </div>
 
       {message ? (
-        <p className="pn-mensaje" role="alert" tabIndex={-1} ref={messageRef}>
+        <p className="pn-message" role="alert" tabIndex={-1} ref={messageRef}>
           {message.text}
         </p>
       ) : null}
-      <div className="pn-fila-botones">
-        <button type="submit" className="pn-boton pn-boton-principal" aria-disabled={sending || undefined}>
-          {sending ? "Guardando…" : props.mode === "nueva" ? "Guardar reserva" : "Guardar cambios"}
+      <div className="pn-button-row">
+        <button type="submit" className="pn-button pn-button-main" aria-disabled={sending || undefined}>
+          {sending ? "Guardando…" : props.mode === "new" ? "Guardar reserva" : "Guardar cambios"}
         </button>
-        {chosen.length > 0 || (message?.forceable && props.mode === "editar") ? (
-          <button type="button" className="pn-boton pn-boton-claro" aria-disabled={sending || undefined} onClick={() => void send(true)}>
+        {chosen.length > 0 || (message?.forceable && props.mode === "edit") ? (
+          <button type="button" className="pn-button pn-button-light" aria-disabled={sending || undefined} onClick={() => void send(true)}>
             Forzar{chosen.length ? ` ${tablesText({ tableId: chosen.join(",") })}` : ""}
           </button>
         ) : null}
-        {props.mode === "editar" ? (
-          <button type="button" className="pn-boton pn-boton-claro" onClick={props.onBack}>
+        {props.mode === "edit" ? (
+          <button type="button" className="pn-button pn-button-light" onClick={props.onBack}>
             Volver
           </button>
         ) : null}
       </div>
-      {proposal?.ok && !chosen.length && time ? <p className="pn-ayuda">Propuesta para {p} a las {shortTime(time)}: la confirma el servidor al guardar.</p> : null}
+      {proposal?.ok && !chosen.length && time ? <p className="pn-help">Propuesta para {p} a las {shortTime(time)}: la confirma el servidor al guardar.</p> : null}
     </form>
   );
 }

@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Por qué así: con un layout raíz por idioma, notFound() sale como un HTML vacío que arma el navegador,
 // y un rewrite a una página estática conserva el 200 de esa página. Entonces el proxy trae la página
 // estática del idioma (/no-encontrada, /en/no-encontrada, /fr/no-encontrada) y la responde con 404.
-const MARK = "x-el-muro-no-encontrada";
+const MARK = "x-el-muro-not-found";
 
 export async function proxy(request: NextRequest) {
   if (request.headers.get(MARK)) return NextResponse.next();

@@ -30,7 +30,7 @@ async function Content() {
         <main className="pn-main">
           <Header title="Semana" />
         </main>
-        <PanelBar current="semana" hasNotices={false} />
+        <PanelBar current="week" hasNotices={false} />
       </div>
     );
   }
@@ -40,10 +40,10 @@ async function Content() {
     <div className="pn-app" id="pn-app">
       <main className="pn-main">
         <Header title="Semana" />
-        <p className="pn-texto pn-bajada">Los próximos {d.config.dias_reserva_max} días. La web lo ve en su próxima carga.</p>
+        <p className="pn-text pn-subtitle">Los próximos {d.config.dias_reserva_max} días. La web lo ve en su próxima carga.</p>
         <Week days={buildWeek(d.schedules, d.snapshot, d.config, d.now)} context={context} />
       </main>
-      <PanelBar current="semana" hasNotices={hasNotices(noticesOf(d))} />
+      <PanelBar current="week" hasNotices={hasNotices(noticesOf(d))} />
       <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );

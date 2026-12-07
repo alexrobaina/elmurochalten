@@ -40,7 +40,7 @@ describe("cargarVentana", () => {
     status.bookingDeps = {};
     const v = await loadAvailability();
     expect(Object.keys(v ?? {})).toEqual(["1", "2", "3", "4"]);
-    const day = v![1].days.find((d) => d.status === "compartida");
+    const day = v![1].days.find((d) => d.status === "shared");
     expect(day?.photo).toBe(tablePhotoUrl("salon"));
     expect(day?.photo).toMatch(/^\/img\/salon-\d+\.webp$/);
     expect(JSON.stringify(v)).not.toContain('"salon"');

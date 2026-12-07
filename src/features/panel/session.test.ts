@@ -110,7 +110,7 @@ describe("OIDC con Google", () => {
     expect(validateIdToken(token({ ...valid, aud: "otro" }), "cid", NOW)).toEqual({ ok: false, error: "token" });
     expect(validateIdToken(token({ ...valid, iss: "https://evil.com" }), "cid", NOW)).toEqual({ ok: false, error: "token" });
     expect(validateIdToken(token({ ...valid, exp: NOW / 1000 - 1 }), "cid", NOW)).toEqual({ ok: false, error: "token" });
-    expect(validateIdToken(token({ ...valid, email_verified: false }), "cid", NOW)).toEqual({ ok: false, error: "mail_no_verificado" });
+    expect(validateIdToken(token({ ...valid, email_verified: false }), "cid", NOW)).toEqual({ ok: false, error: "email_not_verified" });
     expect(validateIdToken("no-es-un-jwt", "cid", NOW)).toEqual({ ok: false, error: "token" });
     // Un payload que decodifica a algo que no es un objeto: rechazado, sin excepción.
     for (const odd of ["null", "42", '"texto"', "[]"]) expect(validateIdToken(`x.${Buffer.from(odd).toString("base64url")}.y`, "cid", NOW)).toEqual({ ok: false, error: "token" });

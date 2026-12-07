@@ -19,7 +19,7 @@ export function buildConfig(rows: ConfigRow[]): Config {
   for (const { clave: key, valor: value } of rows) {
     const v = value.trim();
     if (!isKey(key)) {
-      log({ event: "config_clave_desconocida", key });
+      log({ event: "config_unknown_key", key });
       continue;
     }
     if (v === "") continue;
@@ -28,7 +28,7 @@ export function buildConfig(rows: ConfigRow[]): Config {
       const n = Number(v);
       const [min, max] = LIMITS[k];
       if (Number.isInteger(n) && n >= min && n <= max) config[k] = n;
-      else log({ event: "config_valor_invalido", key });
+      else log({ event: "config_invalid_value", key });
       continue;
     }
     switch (key) {
@@ -36,7 +36,7 @@ export function buildConfig(rows: ConfigRow[]): Config {
         // E.164 sin el "+" (lo que pide wa.me), con Argentina como país por defecto.
         const n = parsePhoneNumberFromString(v, "AR");
         if (n?.isValid()) config.whatsapp = n.number.slice(1);
-        else log({ event: "config_valor_invalido", key });
+        else log({ event: "config_invalid_value", key });
         break;
       }
       case "instagram": {
@@ -48,7 +48,7 @@ export function buildConfig(rows: ConfigRow[]): Config {
           .replace(/^@/, "")
           .replace(/[/?#].*$/, "");
         if (/^[\w.]{1,30}$/.test(user)) config.instagram = `https://instagram.com/${user}`;
-        else log({ event: "config_valor_invalido", key });
+        else log({ event: "config_invalid_value", key });
         break;
       }
       case "panel_emails":

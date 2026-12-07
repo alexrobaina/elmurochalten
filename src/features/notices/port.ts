@@ -6,5 +6,5 @@ export type Mail = { to: string; replyTo?: string; subject: string; html: string
 
 /** Canal mail: Resend en producción y preview (a MAIL_REDIRECT), log en local y tests. */
 export interface Mailer {
-  send(mail: Mail): Promise<Result<null, "mail_fallido">>;
+  send(mail: Mail): Promise<Result<null, "mail_failed">>;
 }

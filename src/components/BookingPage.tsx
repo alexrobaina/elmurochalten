@@ -58,7 +58,7 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
     config = (await getConfig(repos.config)).config;
     if (deps) view = await viewBooking(id, signature, deps);
   } catch (error) {
-    log({ event: "pagina_reserva_fallida", bookingId: id, error });
+    log({ event: "booking_page_failed", bookingId: id, error });
   }
 
   const texts = {
@@ -75,26 +75,26 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
   // figura cancelada) y el estado de la acción se conserva para decir "Cancelamos tu reserva".
   const card = (content: React.ReactNode, actions?: React.ReactNode) => (
     <BookingFrame locale={locale}>
-      <CancelBooking action={cancel} id={id} signature={signature} texts={texts} otherHref={`${HOME_PATH[locale]}#reservar`} current={view.status === "vigente"} actions={actions}>
+      <CancelBooking action={cancel} id={id} signature={signature} texts={texts} otherHref={`${HOME_PATH[locale]}#reservar`} current={view.status === "active"} actions={actions}>
         {content}
       </CancelBooking>
     </BookingFrame>
   );
 
-  if (view.status === "invalido" || view.status === "error") {
+  if (view.status === "invalid" || view.status === "error") {
     return card(
       <>
-        <p className="rv-msg">{t(view.status === "invalido" ? "rv.invalido" : "rv.error")}</p>
+        <p className="rv-msg">{t(view.status === "invalid" ? "rv.invalido" : "rv.error")}</p>
         <div className="rv-acc">{waButton(linkWhatsapp(config.whatsapp, t("wa.simple")), t)}</div>
       </>,
     );
   }
 
   const r = view.booking;
-  if (view.status !== "vigente") {
+  if (view.status !== "active") {
     return card(
       <>
-        <p className="rv-msg">{t(view.status === "cancelada" ? "rv.cancelada" : "rv.pasada")}</p>
+        <p className="rv-msg">{t(view.status === "cancelled" ? "rv.cancelada" : "rv.pasada")}</p>
         <div className="rv-acc">{other(locale, t)}</div>
       </>,
     );
@@ -106,7 +106,7 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
   const wa = bookingReplyWhatsappLink(config.whatsapp, r);
   return card(
     <>
-      <dl className="t-datos">
+      <dl className="t-details">
         <dt>{t("t.dia")}</dt>
         <dd>{day}</dd>
         <dt>{t("t.hora")}</dt>
@@ -118,7 +118,7 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
       </dl>
       <p className="t-tol">{t("t.tolerancia", { tolerancia_min: config.tolerancia_min })}</p>
       {r.shared && (
-        <div className="t-comp">
+        <div className="t-shared">
           {/* eslint-disable-next-line @next/next/no-img-element -- la foto ya está optimizada (scripts/optimize-images.mjs) */}
           {photo ? <img src={photo} alt="" width={84} height={63} /> : null}
           <span>{t("t.compartida")}</span>

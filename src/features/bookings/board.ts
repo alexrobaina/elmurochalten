@@ -76,7 +76,7 @@ export const noValidTable = (r: Booking, tables: Table[]) => {
   return !ids.length || ids.some((id) => !tables.find((m) => m.id === id && m.active));
 };
 
-export type ItemStatus = "confirmada" | "llegaron" | "liberada" | "tolerancia" | "revisar";
+export type ItemStatus = "confirmed" | "arrived" | "released" | "grace" | "review";
 
 /** Una reserva como se ve en el tablero, la lista y la hoja. */
 export type BookingItem = {
@@ -97,13 +97,13 @@ export function itemOf(r: Booking, snap: Snapshot, now: Date, graceMin: number):
   const expires = addMinutes(instant(r.date, r.time), graceMin);
   const passed = r.status === "confirmada" && !r.arrivedAt && !r.releasedAt && now.getTime() > expires.getTime();
   const grace = passed ? chaltenTime(expires) : null;
-  let status: ItemStatus = "confirmada";
+  let status: ItemStatus = "confirmed";
   let text = r.status === "cancelada" ? "cancelada" : r.status === "no_vino" ? "no vino" : "confirmada";
   if (r.status === "confirmada") {
-    if (conflict) [status, text] = ["revisar", `revisar mesa: ${conflict}`];
-    else if (r.releasedAt) [status, text] = ["liberada", `liberada ${timeOf(r.releasedAt)}`];
-    else if (r.arrivedAt) [status, text] = ["llegaron", `llegaron ${timeOf(r.arrivedAt)}`];
-    else if (grace) [status, text] = ["tolerancia", `pasó la tolerancia · ${grace}`];
+    if (conflict) [status, text] = ["review", `revisar mesa: ${conflict}`];
+    else if (r.releasedAt) [status, text] = ["released", `liberada ${timeOf(r.releasedAt)}`];
+    else if (r.arrivedAt) [status, text] = ["arrived", `llegaron ${timeOf(r.arrivedAt)}`];
+    else if (grace) [status, text] = ["grace", `pasó la tolerancia · ${grace}`];
   }
   return { booking: r, status, text, grace, conflict };
 }
@@ -111,14 +111,14 @@ export function itemOf(r: Booking, snap: Snapshot, now: Date, graceMin: number):
 /** Nombre accesible del botón de una reserva: "Mesa 1, Dupont, 2 personas, 18:00, pasó la tolerancia a las 18:15". */
 export function accessibleName(item: BookingItem, table?: string): string {
   const r = item.booking;
-  const status = item.status === "tolerancia" ? `pasó la tolerancia a las ${item.grace}` : item.text;
+  const status = item.status === "grace" ? `pasó la tolerancia a las ${item.grace}` : item.text;
   return [table, r.name, partySizeText(r.partySize), r.time, status].filter(Boolean).join(", ");
 }
 
 export type BoardCell =
-  | { type: "libre"; from: number; span: number; text: string }
-  | { type: "reservas"; from: number; span: number; items: BookingItem[] }
-  | { type: "compartida"; from: number; span: number; taken: number; max: number; items: BookingItem[] };
+  | { type: "free"; from: number; span: number; text: string }
+  | { type: "bookings"; from: number; span: number; items: BookingItem[] }
+  | { type: "shared"; from: number; span: number; taken: number; max: number; items: BookingItem[] };
 
 export type BoardRow = { table: Table; cells: BoardCell[] };
 
@@ -169,15 +169,15 @@ function ownRow(table: Table, items: BookingItem[], times: string[]): BoardCell[
   const cells: BoardCell[] = [];
   let col = 0;
   for (let g = 0; g <= groups.length; g++) {
-    const nextBooking = groups[g];
-    const end = nextBooking ? nextBooking.from : times.length;
+    const nextGroup = groups[g];
+    const end = nextGroup ? nextGroup.from : times.length;
     if (end > col) {
-      const next = nextBooking?.items.find((i) => !i.booking.releasedAt);
-      cells.push({ type: "libre", from: col, span: end - col, text: next ? `libre hasta las ${shortTime(next.booking.time)}` : "libre" });
+      const firstUnreleased = nextGroup?.items.find((i) => !i.booking.releasedAt);
+      cells.push({ type: "free", from: col, span: end - col, text: firstUnreleased ? `libre hasta las ${shortTime(firstUnreleased.booking.time)}` : "libre" });
     }
-    if (nextBooking) {
-      cells.push({ type: "reservas", from: nextBooking.from, span: nextBooking.to - nextBooking.from + 1, items: nextBooking.items });
-      col = nextBooking.to + 1;
+    if (nextGroup) {
+      cells.push({ type: "bookings", from: nextGroup.from, span: nextGroup.to - nextGroup.from + 1, items: nextGroup.items });
+      col = nextGroup.to + 1;
     }
   }
   return cells;
@@ -203,8 +203,8 @@ export function buildDay({ date, schedules, snapshot, config, now }: DayContext)
       return {
         table,
         cells: onTable.length
-          ? [{ type: "compartida", from: 0, span: times.length, taken: sharedTaken(table, date, times, confirmed), max: table.maxPartySize, items: onTable }]
-          : [{ type: "libre", from: 0, span: times.length, text: `libre · ${table.maxPartySize} lugares` }],
+          ? [{ type: "shared", from: 0, span: times.length, taken: sharedTaken(table, date, times, confirmed), max: table.maxPartySize, items: onTable }]
+          : [{ type: "free", from: 0, span: times.length, text: `libre · ${table.maxPartySize} lugares` }],
       };
     }
     return { table, cells: ownRow(table, onTable, times) };
@@ -248,7 +248,7 @@ export function buildDay({ date, schedules, snapshot, config, now }: DayContext)
 export type ClosedTimes = { id: string; text: string; reason?: string };
 export type WeekDay = {
   date: string;
-  status: "abierto" | "cerrado" | "parcial" | "no_abre";
+  status: "open" | "closed" | "partial" | "not_open";
   reason?: string;
   closedTimes: ClosedTimes[];
   /** Reservas confirmadas del día (para la confirmación de cierre). */
@@ -273,10 +273,10 @@ export function buildWeek(schedules: Schedule[], snap: Snapshot, config: Pick<Co
     const active = snap.closures.filter((b) => b.status === "activo" && b.from <= date && date <= b.to);
     const integer = active.find((b) => !b.fromTime && !b.toTime);
     const closedTimes = active.filter((b) => b.fromTime || b.toTime).map((b) => ({ id: b.id, text: closedTimesText(b), reason: b.reason }));
-    if (!arrivalTimes(schedules, weekday(date)).length) return { date, status: "no_abre", closedTimes: [], bookings };
-    if (integer) return { date, status: "cerrado", reason: integer.reason, closedTimes, bookings };
-    if (closedTimes.length) return { date, status: "parcial", closedTimes, bookings };
-    return { date, status: "abierto", closedTimes: [], bookings };
+    if (!arrivalTimes(schedules, weekday(date)).length) return { date, status: "not_open", closedTimes: [], bookings };
+    if (integer) return { date, status: "closed", reason: integer.reason, closedTimes, bookings };
+    if (closedTimes.length) return { date, status: "partial", closedTimes, bookings };
+    return { date, status: "open", closedTimes: [], bookings };
   });
 }
 

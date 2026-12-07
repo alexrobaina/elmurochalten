@@ -13,27 +13,27 @@ export function Mountain({ locale, t }: { locale: Locale; t: T }) {
   const { lat, lng } = site.coordinates;
   const map = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${site.name}, ${site.address.street}, ${site.address.locality}`)}&center=${lat},${lng}`;
   return (
-    <section className="mountain" id="mountain" aria-labelledby="donde-titulo">
-      <div className="wrap donde">
-        <div className="donde-texto">
+    <section className="mountain" id="mountain" aria-labelledby="where-title">
+      <div className="wrap where">
+        <div className="where-text">
           <span className="kicker">{t("mo.k")}</span>
-          <h2 id="donde-titulo">{emphasis(t("mo.t"))}</h2>
+          <h2 id="where-title">{emphasis(t("mo.t"))}</h2>
           <p>{t("mo.p")}</p>
-          <p className="donde-dir">
+          <p className="where-dir">
             {site.address.street}, {site.address.locality}
             <a href={map} target="_blank" rel="noopener">
               {t("ft.mapa")}
             </a>
           </p>
         </div>
-        <figure className="donde-foto">
-          <div className="donde-marco">
+        <figure className="where-photo">
+          <div className="where-frame">
             <Photo photoKey="torre-bn" locale={locale} sizes="(min-width: 901px) 46vw, 92vw" id="mountainImg" />
           </div>
-          <div className="cartel" aria-hidden="true">
-            <i className="cartel-poste" />
+          <div className="sign" aria-hidden="true">
+            <i className="sign-post" />
             {TRAILS.map((s, k) => (
-              <span className={`tabla tabla-${k + 1}`} key={s}>
+              <span className={`plank plank-${k + 1}`} key={s}>
                 {s}
               </span>
             ))}

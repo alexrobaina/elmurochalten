@@ -47,8 +47,8 @@ const withoutBooking = (l: Snapshot, id: string): Snapshot => ({ tables: l.table
 type Internal<T> = { ok: true; data: T; notice?: { event: "confirmacion" | "modificacion" | "cancelacion"; booking: Booking }; config: Config; tables: Table[] } | PanelFailure;
 
 /**
- * Corre una operación bajo el candado con su lectura sin caché. Candado ocupado: `ocupado_reintentar`. Planilla
- * caída o excepción: `servicio_no_disponible`. El aviso, si lo hay, sale después de soltar el candado.
+ * Corre una operación bajo el candado con su lectura sin caché. Candado ocupado: `busy_retry`. Planilla
+ * caída o excepción: `service_unavailable`. El aviso, si lo hay, sale después de soltar el candado.
  */
 async function operate<T extends object>(
   deps: BookingDeps,
@@ -59,17 +59,17 @@ async function operate<T extends object>(
   try {
     r = await withLock<Internal<T>>(deps, async (start) => {
       const read = await deps.repo.readForWrite();
-      if (!read.ok) return error("servicio_no_disponible");
+      if (!read.ok) return error("service_unavailable");
       return fn(read.data, start);
     });
   } catch (e) {
-    log({ event: `${event}_fallido`, error: e });
-    return error("servicio_no_disponible");
+    log({ event: `${event}_failed`, error: e });
+    return error("service_unavailable");
   }
-  if (!r.acquired) return error("ocupado_reintentar");
+  if (!r.acquired) return error("busy_retry");
   const v = r.value;
   if (!v.ok) {
-    if (v.error === "servicio_no_disponible") log({ event: `${event}_fallido` });
+    if (v.error === "service_unavailable") log({ event: `${event}_failed` });
     return v;
   }
   log({ event, bookingId: (v.data as { booking?: Booking }).booking?.id });
@@ -94,11 +94,11 @@ async function save(deps: BookingDeps, start: number, before: Booking, after: Bo
   const changes = differences(before, after);
   if (!Object.keys(changes).length) return null;
   if (!hasTimeToWrite(deps, start, UPDATE_MS)) {
-    log({ event: "panel_presupuesto_agotado", bookingId: before.id });
-    return error("servicio_no_disponible");
+    log({ event: "panel_budget_exhausted", bookingId: before.id });
+    return error("service_unavailable");
   }
   const written = await deps.repo.updateBooking(before.id, { ...changes, updatedAt: after.updatedAt });
-  return written.ok ? null : error("servicio_no_disponible");
+  return written.ok ? null : error("service_unavailable");
 }
 
 const isSamePanelRequest = (r: Booking, e: PanelBookingInput) =>
@@ -109,7 +109,7 @@ function validateDateTime(l: FullRead, date: string, time: string, now: Date): P
   const fields = [];
   if (!isDate(date) || date < chaltenDate(now)) fields.push("date");
   else if (!isTime(time) || !arrivalTimes(l.schedules, weekday(date)).includes(time)) fields.push("time");
-  return fields.length ? error("datos_invalidos", { fields }) : null;
+  return fields.length ? error("invalid_data", { fields }) : null;
 }
 
 /**
@@ -118,19 +118,19 @@ function validateDateTime(l: FullRead, date: string, time: string, now: Date): P
  */
 export async function createPanelBooking(input: PanelBookingInput, deps: BookingDeps): Promise<PanelResult<PanelBookingResult & { isNew: boolean }>> {
   const now = clock(deps);
-  return operate(deps, "panel_reserva_creada", async (l, start) => {
+  return operate(deps, "panel_booking_created", async (l, start) => {
     const config = buildConfig(l.config);
     const previous = l.bookings.find((r) => r.id === input.requestId);
     if (previous) {
       // Doble toque o reintento: la misma reserva, sin otro mail.
-      if (!isSamePanelRequest(previous, input)) return error("datos_invalidos");
+      if (!isSamePanelRequest(previous, input)) return error("invalid_data");
       return { ok: true, data: { booking: previous, previousTable: previous.tableId, tableChanged: false, isNew: false, conflict: false }, config, tables: l.tables };
     }
     const invalid = validateDateTime(l, input.date, input.time, now);
     if (invalid) return invalid;
     const table = resolveTable(input.partySize, input.date, input.time, input, l);
     if (!table.ok) return table;
-    if (!hasTimeToWrite(deps, start, WRITE_MS)) return error("servicio_no_disponible");
+    if (!hasTimeToWrite(deps, start, WRITE_MS)) return error("service_unavailable");
     const moment = now.toISOString();
     const booking: Booking = {
       id: input.requestId,
@@ -153,8 +153,8 @@ export async function createPanelBooking(input: PanelBookingInput, deps: Booking
     const written = await deps.repo.addBooking(booking);
     if (!written.ok) {
       // La fila pudo llegar aunque la respuesta no (timeout): se relee antes de rendirse, como la web.
-      const reread = await deps.repo.readForWrite().catch(() => fail("servicio_no_disponible" as const));
-      if (!reread.ok || !reread.data.bookings.some((r) => r.id === booking.id)) return error("servicio_no_disponible");
+      const reread = await deps.repo.readForWrite().catch(() => fail("service_unavailable" as const));
+      if (!reread.ok || !reread.data.bookings.some((r) => r.id === booking.id)) return error("service_unavailable");
     }
     const data = { booking, previousTable: "", tableChanged: false, isNew: true, conflict: false };
     return { ok: true, data, notice: { event: "confirmacion", booking }, config, tables: l.tables };
@@ -169,13 +169,13 @@ export async function createPanelBooking(input: PanelBookingInput, deps: Booking
  */
 export async function changeBooking(id: string, changes: PanelChanges, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
-  return operate(deps, "panel_reserva_modificada", async (l, start) => {
+  return operate(deps, "panel_booking_changed", async (l, start) => {
     const config = buildConfig(l.config);
     const r = l.bookings.find((x) => x.id === id);
-    if (!r) return error("no_encontrada");
-    if (r.status !== "confirmada") return error("transicion_invalida");
+    if (!r) return error("not_found");
+    if (r.status !== "confirmada") return error("invalid_transition");
     // Una reserva de un día que ya pasó no se edita (ni se le manda un mail de cambio).
-    if (r.date < chaltenDate(now)) return error("fuera_de_servicio");
+    if (r.date < chaltenDate(now)) return error("outside_service");
     const date = changes.date ?? r.date;
     const time = changes.time ?? r.time;
     const partySize = changes.partySize ?? r.partySize;
@@ -217,23 +217,23 @@ export type PanelStatus = "confirmada" | "cancelada" | "no_vino";
 /**
  * changeStatus (AD-5): `confirmada → cancelada` (avisa `cancelacion`), `confirmada → no_vino` (hoy o ayer) y
  * `cancelada | no_vino → confirmada` ("Restaurar" y "Sí vino", sin mail): revalida la misma mesa sin contarse a
- * sí misma; si no está libre, `assignTable` con canal panel; si no hay, `sin_cupo` salvo forzar.
+ * sí misma; si no está libre, `assignTable` con canal panel; si no hay, `no_availability` salvo forzar.
  */
 export async function changeStatus(id: string, status: PanelStatus, choice: TableChoice, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
-  return operate(deps, `panel_reserva_${status}`, async (l, start) => {
+  return operate(deps, `panel_booking_${status}`, async (l, start) => {
     const config = buildConfig(l.config);
     const r = l.bookings.find((x) => x.id === id);
-    if (!r) return error("no_encontrada");
+    if (!r) return error("not_found");
     let after: Booking = { ...r, status, updatedAt: now.toISOString() };
     if (status === "confirmada") {
-      if (r.status === "confirmada") return error("transicion_invalida");
+      if (r.status === "confirmada") return error("invalid_transition");
       const m = resolveTable(r.partySize, r.date, r.time, choice, withoutBooking(l, id), tableIdsOf(r));
       if (!m.ok) return m;
       after = { ...after, ...m.data };
     } else {
-      if (r.status !== "confirmada") return error("transicion_invalida");
-      if (status === "no_vino" && !isInService(r.date, now)) return error("fuera_de_servicio");
+      if (r.status !== "confirmada") return error("invalid_transition");
+      if (status === "no_vino" && !isInService(r.date, now)) return error("outside_service");
     }
     const failed = await save(deps, start, r, after);
     if (failed) return failed;
@@ -247,11 +247,11 @@ export async function changeStatus(id: string, status: PanelStatus, choice: Tabl
 /** markArrival (AD-5): "Llegaron" escribe `llego_en`; deshacer la vacía (y también `liberada_en`). */
 export async function markArrival(id: string, { undo = false }: { undo?: boolean }, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
-  return operate(deps, undo ? "panel_llegada_deshecha" : "panel_llegada", async (l, start) => {
+  return operate(deps, undo ? "panel_arrival_undone" : "panel_arrival", async (l, start) => {
     const r = l.bookings.find((x) => x.id === id);
-    if (!r) return error("no_encontrada");
-    if (r.status !== "confirmada") return error("transicion_invalida");
-    if (!isInService(r.date, now)) return error("fuera_de_servicio");
+    if (!r) return error("not_found");
+    if (r.status !== "confirmada") return error("invalid_transition");
+    if (!isInService(r.date, now)) return error("outside_service");
     const after: Booking = undo
       ? { ...r, arrivedAt: undefined, releasedAt: undefined, updatedAt: now.toISOString() }
       : { ...r, arrivedAt: r.arrivedAt ?? now.toISOString(), updatedAt: now.toISOString() };
@@ -268,12 +268,12 @@ export async function markArrival(id: string, { undo = false }: { undo?: boolean
  */
 export async function releaseTable(id: string, { undo = false }: { undo?: boolean }, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
-  return operate(deps, undo ? "panel_liberacion_deshecha" : "panel_mesa_liberada", async (l, start) => {
+  return operate(deps, undo ? "panel_release_undone" : "panel_table_released", async (l, start) => {
     const r = l.bookings.find((x) => x.id === id);
-    if (!r) return error("no_encontrada");
-    if (r.status !== "confirmada") return error("transicion_invalida");
-    if (!isInService(r.date, now)) return error("fuera_de_servicio");
-    if (!undo && !r.arrivedAt) return error("sin_llegada");
+    if (!r) return error("not_found");
+    if (r.status !== "confirmada") return error("invalid_transition");
+    if (!isInService(r.date, now)) return error("outside_service");
+    if (!undo && !r.arrivedAt) return error("no_arrival");
     const after: Booking = undo
       ? { ...r, releasedAt: undefined, updatedAt: now.toISOString() }
       : { ...r, releasedAt: r.releasedAt ?? now.toISOString(), updatedAt: now.toISOString() };
@@ -287,9 +287,9 @@ export async function releaseTable(id: string, { undo = false }: { undo?: boolea
 /** resolveNotice (AD-6): "Ya le avisé" vacía `aviso_error`. */
 export async function resolveNotice(id: string, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
-  return operate(deps, "panel_aviso_resuelto", async (l, start) => {
+  return operate(deps, "panel_notice_resolved", async (l, start) => {
     const r = l.bookings.find((x) => x.id === id);
-    if (!r) return error("no_encontrada");
+    if (!r) return error("not_found");
     const after: Booking = { ...r, noticeError: undefined, updatedAt: now.toISOString() };
     const failed = await save(deps, start, r, after);
     if (failed) return failed;
@@ -311,11 +311,11 @@ async function writeClosures(deps: BookingDeps, start: number, add: Closure[], r
   if (!add.length && !revoke.length) return null;
   // Una sola escritura: con anulaciones, relectura de las celdas id + escritura; si no, solo la escritura.
   if (!hasTimeToWrite(deps, start, revoke.length ? UPDATE_MS : WRITE_MS)) {
-    log({ event: "panel_presupuesto_agotado", sheet: "Bloqueos" });
-    return error("servicio_no_disponible");
+    log({ event: "panel_budget_exhausted", sheet: "Bloqueos" });
+    return error("service_unavailable");
   }
   const r = await deps.repo.writeClosures({ add, revoke });
-  return r.ok ? null : error("servicio_no_disponible");
+  return r.ok ? null : error("service_unavailable");
 }
 
 function validateClosure(b: NewClosure, now: Date): PanelFailure | null {
@@ -324,7 +324,7 @@ function validateClosure(b: NewClosure, now: Date): PanelFailure | null {
   if (!isDate(b.to) || b.to < b.from) fields.push("to");
   const withTimes = Boolean(b.fromTime || b.toTime);
   if (withTimes && (!isTime(b.fromTime) || !isTime(b.toTime) || (b.fromTime as string) >= (b.toTime as string))) fields.push("times");
-  return fields.length ? error("datos_invalidos", { fields }) : null;
+  return fields.length ? error("invalid_data", { fields }) : null;
 }
 
 const newClosure = (b: NewClosure, createdBy: string, now: Date): Closure => ({
@@ -342,7 +342,7 @@ const newClosure = (b: NewClosure, createdBy: string, now: Date): Closure => ({
 /** createClosure: cerrar varios días o unas horas. Uno igual y activo no se repite. */
 export async function createClosure(input: NewClosure, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
   const now = clock(deps);
-  return operate(deps, "panel_bloqueo_creado", async (l, start) => {
+  return operate(deps, "panel_closure_created", async (l, start) => {
     const invalid = validateClosure(input, now);
     if (invalid) return invalid;
     const config = buildConfig(l.config);
@@ -360,9 +360,9 @@ export async function createClosure(input: NewClosure, createdBy: string, deps: 
 
 /** revokeClosure: "Abrir estas horas" (o cualquier bloqueo). Si ya está anulado, no hace nada. */
 export async function revokeClosure(id: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
-  return operate(deps, "panel_bloqueo_anulado", async (l, start) => {
+  return operate(deps, "panel_closure_revoked", async (l, start) => {
     const b = l.closures.find((x) => x.id === id);
-    if (!b) return error("no_encontrada");
+    if (!b) return error("not_found");
     const config = buildConfig(l.config);
     if (b.status !== "activo") return { ok: true, data: { closures: [], revoked: [], affected: [] }, config, tables: l.tables };
     const failed = await writeClosures(deps, start, [], [id]);
@@ -374,7 +374,7 @@ export async function revokeClosure(id: string, deps: BookingDeps): Promise<Pane
 /** closeDay (AD-19): idempotente; si un bloqueo activo de día entero ya lo cubre, no crea otro. */
 export async function closeDay(date: string, reason: string | undefined, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
   const now = clock(deps);
-  return operate(deps, "panel_dia_cerrado", async (l, start) => {
+  return operate(deps, "panel_day_closed", async (l, start) => {
     const invalid = validateClosure({ from: date, to: date }, now);
     if (invalid) return invalid;
     const config = buildConfig(l.config);
@@ -393,8 +393,8 @@ export async function closeDay(date: string, reason: string | undefined, created
  */
 export async function openDay(date: string, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
   const now = clock(deps);
-  return operate(deps, "panel_dia_abierto", async (l, start) => {
-    if (!isDate(date)) return error("datos_invalidos", { fields: ["date"] });
+  return operate(deps, "panel_day_opened", async (l, start) => {
+    if (!isDate(date)) return error("invalid_data", { fields: ["date"] });
     const config = buildConfig(l.config);
     const cover = l.closures.filter((b) => wholeDay(b) && closureCovers(b, date));
     const segments: Closure[] = cover.flatMap((b) => {

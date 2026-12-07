@@ -1,6 +1,6 @@
 "use server";
 // Server actions del panel (AD-3, AD-8, AD-10). Cada una verifica la sesión y la lista de mails, llama a una
-// escritura de features/bookings (bajo el candado) y, si escribió, vence `hoja:reservas` y `hoja:bloqueos` con
+// escritura de features/bookings (bajo el candado) y, si escribió, vence `sheet:bookings` y `sheet:closures` con
 // updateTag: el widget de la web y el otro celular ven el cambio en su próxima carga.
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
@@ -32,7 +32,7 @@ import { depsPanel } from "@/lib/panel/data";
 import { actionSession } from "@/lib/panel/session";
 import { TAGS } from "@/lib/tags";
 
-export type ActionErrorCode = PanelErrorCode | "sesion_vencida";
+export type ActionErrorCode = PanelErrorCode | "session_expired";
 export type PanelResponse<T> = { ok: true; data: T } | { ok: false; error: ActionErrorCode; detail?: PanelErrorDetail };
 
 /** Lo que cambió se ve en la próxima carga (AD-10). Fuera de Next (tests) no hace nada. */
@@ -41,7 +41,7 @@ function expireTags(tags: string[]) {
     try {
       updateTag(t);
     } catch (error) {
-      log({ event: "update_tag_fallido", error });
+      log({ event: "update_tag_failed", error });
     }
   }
 }
@@ -49,10 +49,10 @@ function expireTags(tags: string[]) {
 async function withSession<T>(fn: (email: string, deps: BookingDeps) => Promise<PanelResult<T>>): Promise<PanelResponse<T>> {
   const s = await actionSession();
   // Sesión vencida: la acción no se aplica. Config caída: banda de error, nunca "sin acceso".
-  if (s.status === "sin_sesion" || s.status === "sin_acceso") return { ok: false, error: "sesion_vencida" };
-  if (s.status === "config_caida") return { ok: false, error: "servicio_no_disponible" };
+  if (s.status === "no_session" || s.status === "no_access") return { ok: false, error: "session_expired" };
+  if (s.status === "config_down") return { ok: false, error: "service_unavailable" };
   const deps = await depsPanel();
-  if (!deps) return { ok: false, error: "servicio_no_disponible" };
+  if (!deps) return { ok: false, error: "service_unavailable" };
   const r = await fn(s.email, deps);
   if (r.ok) expireTags([TAGS.bookings, TAGS.closures]);
   return r;
@@ -84,10 +84,10 @@ const tableChoiceSchema = z.object({
 });
 
 function invalidRows(error: z.ZodError) {
-  return { ok: false as const, error: "datos_invalidos" as const, detail: { fields: [...new Set(error.issues.map((i) => String(i.path[0])))] } };
+  return { ok: false as const, error: "invalid_data" as const, detail: { fields: [...new Set(error.issues.map((i) => String(i.path[0])))] } };
 }
 
-const INVALID = { ok: false as const, error: "datos_invalidos" as const };
+const INVALID = { ok: false as const, error: "invalid_data" as const };
 /** Las acciones reciben lo que mande el navegador: ids de texto cortos, booleanos de verdad, motivo de texto. */
 const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
 const validReason = (v: unknown): v is string | undefined => v === undefined || v === null || (typeof v === "string" && v.length <= 120);
@@ -114,7 +114,7 @@ export async function editAction(id: string, data: Partial<BookingData> & TableC
 }
 
 export async function statusAction(id: string, status: PanelStatus, choice: TableChoice = {}) {
-  if (!isId(id) || !["confirmada", "cancelada", "no_vino"].includes(status)) return { ok: false as const, error: "datos_invalidos" as const };
+  if (!isId(id) || !["confirmada", "cancelada", "no_vino"].includes(status)) return { ok: false as const, error: "invalid_data" as const };
   const e = tableChoiceSchema.safeParse(choice);
   if (!e.success) return invalidRows(e.error);
   return withSession((_, deps) => changeStatus(id, status, e.data, deps));
@@ -166,7 +166,7 @@ export async function openTimesAction(id: string) {
 /** "Actualizar datos": vence todas las hojas y vuelve a leer. */
 export async function reloadDataAction(): Promise<PanelResponse<{ time: string }>> {
   const s = await actionSession();
-  if (s.status === "sin_sesion" || s.status === "sin_acceso") return { ok: false, error: "sesion_vencida" };
+  if (s.status === "no_session" || s.status === "no_access") return { ok: false, error: "session_expired" };
   expireTags(Object.values(TAGS));
   try {
     refresh();
@@ -180,7 +180,7 @@ export async function reloadDataAction(): Promise<PanelResponse<{ time: string }
  */
 export async function refreshAction(): Promise<{ ok: boolean; session: boolean }> {
   const s = await actionSession();
-  if (s.status === "sin_sesion" || s.status === "sin_acceso") return { ok: false, session: false };
+  if (s.status === "no_session" || s.status === "no_access") return { ok: false, session: false };
   try {
     refresh();
   } catch {}

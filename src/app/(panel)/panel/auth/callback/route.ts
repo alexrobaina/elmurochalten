@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const code = q.get("code");
   const e = env();
   if (!loginState || !code || q.get("error") || q.get("state") !== loginState.state || !e.GOOGLE_OAUTH_CLIENT_ID || !e.GOOGLE_OAUTH_CLIENT_SECRET) {
-    log({ event: "panel_login_rechazado", reason: !loginState ? "sin_cookie" : q.get("error") ? "google" : "state" });
+    log({ event: "panel_login_rejected", reason: !loginState ? "no_cookie" : q.get("error") ? "google" : "state" });
     return go(request, "/panel/entrar?error=google");
   }
 
@@ -34,17 +34,17 @@ export async function GET(request: NextRequest) {
     redirectUri: redirectUri(SITE_URL),
   });
   if (!token.ok) {
-    log({ event: "panel_login_rechazado", reason: token.error });
+    log({ event: "panel_login_rejected", reason: token.error });
     return go(request, "/panel/entrar?error=google");
   }
   const id = validateIdToken(token.idToken, e.GOOGLE_OAUTH_CLIENT_ID, Date.now());
   if (!id.ok) {
-    log({ event: "panel_login_rechazado", reason: id.error });
+    log({ event: "panel_login_rejected", reason: id.error });
     return go(request, "/panel/entrar?error=google");
   }
   const access = await checkAccess(id.email);
-  if (access === "sin_acceso") return go(request, "/panel/entrar?error=acceso");
-  if (access === "config_caida") return go(request, "/panel/entrar?error=config");
+  if (access === "no_access") return go(request, "/panel/entrar?error=acceso");
+  if (access === "config_down") return go(request, "/panel/entrar?error=config");
   await createSession(id.email);
   log({ event: "panel_login" });
   return go(request, loginState.returnTo);

@@ -73,9 +73,9 @@ describe("carta", () => {
     expect(featuredDish(noSection, "perdido", "es")).toBeNull();
   });
 
-  it("Sheets caído: getCarta devuelve servicio_no_disponible", async () => {
-    const r = await getMenu({ readMenu: async () => fail("servicio_no_disponible" as const) }, "es");
-    expect(r).toEqual({ ok: false, error: "servicio_no_disponible" });
+  it("Sheets caído: getCarta devuelve service_unavailable", async () => {
+    const r = await getMenu({ readMenu: async () => fail("service_unavailable" as const) }, "es");
+    expect(r).toEqual({ ok: false, error: "service_unavailable" });
   });
 
   it("datos locales: en /fr los nombres están en francés y los precios coinciden con el PDF", async () => {

@@ -51,7 +51,7 @@ describe("config", () => {
   });
 
   it("si la planilla no responde, valores por defecto", async () => {
-    const r = await getConfig({ readConfig: async () => fail("servicio_no_disponible" as const) });
+    const r = await getConfig({ readConfig: async () => fail("service_unavailable" as const) });
     expect(r).toEqual({ config: DEFAULT_CONFIG, available: false });
   });
 });

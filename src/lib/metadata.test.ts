@@ -21,7 +21,7 @@ describe("JSON-LD Restaurant", () => {
     menu: [{ id: "s", name: "Plats", veggie: false, dishes: [{ id: "p", name: "Truite", subtitle: "Trucha", price: 60000, veggie: false }] }],
     featured: null,
     config: { ...DEFAULT_CONFIG, whatsapp: "5492962000000" },
-    availability: { 2: { largeGroup: false, days: [{ date: "2026-11-27", status: "libre", times: [{ time: "19:00", status: "libre", shared: false }] }] } },
+    availability: { 2: { largeGroup: false, days: [{ date: "2026-11-27", status: "free", times: [{ time: "19:00", status: "free", shared: false }] }] } },
     bookingsEnabled: true,
   };
 

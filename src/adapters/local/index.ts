@@ -35,7 +35,7 @@ const global = globalThis as typeof globalThis & { __elMuroLocal?: { Reservas: S
 const memory = (global.__elMuroLocal ??= process.env.VITEST
   ? { Reservas: copy(sheets.Reservas), Bloqueos: copy(sheets.Bloqueos) }
   : panelSamples(sheets.Reservas[0], sheets.Bloqueos[0], new Date()));
-const unavailable = fail("servicio_no_disponible" as const);
+const unavailable = fail("service_unavailable" as const);
 
 /** Vuelve Reservas y Bloqueos al estado de spreadsheet.json, o a las filas dadas (tests). */
 export function resetLocal(rows: { Reservas?: SheetValues; Bloqueos?: SheetValues } = {}) {

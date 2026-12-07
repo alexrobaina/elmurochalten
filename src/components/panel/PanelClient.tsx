@@ -17,7 +17,7 @@ export type Toast = {
   priority?: boolean;
 };
 type QueuedToast = Toast & { id: number };
-type Banner = { type: "error" | "sesion"; text: string } | null;
+type Banner = { type: "error" | "session"; text: string } | null;
 
 type Panel = {
   notify: (t: Toast) => void;
@@ -107,14 +107,14 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
     async <T,>(p: Promise<PanelResponse<T>>): Promise<PanelResponse<T>> => {
       try {
         const r = await p;
-        if (!r.ok && r.error === "sesion_vencida") showBanner({ type: "sesion", text: SESSION_BANNER });
-        else if (!r.ok && (r.error === "servicio_no_disponible" || r.error === "ocupado_reintentar")) showBanner({ type: "error", text: ERROR_BANNER });
+        if (!r.ok && r.error === "session_expired") showBanner({ type: "session", text: SESSION_BANNER });
+        else if (!r.ok && (r.error === "service_unavailable" || r.error === "busy_retry")) showBanner({ type: "error", text: ERROR_BANNER });
         else if (r.ok) setBanner(null);
         return r;
       } catch {
         // Sin conexión: nada se marca como hecho.
         showBanner({ type: "error", text: ERROR_BANNER });
-        return { ok: false, error: "servicio_no_disponible" };
+        return { ok: false, error: "service_unavailable" };
       }
     },
     [showBanner],
@@ -211,14 +211,14 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
   return (
     <Context.Provider value={value}>
       {banner ? (
-        <div className="pn-banda" role="alert">
+        <div className="pn-banner" role="alert">
           <p>{banner.text}</p>
-          {banner.type === "sesion" ? (
-            <a className="pn-banda-accion" href={`/panel/entrar?vuelta=${encodeURIComponent(returnTo)}`}>
+          {banner.type === "session" ? (
+            <a className="pn-banner-action" href={`/panel/entrar?vuelta=${encodeURIComponent(returnTo)}`}>
               Entrar de nuevo
             </a>
           ) : (
-            <button type="button" className="pn-banda-accion" onClick={() => setBanner(null)}>
+            <button type="button" className="pn-banner-action" onClick={() => setBanner(null)}>
               Probá de nuevo
             </button>
           )}

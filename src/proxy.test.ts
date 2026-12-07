@@ -30,7 +30,7 @@ describe("rutas desconocidas", () => {
   it("la propia página de not-found pasa de largo (sin bucle)", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
-    await proxy(new NextRequest("https://elmuro.test/no-encontrada", { headers: { "x-el-muro-no-encontrada": "1" } }));
+    await proxy(new NextRequest("https://elmuro.test/no-encontrada", { headers: { "x-el-muro-not-found": "1" } }));
     expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -32,7 +32,7 @@ export function getBookingDeps(): Promise<BookingDeps | null> {
     const e = env();
     const missing = missingForBookings(e);
     if (missing.length) {
-      log({ event: "reservas_sin_configurar", missing });
+      log({ event: "bookings_not_configured", missing });
       return null;
     }
     const { bookings } = await getRepos();

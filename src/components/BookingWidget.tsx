@@ -53,7 +53,7 @@ const getServerNow = () => null;
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 const linkWa = (number: string, message: string) => `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
-const bookable = (status: string) => status === "libre" || status === "compartida";
+const bookable = (status: string) => status === "free" || status === "shared";
 
 export function BookingWidget(props: Props) {
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +61,7 @@ export function BookingWidget(props: Props) {
 }
 
 function Form({ locale, intlLocale, availability, config, whatsapp, map, address, texts: t, action, back, anotherBooking }: Props & { back: boolean; anotherBooking: () => void }) {
-  const [status, send, sending] = useActionState(action, { status: "inicial" });
+  const [status, send, sending] = useActionState(action, { status: "idle" });
   const nowMs = useSyncExternalStore(subscribe, getClientNow, getServerNow);
   const hasJs = nowMs !== null;
   const values = status.status === "error" ? status.values : undefined;
@@ -97,20 +97,20 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   const firstFree = v.days.find((d) => bookable(d.status));
   const day: AvailabilityDay | undefined = dayTouched ? v.days.find((d) => d.date === date && bookable(d.status)) : firstFree;
   const slot: AvailabilitySlot | undefined = day?.times.find((h) => h.time === time && bookable(h.status));
-  const onlyShared = status.status === "error" && status.error === "solo_compartida";
+  const onlyShared = status.status === "error" && status.error === "shared_only";
   const showShared = Boolean(slot?.shared);
   const photo = day?.photo ?? (status.status === "error" ? status.photo : undefined);
 
   // Foco después de cada respuesta del servidor (EXPERIENCE.md · State Patterns).
   useEffect(() => {
-    if (status.status === "confirmada") titleRef.current?.focus();
+    if (status.status === "confirmed") titleRef.current?.focus();
     if (status.status !== "error") return;
-    if (status.error === "solo_compartida") {
+    if (status.error === "shared_only") {
       checkboxRef.current?.focus();
       checkboxRef.current?.scrollIntoView({ block: "center" });
       return;
     }
-    if (status.error === "datos_invalidos" && status.fields?.length) {
+    if (status.error === "invalid_data" && status.fields?.length) {
       const first = refForm.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
       if (first) return first.focus();
     }
@@ -145,7 +145,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
 
   function pickDay(d: AvailabilityDay) {
     if (!bookable(d.status)) {
-      const key = d.status === "completo" ? "w.avisoDiaCompleto" : "w.avisoDiaCerrado";
+      const key = d.status === "full" ? "w.avisoDiaCompleto" : "w.avisoDiaCerrado";
       return announce(fill(t[key], { dia: long(d.date), personas: partySizeText(partySize) }));
     }
     setDayTouched(true);
@@ -155,7 +155,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
 
   function pickTime(h: AvailabilitySlot) {
     if (!bookable(h.status)) {
-      const key = h.status === "bloqueada" ? "w.avisoHoraCerrada" : h.status === "pasada" ? "w.avisoDirecto" : "w.avisoCompleto";
+      const key = h.status === "blocked" ? "w.avisoHoraCerrada" : h.status === "past" ? "w.avisoDirecto" : "w.avisoCompleto";
       return announce(fill(t[key], { hora: h.time, personas: partySizeText(partySize) }));
     }
     if (!dayTouched && day) {
@@ -167,9 +167,9 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
     setErrors((e) => ({ ...e, time: "", acceptShared: "" }));
   }
 
-  // Errores del servidor por campo (datos_invalidos), con los textos del widget.
+  // Errores del servidor por campo (invalid_data), con los textos del widget.
   const serverErrors: Record<string, string> = {};
-  if (status.status === "error" && status.error === "datos_invalidos") {
+  if (status.status === "error" && status.error === "invalid_data") {
     for (const c of status.fields ?? []) {
       if (c === "name") serverErrors.name = t["w.errName"];
       else if (c === "email") serverErrors.email = t["w.errEmail"];
@@ -223,12 +223,12 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   }
 
   // ── Confirmada: el ticket reemplaza al formulario.
-  if (status.status === "confirmada") {
+  if (status.status === "confirmed") {
     return <Ticket booking={status.booking} t={t} intlLocale={intlLocale} whatsapp={whatsapp} map={map} address={address} titleRef={titleRef} anotherBooking={hasJs ? anotherBooking : undefined} />;
   }
 
   // ── Sin servicio: "Ya casi: mandanos la reserva por WhatsApp".
-  if (status.status === "error" && status.error === "servicio_no_disponible" && status.booking) {
+  if (status.status === "error" && status.error === "service_unavailable" && status.booking) {
     const r = status.booking;
     return (
       <div className="ticket ticket-wa">
@@ -265,12 +265,12 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
     const e = status.error;
     const n = Number(values?.partySize) || partySize;
     waError = status.whatsapp;
-    if (e === "datos_invalidos") message = status.fields?.length ? buildSummary(status.fields.filter((c) => c in labels)) : t["e.datos_invalidos"];
-    else if (e === "sin_cupo") message = fill(t["e.sin_cupo"], { n: partySizeText(n) });
-    else if (e === "grupo_grande" && n <= max) message = fill(t["w.sinMesa"], { personas: partySizeText(n) });
-    else if (e !== "solo_compartida") message = t[`e.${e}`];
+    if (e === "invalid_data") message = status.fields?.length ? buildSummary(status.fields.filter((c) => c in labels)) : t["e.invalid_data"];
+    else if (e === "no_availability") message = fill(t["e.no_availability"], { n: partySizeText(n) });
+    else if (e === "large_group" && n <= max) message = fill(t["w.sinMesa"], { personas: partySizeText(n) });
+    else if (e !== "shared_only") message = t[`e.${e}`];
   }
-  const checkboxError = error("acceptShared") || (onlyShared && time === values?.time ? fill(t["e.solo_compartida"], { hora: values?.time ?? "" }) : "");
+  const checkboxError = error("acceptShared") || (onlyShared && time === values?.time ? fill(t["e.shared_only"], { hora: values?.time ?? "" }) : "");
 
   const waSimple = linkWa(whatsapp, t["wa.simple"]);
   const waGroup = linkWa(whatsapp, fill(t["wa.grupo"], { max }));
@@ -282,29 +282,29 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   );
 
   const checkbox = (
-    <div className="w-comp">
+    <div className="w-shared">
       {/* eslint-disable-next-line @next/next/no-img-element -- la foto ya está optimizada (scripts/optimize-images.mjs) */}
-      {photo ? <img className="w-comp-foto" src={photo} alt={t["w.compartidaAlt"]} width={800} height={600} loading="lazy" decoding="async" /> : null}
-      <p id="r-comp-txt">{emphasizeFirstPart(t["w.compartidaTexto"])}</p>
-      <label className="w-check" htmlFor="r-compartida">
+      {photo ? <img className="w-shared-photo" src={photo} alt={t["w.compartidaAlt"]} width={800} height={600} loading="lazy" decoding="async" /> : null}
+      <p id="r-shared-txt">{emphasizeFirstPart(t["w.compartidaTexto"])}</p>
+      <label className="w-check" htmlFor="r-shared">
         <input
           ref={checkboxRef}
           key={`${day?.date}-${time}`}
           type="checkbox"
-          id="r-compartida"
+          id="r-shared"
           name="acceptShared"
           value="1"
           required
           defaultChecked={false}
           aria-invalid={checkboxError ? true : undefined}
-          aria-describedby={checkboxError ? "r-comp-txt r-comp-err" : "r-comp-txt"}
+          aria-describedby={checkboxError ? "r-shared-txt r-shared-err" : "r-shared-txt"}
           autoFocus={!hasJs && onlyShared ? true : undefined}
           onChange={() => setErrors((e) => ({ ...e, acceptShared: "" }))}
         />
         <span>{t["w.compartidaAcepto"]}</span>
       </label>
       {checkboxError && (
-        <p className="w-field-err" id="r-comp-err">
+        <p className="w-field-err" id="r-shared-err">
           {checkboxError}
         </p>
       )}
@@ -312,7 +312,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   );
 
   // ── Pasos con JS.
-  const allClosed = v.days.every((d) => d.status === "cerrado" || d.status === "no_abre");
+  const allClosed = v.days.every((d) => d.status === "closed" || d.status === "not_open");
   const allFull = !allClosed && !firstFree;
   const noOptions = v.largeGroup || allClosed || allFull;
 
@@ -325,9 +325,9 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
         <input type="hidden" name="time" value={slot?.time ?? ""} />
         <div className="w-step">
           <div className="w-label">
-            <span id="l-personas">{t["w.personas"]}</span>
+            <span id="l-party-size">{t["w.personas"]}</span>
           </div>
-          <div className="stepper" role="group" aria-labelledby="l-personas" ref={refStepper}>
+          <div className="stepper" role="group" aria-labelledby="l-party-size" ref={refStepper}>
             <button type="button" aria-label={t["w.menos"]} aria-disabled={partySize <= 1 || undefined} onClick={() => changePartySize(partySize - 1)}>
               −
             </button>
@@ -344,27 +344,27 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
 
         <div className="w-step">
           <div className="w-label">
-            <span id="l-dia">{t["w.dia"]}</span>
+            <span id="l-day">{t["w.dia"]}</span>
             <output>{day ? long(day.date) : ""}</output>
           </div>
           {v.largeGroup ? (
-            <div className="w-vacio">
+            <div className="w-empty">
               <p>{fill(t["w.sinMesa"], { personas: partySizeText(partySize) })}</p>
               {wa(waSimple, t["t.whatsapp"])}
             </div>
           ) : allClosed ? (
-            <div className="w-vacio">
+            <div className="w-empty">
               <p>{t["w.todoCerrado"]}</p>
               {wa(waSimple, t["t.whatsapp"])}
             </div>
           ) : (
             <>
-              <div className="dates" role="group" aria-labelledby="l-dia">
+              <div className="dates" role="group" aria-labelledby="l-day">
                 {v.days.map((d) => (
                   <button
                     key={d.date}
                     type="button"
-                    className={d.status === "compartida" ? "date comp" : "date"}
+                    className={d.status === "shared" ? "date shared" : "date"}
                     aria-pressed={day?.date === d.date}
                     aria-disabled={!bookable(d.status) || undefined}
                     onClick={() => pickDay(d)}
@@ -376,7 +376,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
                 ))}
               </div>
               {allFull && (
-                <div className="w-vacio">
+                <div className="w-empty">
                   <p>{fill(t["w.todoCompleto"], { n: partySizeText(partySize) })}</p>
                   {wa(waSimple, t["t.whatsapp"])}
                 </div>
@@ -388,15 +388,15 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
         {!noOptions && (
           <div className="w-step">
             <div className="w-label">
-              <span id="l-hora">{t["w.horario"]}</span>
+              <span id="l-time">{t["w.horario"]}</span>
               <output>{slot?.time ?? t["w.pick"]}</output>
             </div>
-            <div className="slots" role="group" aria-labelledby="l-hora" aria-describedby={error("time") ? "r-hora-err" : undefined}>
+            <div className="slots" role="group" aria-labelledby="l-time" aria-describedby={error("time") ? "r-time-err" : undefined}>
               {(day?.times ?? []).map((h) => (
                 <button
                   key={h.time}
                   type="button"
-                  className={h.status === "compartida" ? "slot comp" : "slot"}
+                  className={h.status === "shared" ? "slot shared" : "slot"}
                   aria-pressed={slot?.time === h.time}
                   aria-disabled={!bookable(h.status) || undefined}
                   onClick={() => pickTime(h)}
@@ -410,14 +410,14 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
               ))}
             </div>
             {error("time") && (
-              <p className="w-field-err" id="r-hora-err">
+              <p className="w-field-err" id="r-time-err">
                 {error("time")}
               </p>
             )}
             {showShared && checkbox}
           </div>
         )}
-        <p className="w-aviso" role="status">
+        <p className="w-notice" role="status">
           {notice}
         </p>
       </>
@@ -425,14 +425,14 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   } else {
     // ── Sin JS: personas, fecha y hora en select. La server action valida todo.
     const all = Object.values(source).flatMap((x) => x.days);
-    const dates = [...new Set(all.filter((d) => d.status !== "cerrado" && d.status !== "no_abre").map((d) => d.date))].sort();
+    const dates = [...new Set(all.filter((d) => d.status !== "closed" && d.status !== "not_open").map((d) => d.date))].sort();
     const times = [...new Set(all.flatMap((d) => d.times.map((h) => h.time)))].sort();
     steps = (
       <div className="w-step">
         <div className="w-nojs">
           <div className="field">
-            <label htmlFor="r-personas">{t["w.personas"]}</label>
-            <select id="r-personas" name="partySize" defaultValue={values?.partySize || "2"}>
+            <label htmlFor="r-party-size">{t["w.personas"]}</label>
+            <select id="r-party-size" name="partySize" defaultValue={values?.partySize || "2"}>
               {Array.from({ length: max }, (_, i) => i + 1).map((p) => (
                 <option key={p} value={p}>
                   {partySizeText(p)}
@@ -441,8 +441,8 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
             </select>
           </div>
           <div className="field">
-            <label htmlFor="r-fecha">{t["w.dia"]}</label>
-            <select id="r-fecha" name="date" required defaultValue={values?.date} aria-invalid={error("time") ? true : undefined}>
+            <label htmlFor="r-date">{t["w.dia"]}</label>
+            <select id="r-date" name="date" required defaultValue={values?.date} aria-invalid={error("time") ? true : undefined}>
               {dates.map((f) => (
                 <option key={f} value={f}>
                   {long(f)}
@@ -451,8 +451,8 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
             </select>
           </div>
           <div className="field">
-            <label htmlFor="r-hora">{t["w.horario"]}</label>
-            <select id="r-hora" name="time" required defaultValue={values?.time} aria-invalid={error("time") ? true : undefined}>
+            <label htmlFor="r-time">{t["w.horario"]}</label>
+            <select id="r-time" name="time" required defaultValue={values?.time} aria-invalid={error("time") ? true : undefined}>
               {times.map((h) => (
                 <option key={h}>{h}</option>
               ))}
@@ -475,7 +475,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
         <label htmlFor={id}>{label}</label>
         {input({ id, name: name, "aria-invalid": err ? true : undefined, "aria-describedby": describe, autoFocus: firstError || undefined })}
         {help && (
-          <small className="w-ayuda" id={`${id}-ayuda`}>
+          <small className="w-help" id={`${id}-help`}>
             {help}
           </small>
         )}
@@ -510,7 +510,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
       {!(hasJs && noOptions) && (
         <>
           <div className="fields">
-            {field("r-nombre", "name", t["w.nombre"], (p) => <input {...p} autoComplete="name" required maxLength={80} defaultValue={values?.name} />)}
+            {field("r-name", "name", t["w.nombre"], (p) => <input {...p} autoComplete="name" required maxLength={80} defaultValue={values?.name} />)}
             {field(
               "r-tel",
               "phone",
@@ -520,8 +520,8 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
             )}
             {field("r-email", "email", t["w.email"], (p) => <input {...p} type="email" autoComplete="email" required maxLength={120} defaultValue={values?.email} />)}
             <div className="field full">
-              <label htmlFor="r-nota">{t["w.nota"]}</label>
-              <textarea id="r-nota" name="note" rows={2} maxLength={500} defaultValue={values?.note} />
+              <label htmlFor="r-note">{t["w.nota"]}</label>
+              <textarea id="r-note" name="note" rows={2} maxLength={500} defaultValue={values?.note} />
             </div>
           </div>
           <div className="w-error" ref={refError} tabIndex={-1} role={hasJs ? "alert" : undefined}>
@@ -551,17 +551,17 @@ function emphasizeFirstPart(text: string): ReactNode {
 }
 
 function dayWord(status: AvailabilityDay["status"], t: WidgetTexts) {
-  if (status === "libre") return t["w.free"];
-  if (status === "compartida") return t["w.compartidaCorta"];
-  if (status === "completo") return t["w.completo"];
+  if (status === "free") return t["w.free"];
+  if (status === "shared") return t["w.compartidaCorta"];
+  if (status === "full") return t["w.completo"];
   return t["w.cerrado"];
 }
 
 function timeWord(status: AvailabilitySlot["status"], t: WidgetTexts) {
-  if (status === "libre") return t["w.free"];
-  if (status === "compartida") return t["w.compartida"];
-  if (status === "completo") return t["w.completo"];
-  if (status === "bloqueada") return t["w.cerrado"];
+  if (status === "free") return t["w.free"];
+  if (status === "shared") return t["w.compartida"];
+  if (status === "full") return t["w.completo"];
+  if (status === "blocked") return t["w.cerrado"];
   return t["w.directo"];
 }
 
@@ -631,7 +631,7 @@ function Ticket({ booking: r, t, intlLocale, whatsapp, map, address, titleRef, a
       <h3 tabIndex={-1} ref={titleRef}>
         {emphasis(title)}
       </h3>
-      <dl className="t-datos">
+      <dl className="t-details">
         <dt>{t["t.dia"]}</dt>
         <dd>{long}</dd>
         <dt>{t["t.hora"]}</dt>
@@ -643,7 +643,7 @@ function Ticket({ booking: r, t, intlLocale, whatsapp, map, address, titleRef, a
       </dl>
       <p className="t-tol">{t["t.tolerancia"]}</p>
       {r.shared && (
-        <div className="t-comp">
+        <div className="t-shared">
           {/* eslint-disable-next-line @next/next/no-img-element -- la foto ya está optimizada (scripts/optimize-images.mjs) */}
           {r.photo ? <img src={r.photo} alt="" width={84} height={63} /> : null}
           <span>{t["t.compartida"]}</span>
@@ -665,12 +665,12 @@ function Ticket({ booking: r, t, intlLocale, whatsapp, map, address, titleRef, a
         </a>
       </div>
       <p className="t-mail">{fill(t["t.mail"], { mail: r.email })}</p>
-      <div className="t-pie">
+      <div className="t-footer">
         <a className="t-cancel" href={r.cancelLink}>
           {t["t.cancelar"]}
         </a>
         {anotherBooking && (
-          <button type="button" className="t-otra" onClick={anotherBooking}>
+          <button type="button" className="t-another" onClick={anotherBooking}>
             {t["t.again"]}
           </button>
         )}

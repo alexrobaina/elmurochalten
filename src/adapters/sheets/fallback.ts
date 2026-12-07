@@ -14,7 +14,7 @@ export async function withFallback<T>(read: () => Promise<T | null>, key: string
     last.set(key, value);
     return value;
   } catch (error) {
-    log({ event: "sheets_lectura_fallida", key, error });
+    log({ event: "sheets_read_failed", key, error });
     if (last.has(key)) return last.get(key) as T;
     throw error;
   }

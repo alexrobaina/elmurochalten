@@ -3,7 +3,7 @@ import type { Result } from "@/lib/result";
 import type { Schedule } from "./contract";
 import type { Closure, RowProblem, Booking, Snapshot } from "./types";
 
-type Unavailable = "servicio_no_disponible";
+type Unavailable = "service_unavailable";
 
 export interface SchedulesRepo {
   readSchedules(): Promise<Result<Schedule[], Unavailable>>;

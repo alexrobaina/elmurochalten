@@ -3,23 +3,23 @@
 import Link from "next/link";
 
 const SECTIONS = [
-  { id: "hoy", href: "/panel", text: "Hoy" },
-  { id: "semana", href: "/panel/semana", text: "Semana" },
-  { id: "nueva", href: "/panel/nueva", text: "Nueva" },
-  { id: "avisos", href: "/panel/avisos", text: "Avisos" },
+  { id: "today", href: "/panel", text: "Hoy" },
+  { id: "week", href: "/panel/semana", text: "Semana" },
+  { id: "new", href: "/panel/nueva", text: "Nueva" },
+  { id: "notices", href: "/panel/avisos", text: "Avisos" },
 ] as const;
 
-export type MenuSection = (typeof SECTIONS)[number]["id"];
+export type PanelSection = (typeof SECTIONS)[number]["id"];
 
-export function PanelBar({ current, hasNotices }: { current: MenuSection | null; hasNotices: boolean }) {
+export function PanelBar({ current, hasNotices }: { current: PanelSection | null; hasNotices: boolean }) {
   return (
-    <nav className="pn-barra" aria-label="Secciones">
+    <nav className="pn-bar" aria-label="Secciones">
       <ul>
         {SECTIONS.map((s) => (
           <li key={s.id}>
-            <Link href={s.href} aria-current={current === s.id ? "page" : undefined} className={s.id === "avisos" && hasNotices ? "pn-punto" : undefined}>
+            <Link href={s.href} aria-current={current === s.id ? "page" : undefined} className={s.id === "notices" && hasNotices ? "pn-dot" : undefined}>
               {s.text}
-              {s.id === "avisos" && hasNotices ? <span className="sr-only">, hay avisos</span> : null}
+              {s.id === "notices" && hasNotices ? <span className="sr-only">, hay avisos</span> : null}
             </Link>
           </li>
         ))}

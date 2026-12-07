@@ -297,7 +297,7 @@ function parse<T>(sheet: SheetName, values: SheetValues, schema: z.ZodType<T>, u
   const required = missing.filter((c) => !OPTIONAL_COLUMNS.has(c) && !newColumns.includes(c));
   if (required.length) {
     const p = { sheet, row: 1, error: `faltan columnas: ${required.join(", ")}` };
-    log({ event: "sheets_hoja_invalida", ...p });
+    log({ event: "sheets_invalid_sheet", ...p });
     return { rows, problems: [p] };
   }
   const unmigrated = missing.filter((c) => newColumns.includes(c));
@@ -319,7 +319,7 @@ function parse<T>(sheet: SheetName, values: SheetValues, schema: z.ZodType<T>, u
     }
     rows.push(r.data);
   }
-  for (const p of problems) log({ event: "sheets_fila_invalida", ...p });
+  for (const p of problems) log({ event: "sheets_invalid_row", ...p });
   return { rows, problems };
 }
 

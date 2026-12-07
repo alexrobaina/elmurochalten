@@ -36,7 +36,7 @@ export async function loadPanel(): Promise<{ ok: true; data: PanelData } | { ok:
     if (!snapshot.ok || !schedules.ok || !available) return { ok: false };
     return { ok: true, data: { snapshot: snapshot.data, schedules: schedules.data, config, now: panelNow() } };
   } catch (error) {
-    log({ event: "panel_lectura_fallida", error });
+    log({ event: "panel_read_failed", error });
     return { ok: false };
   }
 }
@@ -49,7 +49,7 @@ export async function depsPanel(): Promise<BookingDeps | null> {
     const deps = await getBookingDeps();
     return deps ? { ...deps, now: panelNow } : null;
   } catch (error) {
-    log({ event: "panel_sin_servicios", error });
+    log({ event: "panel_no_deps", error });
     return null;
   }
 }

@@ -34,7 +34,7 @@ function mailer(shouldFail = false) {
   const m: Mailer = {
     async send(mail) {
       sent.push(mail);
-      return shouldFail ? fail("mail_fallido") : ok(null);
+      return shouldFail ? fail("mail_failed") : ok(null);
     },
   };
   return { m, sent };
@@ -109,7 +109,7 @@ describe("Llegaron y Mesa liberada", () => {
   it("liberar sin llego_en: rechazado", async () => {
     const r = booking({ date: TODAY, time: "18:00" });
     load([r]);
-    expect(await releaseTable(r.id, {}, deps())).toEqual({ ok: false, error: "sin_llegada" });
+    expect(await releaseTable(r.id, {}, deps())).toEqual({ ok: false, error: "no_arrival" });
     expect((await row(r.id)).releasedAt).toBeUndefined();
   });
 
@@ -134,10 +134,10 @@ describe("Llegaron y Mesa liberada", () => {
     const yesterday = booking({ date: "2026-11-26", time: "20:00" });
     const cancelled = booking({ date: TODAY, status: "cancelada" });
     load([tomorrow, yesterday, cancelled]);
-    expect(await markArrival(tomorrow.id, {}, deps())).toEqual({ ok: false, error: "fuera_de_servicio" });
+    expect(await markArrival(tomorrow.id, {}, deps())).toEqual({ ok: false, error: "outside_service" });
     expect((await markArrival(yesterday.id, {}, deps())).ok).toBe(true);
-    expect(await markArrival(cancelled.id, {}, deps())).toEqual({ ok: false, error: "transicion_invalida" });
-    expect(await changeStatus(tomorrow.id, "no_vino", {}, deps())).toEqual({ ok: false, error: "fuera_de_servicio" });
+    expect(await markArrival(cancelled.id, {}, deps())).toEqual({ ok: false, error: "invalid_transition" });
+    expect(await changeStatus(tomorrow.id, "no_vino", {}, deps())).toEqual({ ok: false, error: "outside_service" });
   });
 });
 
@@ -160,11 +160,11 @@ describe("No vino y Sí vino", () => {
     expect(await changeStatus(r.id, "confirmada", {}, deps())).toMatchObject({ ok: true, data: { booking: { tableId: "7" }, tableChanged: true } });
   });
 
-  it("Sí vino sin ninguna mesa: sin_cupo con la mesa original, para 'No pudimos deshacer: la mesa 1 ya está ocupada'", async () => {
+  it("Sí vino sin ninguna mesa: no_availability con la mesa original, para 'No pudimos deshacer: la mesa 1 ya está ocupada'", async () => {
     const r = booking({ date: TODAY, time: "18:00", tableId: "1", status: "no_vino" });
     const occupy = ["1", "7", "8"].map((m) => booking({ date: TODAY, time: "19:00", tableId: m, name: `M${m}` }));
     load([r, ...occupy]);
-    expect(await changeStatus(r.id, "confirmada", {}, deps())).toEqual({ ok: false, error: "sin_cupo", detail: { partySize: 2, time: "18:00", table: "1" } });
+    expect(await changeStatus(r.id, "confirmada", {}, deps())).toEqual({ ok: false, error: "no_availability", detail: { partySize: 2, time: "18:00", table: "1" } });
     expect((await row(r.id)).status).toBe("no_vino");
     // Eligiendo otra mesa y forzando, vuelve.
     expect(await changeStatus(r.id, "confirmada", { tableIds: ["2"], force: true }, deps())).toMatchObject({ ok: true, data: { booking: { tableId: "2", forced: true } } });
@@ -200,14 +200,14 @@ describe("No vino y Sí vino", () => {
   it("Sí vino en mesas juntas con una ocupada por otra reserva: no las fuerza solo", async () => {
     const r = booking({ date: TODAY, time: "19:00", partySize: 4, tableId: "7,8", forced: true, status: "no_vino" });
     load([r, booking({ date: TODAY, time: "20:00", tableId: "8", name: "Camille" }), booking({ date: TODAY, time: "19:00", tableId: "2", partySize: 4 }), booking({ date: TODAY, time: "19:00", tableId: "5", partySize: 4 })]);
-    expect(await changeStatus(r.id, "confirmada", {}, deps())).toMatchObject({ ok: false, error: "sin_cupo" });
+    expect(await changeStatus(r.id, "confirmada", {}, deps())).toMatchObject({ ok: false, error: "no_availability" });
   });
 
   it("transiciones inválidas", async () => {
     const r = booking({ date: TODAY, status: "cancelada" });
     load([r]);
-    expect(await changeStatus(r.id, "no_vino", {}, deps())).toEqual({ ok: false, error: "transicion_invalida" });
-    expect(await changeStatus("NOEXISTE", "cancelada", {}, deps())).toEqual({ ok: false, error: "no_encontrada" });
+    expect(await changeStatus(r.id, "no_vino", {}, deps())).toEqual({ ok: false, error: "invalid_transition" });
+    expect(await changeStatus("NOEXISTE", "cancelada", {}, deps())).toEqual({ ok: false, error: "not_found" });
   });
 });
 
@@ -220,18 +220,18 @@ describe("Nueva", () => {
   });
 
   it("6 personas a las 19 sin mesa: no hay; con las mesas 7 y 8 y Forzar se guarda forzada y mesa_id 7,8", async () => {
-    expect(await createPanelBooking(input({ partySize: 6 }), deps())).toEqual({ ok: false, error: "grupo_grande", detail: { partySize: 6, time: "19:00" } });
-    expect(await createPanelBooking(input({ partySize: 6, tableIds: ["7", "8"] }), deps())).toMatchObject({ ok: false, error: "mesa_ocupada", detail: { reason: "varias" } });
+    expect(await createPanelBooking(input({ partySize: 6 }), deps())).toEqual({ ok: false, error: "large_group", detail: { partySize: 6, time: "19:00" } });
+    expect(await createPanelBooking(input({ partySize: 6, tableIds: ["7", "8"] }), deps())).toMatchObject({ ok: false, error: "table_taken", detail: { reason: "several" } });
     const r = await createPanelBooking(input({ partySize: 6, tableIds: ["7", "8"], force: true }), deps());
     expect(r).toMatchObject({ ok: true, data: { booking: { tableId: "7,8", forced: true } } });
     const f = await row((r as { data: { booking: Booking } }).data.booking.id);
     expect(f).toMatchObject({ tableId: "7,8", forced: true });
   });
 
-  it("sin cupo para 2: sin_cupo; una mesa elegida ocupada: mesa_ocupada salvo forzar", async () => {
+  it("sin cupo para 2: no_availability; una mesa elegida ocupada: table_taken salvo forzar", async () => {
     load(["1", "7", "8"].map((m) => booking({ date: TODAY, time: "18:00", tableId: m })));
-    expect(await createPanelBooking(input(), deps())).toMatchObject({ ok: false, error: "sin_cupo" });
-    expect(await createPanelBooking(input({ tableIds: ["8"] }), deps())).toEqual({ ok: false, error: "mesa_ocupada", detail: { table: "8", time: "19:00", partySize: 2, reason: "ocupada" } });
+    expect(await createPanelBooking(input(), deps())).toMatchObject({ ok: false, error: "no_availability" });
+    expect(await createPanelBooking(input({ tableIds: ["8"] }), deps())).toEqual({ ok: false, error: "table_taken", detail: { table: "8", time: "19:00", partySize: 2, reason: "taken" } });
     expect(await createPanelBooking(input({ tableIds: ["8"], force: true }), deps())).toMatchObject({ ok: true, data: { booking: { tableId: "8", forced: true } } });
   });
 
@@ -244,15 +244,15 @@ describe("Nueva", () => {
     expect(d.sent).toHaveLength(1);
   });
 
-  it("día cerrado: dia_cerrado, sin opción de forzar", async () => {
+  it("día cerrado: day_closed, sin opción de forzar", async () => {
     load([], [closure({ from: "2026-12-01", to: "2026-12-01" })]);
-    expect(await createPanelBooking(input({ date: "2026-12-01" }), deps())).toEqual({ ok: false, error: "dia_cerrado" });
-    expect(await createPanelBooking(input({ date: "2026-12-01", tableIds: ["1"], force: true }), deps())).toEqual({ ok: false, error: "dia_cerrado" });
+    expect(await createPanelBooking(input({ date: "2026-12-01" }), deps())).toEqual({ ok: false, error: "day_closed" });
+    expect(await createPanelBooking(input({ date: "2026-12-01", tableIds: ["1"], force: true }), deps())).toEqual({ ok: false, error: "day_closed" });
   });
 
-  it("fecha pasada u hora que no está en Horarios: datos_invalidos", async () => {
-    expect(await createPanelBooking(input({ date: "2026-11-26" }), deps())).toEqual({ ok: false, error: "datos_invalidos", detail: { fields: ["date"] } });
-    expect(await createPanelBooking(input({ time: "13:00" }), deps())).toEqual({ ok: false, error: "datos_invalidos", detail: { fields: ["time"] } });
+  it("fecha pasada u hora que no está en Horarios: invalid_data", async () => {
+    expect(await createPanelBooking(input({ date: "2026-11-26" }), deps())).toEqual({ ok: false, error: "invalid_data", detail: { fields: ["date"] } });
+    expect(await createPanelBooking(input({ time: "13:00" }), deps())).toEqual({ ok: false, error: "invalid_data", detail: { fields: ["time"] } });
   });
 
   it("mail que falla: la reserva queda y se escribe aviso_error", async () => {
@@ -273,10 +273,10 @@ describe("Editar y Cambiar mesa", () => {
     expect(await row(okafor.id)).toMatchObject({ tableId: "5", partySize: 4 });
   });
 
-  it("sin ninguna mesa para 4: sin_cupo y nada cambia", async () => {
+  it("sin ninguna mesa para 4: no_availability y nada cambia", async () => {
     const okafor = booking({ date: "2026-11-28", time: "19:00", partySize: 3, tableId: "6" });
     load([okafor, booking({ date: "2026-11-28", tableId: "2", partySize: 4 }), booking({ date: "2026-11-28", tableId: "5", partySize: 4 })]);
-    expect(await changeBooking(okafor.id, { partySize: 4 }, deps())).toEqual({ ok: false, error: "sin_cupo", detail: { partySize: 4, time: "19:00", table: "6" } });
+    expect(await changeBooking(okafor.id, { partySize: 4 }, deps())).toEqual({ ok: false, error: "no_availability", detail: { partySize: 4, time: "19:00", table: "6" } });
     expect((await row(okafor.id)).partySize).toBe(3);
   });
 
@@ -304,17 +304,17 @@ describe("Editar y Cambiar mesa", () => {
     expect(await row(r.id)).toMatchObject({ date: "2026-11-29", arrivedAt: undefined, releasedAt: undefined, reminderSentAt: undefined });
   });
 
-  it("editar hacia un día u horario cerrado: dia_cerrado", async () => {
+  it("editar hacia un día u horario cerrado: day_closed", async () => {
     const r = booking({ date: "2026-11-28" });
     load([r], [closure({ from: "2026-11-29", to: "2026-11-29", fromTime: "20:00", toTime: "21:00" })]);
-    expect(await changeBooking(r.id, { date: "2026-11-29", time: "20:00" }, deps())).toEqual({ ok: false, error: "dia_cerrado" });
+    expect(await changeBooking(r.id, { date: "2026-11-29", time: "20:00" }, deps())).toEqual({ ok: false, error: "day_closed" });
   });
 
-  it("Cambiar mesa: valida con lugaresLibres; ocupada → mesa_ocupada; con forzar queda forzada; sin mail", async () => {
+  it("Cambiar mesa: valida con lugaresLibres; ocupada → table_taken; con forzar queda forzada; sin mail", async () => {
     const r = booking({ date: TODAY, time: "19:00", tableId: "1" });
     load([r, booking({ date: TODAY, time: "19:00", tableId: "8", name: "Camille" })]);
     const d = deps();
-    expect(await changeBooking(r.id, { tableIds: ["8"] }, d)).toEqual({ ok: false, error: "mesa_ocupada", detail: { table: "8", time: "19:00", partySize: 2, reason: "ocupada" } });
+    expect(await changeBooking(r.id, { tableIds: ["8"] }, d)).toEqual({ ok: false, error: "table_taken", detail: { table: "8", time: "19:00", partySize: 2, reason: "taken" } });
     expect(await changeBooking(r.id, { tableIds: ["7"] }, d)).toMatchObject({ ok: true, data: { booking: { tableId: "7", forced: false }, tableChanged: true, mailSent: null } });
     expect(await changeBooking(r.id, { tableIds: ["8"], force: true }, d)).toMatchObject({ ok: true, data: { booking: { tableId: "8", forced: true } } });
     expect(d.sent).toHaveLength(0);
@@ -324,7 +324,7 @@ describe("Editar y Cambiar mesa", () => {
     const r = booking({ date: "2026-11-26", time: "20:00" });
     load([r]);
     const d = deps();
-    expect(await changeBooking(r.id, { partySize: 3 }, d)).toEqual({ ok: false, error: "fuera_de_servicio" });
+    expect(await changeBooking(r.id, { partySize: 3 }, d)).toEqual({ ok: false, error: "outside_service" });
     expect((await row(r.id)).partySize).toBe(2);
     expect(d.sent).toHaveLength(0);
   });
@@ -338,7 +338,7 @@ describe("Editar y Cambiar mesa", () => {
   it("Editar y Cambiar mesa solo en confirmada", async () => {
     const r = booking({ date: TODAY, status: "no_vino" });
     load([r]);
-    expect(await changeBooking(r.id, { tableIds: ["7"] }, deps())).toEqual({ ok: false, error: "transicion_invalida" });
+    expect(await changeBooking(r.id, { tableIds: ["7"] }, deps())).toEqual({ ok: false, error: "invalid_transition" });
   });
 });
 
@@ -390,7 +390,7 @@ describe("Días cerrados y bloqueos", () => {
         return bookingsRepo.writeClosures(c);
       },
     };
-    expect(await openDay("2026-12-03", "x", deps({ repo: slow, ms: () => t }))).toEqual({ ok: false, error: "servicio_no_disponible" });
+    expect(await openDay("2026-12-03", "x", deps({ repo: slow, ms: () => t }))).toEqual({ ok: false, error: "service_unavailable" });
     expect(calls).toHaveLength(0);
     t = 0;
     const fast = { ...slow, async readForWrite() { return bookingsRepo.readForWrite(); } };
@@ -404,28 +404,28 @@ describe("Días cerrados y bloqueos", () => {
     const id = r.ok ? r.data.closures[0].id : "";
     expect(await revokeClosure(id, deps())).toMatchObject({ ok: true, data: { revoked: [id] } });
     expect((await read()).closures[0].status).toBe("anulado");
-    expect(await createClosure({ from: "2026-12-02", to: "2026-12-01" }, "x", deps())).toMatchObject({ ok: false, error: "datos_invalidos" });
-    expect(await createClosure({ from: "2026-12-02", to: "2026-12-02", fromTime: "19:00", toTime: "18:00" }, "x", deps())).toMatchObject({ ok: false, error: "datos_invalidos" });
+    expect(await createClosure({ from: "2026-12-02", to: "2026-12-01" }, "x", deps())).toMatchObject({ ok: false, error: "invalid_data" });
+    expect(await createClosure({ from: "2026-12-02", to: "2026-12-02", fromTime: "19:00", toTime: "18:00" }, "x", deps())).toMatchObject({ ok: false, error: "invalid_data" });
   });
 });
 
 describe("planilla caída, candado ocupado y avisos", () => {
-  it("planilla caída: servicio_no_disponible y nada se marca", async () => {
+  it("planilla caída: service_unavailable y nada se marca", async () => {
     const r = booking({ date: TODAY, time: "18:00" });
     load([r]);
-    const down: BookingsRepo = { ...bookingsRepo, updateBooking: async () => fail("servicio_no_disponible") };
-    expect(await markArrival(r.id, {}, deps({ repo: down }))).toEqual({ ok: false, error: "servicio_no_disponible" });
+    const down: BookingsRepo = { ...bookingsRepo, updateBooking: async () => fail("service_unavailable") };
+    expect(await markArrival(r.id, {}, deps({ repo: down }))).toEqual({ ok: false, error: "service_unavailable" });
     expect((await row(r.id)).arrivedAt).toBeUndefined();
-    const noRead: BookingsRepo = { ...bookingsRepo, readForWrite: async () => fail("servicio_no_disponible") };
-    expect(await closeDay("2026-12-01", undefined, "x", deps({ repo: noRead }))).toEqual({ ok: false, error: "servicio_no_disponible" });
+    const noRead: BookingsRepo = { ...bookingsRepo, readForWrite: async () => fail("service_unavailable") };
+    expect(await closeDay("2026-12-01", undefined, "x", deps({ repo: noRead }))).toEqual({ ok: false, error: "service_unavailable" });
   });
 
-  it("candado ocupado: ocupado_reintentar", async () => {
+  it("candado ocupado: busy_retry", async () => {
     const r = booking({ date: TODAY, time: "18:00" });
     load([r]);
     const lock = memoryLock();
     await lock.acquire("lock:test:reservas", 10_000);
-    expect(await markArrival(r.id, {}, deps({ lock, lockWaitMs: 50 }))).toEqual({ ok: false, error: "ocupado_reintentar" });
+    expect(await markArrival(r.id, {}, deps({ lock, lockWaitMs: 50 }))).toEqual({ ok: false, error: "busy_retry" });
   });
 
   it("Ya le avisé vacía aviso_error", async () => {

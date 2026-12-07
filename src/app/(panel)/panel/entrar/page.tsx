@@ -34,38 +34,38 @@ async function SignIn({ searchParams }: Props) {
   const simulated = simulatedLogin();
   const href = `/panel/auth/google?vuelta=${encodeURIComponent(returnTo)}`;
   return (
-    <div className="pn-app pn-entrar" id="pn-app">
+    <div className="pn-app pn-signin" id="pn-app">
       {error === "config" ? (
-        <div className="pn-banda pn-banda-fija" role="alert">
+        <div className="pn-banner pn-banner-fixed" role="alert">
           <p>{ERRORS.config}</p>
         </div>
       ) : null}
       <main className="pn-main">
         <Header title="Entrar al panel" signOut={false} />
-        <p className="pn-texto">Las reservas, las mesas de cada noche y los días abiertos de El Muro. Solo para el equipo.</p>
+        <p className="pn-text">Las reservas, las mesas de cada noche y los días abiertos de El Muro. Solo para el equipo.</p>
         {error && error !== "config" ? (
-          <p className="pn-mensaje" role="alert">
+          <p className="pn-message" role="alert">
             {ERRORS[error]}
           </p>
         ) : null}
         {simulated ? (
-          <form action="/panel/auth/google" method="get" className="pn-form pn-entrar-form">
+          <form action="/panel/auth/google" method="get" className="pn-form pn-signin-form">
             <input type="hidden" name="vuelta" value={returnTo} />
-            <button type="submit" className="pn-boton pn-boton-principal pn-boton-google">
+            <button type="submit" className="pn-button pn-button-main pn-button-google">
               {error === "acceso" ? "Entrar con otra cuenta" : "Entrar con Google"}
             </button>
-            <div className="pn-simulado">
-              <p className="pn-etiqueta">desarrollo · login simulado</p>
-              <label htmlFor="email-simulado">Mail con el que entrás</label>
-              <input id="email-simulado" name="email" type="email" defaultValue={SIMULATED_EMAIL} aria-describedby="simulado-ayuda" />
-              <p className="pn-ayuda" id="simulado-ayuda">
+            <div className="pn-simulated">
+              <p className="pn-label">desarrollo · login simulado</p>
+              <label htmlFor="simulated-email">Mail con el que entrás</label>
+              <input id="simulated-email" name="email" type="email" defaultValue={SIMULATED_EMAIL} aria-describedby="simulated-help" />
+              <p className="pn-help" id="simulated-help">
                 Sin cliente de Google (DATA_SOURCE=local): entra con este mail. Probá otro para ver el aviso de sin acceso.
               </p>
             </div>
           </form>
         ) : (
           <p>
-            <a className="pn-boton pn-boton-principal pn-boton-google" href={href}>
+            <a className="pn-button pn-button-main pn-button-google" href={href}>
               {error === "acceso" ? "Entrar con otra cuenta" : "Entrar con Google"}
             </a>
           </p>

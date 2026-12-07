@@ -1,6 +1,6 @@
 // Ventana del widget (AD-15): queryAvailability de 1 a max_personas_reserva, calculada en el servidor con las
 // lecturas cacheadas. Puede estar hasta 60 s atrasada (AD-10); lo que decide el cupo es la lectura sin caché
-// de createBooking. Cada escritura vence `hoja:reservas` con updateTag y la página se regenera.
+// de createBooking. Cada escritura vence `sheet:bookings` con updateTag y la página se regenera.
 import { cacheLife, cacheTag } from "next/cache";
 import { getConfig } from "@/features/config/service";
 import type { AvailabilityByPartySize } from "@/features/bookings/contract";
@@ -38,7 +38,7 @@ export async function loadAvailability(): Promise<AvailabilityByPartySize | null
     cacheLife({ stale: 60, revalidate: 60, expire: 60 * 60 * 24 });
     return withPhotoUrls(availabilityByPartySize({ schedules: schedules.data, config, now: new Date(), snapshot: snapshot.data }));
   } catch (error) {
-    log({ event: "ventana_no_disponible", error });
+    log({ event: "availability_unavailable", error });
     cacheLife({ stale: 60, revalidate: 60, expire: 300 });
     return null;
   }

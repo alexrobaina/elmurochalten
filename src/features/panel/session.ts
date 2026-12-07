@@ -117,7 +117,7 @@ export function authorizationUrl(p: { clientId: string; redirectUri: string; sta
   return `${GOOGLE_AUTH}?${q}`;
 }
 
-export type ErrorLogin = "google" | "state" | "token" | "mail_no_verificado";
+export type ErrorLogin = "google" | "state" | "token" | "email_not_verified";
 
 /** Cambia el código por el id_token en el endpoint de Google (con el client secret y el verifier de PKCE). */
 export async function exchangeCode(
@@ -166,6 +166,6 @@ export function validateIdToken(idToken: string, clientId: string, now: number):
   if (typeof c.iss !== "string" || !ISSUERS.has(c.iss)) return { ok: false, error: "token" };
   if (typeof c.exp !== "number" || c.exp * 1000 <= now) return { ok: false, error: "token" };
   if (typeof c.email !== "string" || !c.email) return { ok: false, error: "token" };
-  if (c.email_verified !== true && c.email_verified !== "true") return { ok: false, error: "mail_no_verificado" };
+  if (c.email_verified !== true && c.email_verified !== "true") return { ok: false, error: "email_not_verified" };
   return { ok: true, email: c.email.toLowerCase() };
 }

@@ -5,24 +5,24 @@ import { chaltenDate, addDays } from "@/lib/dates";
 import { assignTable, isClosed, freeSeats } from "./tables";
 import type { Table, Snapshot } from "./types";
 
-/** Códigos de error del panel. La interfaz los traduce (y suma `sesion_vencida`, que decide la acción). */
+/** Códigos de error del panel. La interfaz los traduce (y suma `session_expired`, que decide la acción). */
 export const PANEL_ERROR_CODES = [
-  "sin_cupo",
-  "grupo_grande",
-  "mesa_ocupada",
-  "dia_cerrado",
-  "datos_invalidos",
-  "no_encontrada",
-  "transicion_invalida",
-  "fuera_de_servicio",
-  "sin_llegada",
-  "ocupado_reintentar",
-  "servicio_no_disponible",
+  "no_availability",
+  "large_group",
+  "table_taken",
+  "day_closed",
+  "invalid_data",
+  "not_found",
+  "invalid_transition",
+  "outside_service",
+  "no_arrival",
+  "busy_retry",
+  "service_unavailable",
 ] as const;
 export type PanelErrorCode = (typeof PANEL_ERROR_CODES)[number];
 
 /** Lo que la interfaz necesita para escribir el error ("La mesa 8 está ocupada a las 19…"). */
-export type PanelErrorDetail = { table?: string; partySize?: number; time?: string; fields?: string[]; reason?: "ocupada" | "capacidad" | "varias" };
+export type PanelErrorDetail = { table?: string; partySize?: number; time?: string; fields?: string[]; reason?: "taken" | "capacity" | "several" };
 export type PanelFailure = { ok: false; error: PanelErrorCode; detail?: PanelErrorDetail };
 export type PanelResult<T> = { ok: true; data: T } | PanelFailure;
 
@@ -33,7 +33,7 @@ export type TableChoice = { tableIds?: string[]; force?: boolean };
 
 /**
  * La mesa de una reserva del panel para `p` personas en (fecha, hora), sobre un snapshot sin esa reserva (la que
- * se edita no se cuenta a sí misma). Un bloqueo activo no se fuerza (`dia_cerrado`). Con mesas elegidas, se
+ * se edita no se cuenta a sí misma). Un bloqueo activo no se fuerza (`day_closed`). Con mesas elegidas, se
  * validan con `freeSeats` y el rango de la mesa; forzar salta eso y deja `forzada`. Sin elección, se intenta
  * primero la mesa actual (`actual`) y después `assignTable` con canal panel.
  */
@@ -45,18 +45,18 @@ export function resolveTable(
   snap: Snapshot,
   current: string[] = [],
 ): PanelResult<{ tableId: string; shared: boolean; forced: boolean }> {
-  if (isClosed(snap.closures, date, time)) return error("dia_cerrado");
+  if (isClosed(snap.closures, date, time)) return error("day_closed");
   const ids = [...new Set((choice.tableIds ?? []).map((s) => s.trim()).filter(Boolean))];
   if (ids.length) {
     const tables = ids.map((id) => snap.tables.find((m) => m.id === id && m.active));
-    if (tables.some((m) => !m)) return error("datos_invalidos", { fields: ["table"] });
+    if (tables.some((m) => !m)) return error("invalid_data", { fields: ["table"] });
     const chosen = tables as Table[];
     const m = chosen[0];
     const free = freeSeats(m, date, time, snap.bookings);
     // Mesa vacía que no alcanza: capacidad. Con gente: ocupada. Varias mesas juntas: siempre forzado.
     const reason =
-      chosen.length > 1 ? ("varias" as const) : free < p ? (free < m.maxPartySize ? ("ocupada" as const) : ("capacidad" as const)) : p < m.minPartySize ? ("capacidad" as const) : null;
-    if (reason && !choice.force) return error("mesa_ocupada", { table: ids.join(","), time, partySize: p, reason });
+      chosen.length > 1 ? ("several" as const) : free < p ? (free < m.maxPartySize ? ("taken" as const) : ("capacity" as const)) : p < m.minPartySize ? ("capacity" as const) : null;
+    if (reason && !choice.force) return error("table_taken", { table: ids.join(","), time, partySize: p, reason });
     return { ok: true, data: { tableId: ids.join(","), shared: chosen.some((x) => x.shared), forced: reason !== null } };
   }
   if (current.length === 1) {

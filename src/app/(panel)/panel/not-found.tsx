@@ -9,9 +9,9 @@ export default function NotFoundView() {
     <div className="pn-app">
       <main className="pn-main">
         <Header title="Esta pantalla no existe" signOut={false} />
-        <p className="pn-texto">El link está mal escrito o la pantalla ya no está.</p>
+        <p className="pn-text">El link está mal escrito o la pantalla ya no está.</p>
         <p>
-          <Link className="pn-boton pn-boton-principal" href="/panel">
+          <Link className="pn-button pn-button-main" href="/panel">
             Ir a Hoy
           </Link>
         </p>

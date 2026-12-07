@@ -18,7 +18,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("@/lib/container", () => ({
   getRepos: async () => ({
-    config: { readConfig: async () => (status.configDown ? fail("servicio_no_disponible" as const) : ok([{ clave: "panel_emails", valor: status.emails }])) },
+    config: { readConfig: async () => (status.configDown ? fail("service_unavailable" as const) : ok([{ clave: "panel_emails", valor: status.emails }])) },
   }),
 }));
 

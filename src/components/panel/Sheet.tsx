@@ -74,20 +74,20 @@ export function Sheet({
   };
 
   return createPortal(
-    <div className="pn-hoja-capa" onKeyDown={keys}>
-      <div className="pn-hoja-fondo" onClick={() => close.current()} aria-hidden="true" />
-      <div className="pn-hoja" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}>
-        <div className="pn-hoja-asa" aria-hidden="true" />
-        <div className="pn-hoja-cabeza">
+    <div className="pn-sheet-layer" onKeyDown={keys}>
+      <div className="pn-sheet-backdrop" onClick={() => close.current()} aria-hidden="true" />
+      <div className="pn-sheet" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}>
+        <div className="pn-sheet-handle" aria-hidden="true" />
+        <div className="pn-sheet-head">
           <h2 id={id} ref={titleRef} tabIndex={-1}>
             {title}
           </h2>
-          <button type="button" className="pn-cerrar" onClick={() => close.current()}>
+          <button type="button" className="pn-close" onClick={() => close.current()}>
             Cerrar
           </button>
         </div>
         {subtitle}
-        <div className="pn-hoja-cuerpo">{children}</div>
+        <div className="pn-sheet-body">{children}</div>
       </div>
     </div>,
     document.body,

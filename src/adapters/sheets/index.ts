@@ -22,9 +22,9 @@ import {
 import { withFallback } from "./fallback";
 import { column, missingColumns, rowOfId, orderRow } from "./rows";
 
-const sheets = () => withFallback<PublicSheets>(readPublicSheets, "hojas-publicas");
-const bookingSheets = () => withFallback<BookingSheets>(readBookingSheets, "hojas-reservas");
-const unavailable = fail("servicio_no_disponible" as const);
+const sheets = () => withFallback<PublicSheets>(readPublicSheets, "public-sheets");
+const bookingSheets = () => withFallback<BookingSheets>(readBookingSheets, "booking-sheets");
+const unavailable = fail("service_unavailable" as const);
 
 export const menuRepo: MenuRepo = {
   async readMenu() {
@@ -90,7 +90,7 @@ export const bookingsRepo: BookingsRepo = {
         problems: Object.values(reads).flatMap((l) => l.problems),
       });
     } catch (error) {
-      log({ event: "sheets_lectura_fallida", error });
+      log({ event: "sheets_read_failed", error });
       return unavailable;
     }
   },
@@ -117,7 +117,7 @@ export const bookingsRepo: BookingsRepo = {
       });
     } catch (error) {
       last = null;
-      log({ event: "sheets_lectura_fallida", error });
+      log({ event: "sheets_read_failed", error });
       return unavailable;
     }
   },
@@ -127,13 +127,13 @@ export const bookingsRepo: BookingsRepo = {
       const header = (await valuesOf("Reservas"))[0] ?? [];
       const missing = missingColumns("Reservas", header);
       if (missing.length) {
-        log({ event: "sheets_reservas_sin_migrar", missing });
+        log({ event: "sheets_bookings_not_migrated", missing });
         return unavailable;
       }
       await addRow("Reservas", orderRow(header, bookingToCells(r)));
       return ok(null);
     } catch (error) {
-      log({ event: "sheets_escritura_fallida", bookingId: r.id, error });
+      log({ event: "sheets_write_failed", bookingId: r.id, error });
       return unavailable;
     }
   },
@@ -151,13 +151,13 @@ export const bookingsRepo: BookingsRepo = {
       // La fila se ubica por id y la columna por encabezado; antes de escribir se relee la celda id (AD-14).
       const row = await confirmedRow("Reservas", values, id);
       if (row === null) {
-        log({ event: "sheets_fila_no_encontrada", bookingId: id });
+        log({ event: "sheets_row_not_found", bookingId: id });
         return unavailable;
       }
       await writeCells("Reservas", cells.map((c) => ({ a1: `${letter(c.col + 1)}${row}`, value: c.value })));
       return ok(null);
     } catch (error) {
-      log({ event: "sheets_escritura_fallida", bookingId: id, error });
+      log({ event: "sheets_write_failed", bookingId: id, error });
       return unavailable;
     }
   },
@@ -176,7 +176,7 @@ export const bookingsRepo: BookingsRepo = {
       const header = values[0] ?? [];
       const missing = missingColumns("Bloqueos", header);
       if (missing.length) {
-        log({ event: "sheets_bloqueos_sin_migrar", missing });
+        log({ event: "sheets_closures_not_migrated", missing });
         return unavailable;
       }
       const statusCol = column(header, "estado");
@@ -186,7 +186,7 @@ export const bookingsRepo: BookingsRepo = {
       // Una sola relectura para todas las celdas id (AD-14) y una sola escritura para todo (AD-19).
       const current = await rereadCells("Bloqueos", rows.map((f) => `${letter(colId + 1)}${f}`));
       if (current.some((v, i) => v !== revoke[i])) {
-        log({ event: "sheets_fila_no_encontrada", sheet: "Bloqueos" });
+        log({ event: "sheets_row_not_found", sheet: "Bloqueos" });
         return unavailable;
       }
       await addAndChange(
@@ -196,7 +196,7 @@ export const bookingsRepo: BookingsRepo = {
       );
       return ok(null);
     } catch (error) {
-      log({ event: "sheets_escritura_fallida", sheet: "Bloqueos", error });
+      log({ event: "sheets_write_failed", sheet: "Bloqueos", error });
       return unavailable;
     }
   },
