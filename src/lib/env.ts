@@ -46,10 +46,8 @@ const schema = z
         if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: "required with DATA_SOURCE=sheets (panel, AD-8)" });
       }
     }
-    // AD-1: production always uses the real spreadsheet.
-    if (e.VERCEL_ENV === "production" && e.DATA_SOURCE !== "sheets") {
-      ctx.addIssue({ code: "custom", path: ["DATA_SOURCE"], message: "production always uses DATA_SOURCE=sheets" });
-    }
+    // AD-1: production uses the real spreadsheet. Until its credentials exist, production may build with the
+    // sample data (the site goes live), but online booking stays off: see missingForBookings.
   });
 
 export type Env = z.infer<typeof schema>;
@@ -71,7 +69,8 @@ export const adminEmails = (e: Env) => (e.PANEL_EMAILS_ADMIN ?? "").toLowerCase(
  * (AD-18): better that than an in-memory lock that doesn't protect across instances or an email that never goes out.
  */
 export function missingForBookings(e: Env): string[] {
-  if (e.DATA_SOURCE === "local") return [];
+  // Sample data in production: the in-memory lock and the log mailer would "confirm" bookings nobody sees.
+  if (e.DATA_SOURCE === "local") return e.VERCEL_ENV === "production" ? ["DATA_SOURCE=sheets"] : [];
   const required = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "RESEND_API_KEY", "MAIL_FROM", "RESERVAS_SECRET"] as const;
   const missing: string[] = required.filter((k) => !e[k]);
   if (e.VERCEL_ENV !== "production" && !e.MAIL_REDIRECT) missing.push("MAIL_REDIRECT");

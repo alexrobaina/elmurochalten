@@ -10,8 +10,12 @@ describe("env", () => {
     const e = readEnv({ DATA_SOURCE: "sheets", GOOGLE_SHEET_ID: "x", GOOGLE_SERVICE_ACCOUNT_EMAIL: "a@b.iam.gserviceaccount.com", GOOGLE_PRIVATE_KEY: "a\\nb", ...PANEL });
     expect(e.GOOGLE_PRIVATE_KEY).toBe("a\nb");
   });
-  it("production always uses sheets", () => {
-    expect(() => readEnv({ VERCEL_ENV: "production", DATA_SOURCE: "local" })).toThrow(/production/);
+  it("production without the spreadsheet builds, but with online booking off", () => {
+    const e = readEnv({ VERCEL_ENV: "production", VERCEL: "1", DATA_SOURCE: "local" });
+    expect(e.DATA_SOURCE).toBe("local");
+    expect(missingForBookings(e)).toEqual(["DATA_SOURCE=sheets"]);
+    expect(isLocalDevMachine(e)).toBe(false);
+    expect(missingForBookings(readEnv({ VERCEL_ENV: "preview", VERCEL: "1", DATA_SOURCE: "local" }))).toEqual([]);
   });
   it("bookings with the real spreadsheet: Upstash, Resend, sender and secret; MAIL_REDIRECT outside production", () => {
     expect(missingForBookings(readEnv({}))).toEqual([]);

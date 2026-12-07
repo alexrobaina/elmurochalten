@@ -1,6 +1,7 @@
 // Composition: the UI never imports an adapter directly, it gets them wired from here.
-// DATA_SOURCE=local uses sample data, an in-memory lock and emails to the log; production always uses the
-// spreadsheet, Upstash and Resend (AD-1, AD-12).
+// DATA_SOURCE=local uses sample data, an in-memory lock and emails to the log; production uses the
+// spreadsheet, Upstash and Resend (AD-1, AD-12). Production with sample data (credentials still missing)
+// shows the site with online booking off.
 import type { MenuRepo } from "@/features/menu/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
