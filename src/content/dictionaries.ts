@@ -1,7 +1,7 @@
 // Único diccionario de textos fijos (AD-9). Las mismas claves en los tres idiomas (lo verifica un test).
 // Tono: voseo en español, "vous" en francés. `*texto*` se muestra en itálica (ver src/lib/emphasis.tsx).
 // Los textos entre [corchetes] son borradores: la guarda de build los bloquea en producción (AD-11).
-import type { Idioma } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
 
 const es = {
   "meta.title": "El Muro · Fonda gourmet en El Chaltén | Cocina de montaña",
@@ -203,10 +203,10 @@ const es = {
   "nf.back": "Volver al inicio",
 };
 
-export type ClaveTexto = keyof typeof es;
-export type Diccionario = Record<ClaveTexto, string>;
+export type TextKey = keyof typeof es;
+export type Dictionary = Record<TextKey, string>;
 
-const en: Diccionario = {
+const en: Dictionary = {
   "meta.title": "El Muro · Mountain bistro in El Chaltén | Patagonian cooking",
   "meta.description":
     "Lamb goulash, locro and Patagonian lamb in a wooden dining room facing the Andes. Av. San Martín 948, El Chaltén. Menu in Spanish, English and French, and online booking.",
@@ -405,7 +405,7 @@ const en: Diccionario = {
   "nf.back": "Back to home",
 };
 
-const fr: Diccionario = {
+const fr: Dictionary = {
   "meta.title": "El Muro · Auberge gourmande à El Chaltén | Cuisine de montagne",
   "meta.description":
     "Goulasch d’agneau, locro et agneau de Patagonie dans une salle en bois face à la cordillère. Av. San Martín 948, El Chaltén. Carte en espagnol, anglais et français, et réservation en ligne.",
@@ -604,14 +604,14 @@ const fr: Diccionario = {
   "nf.back": "Retour à l’accueil",
 };
 
-export const dictionaries: Record<Idioma, Diccionario> = { es, en, fr };
+export const dictionaries: Record<Locale, Dictionary> = { es, en, fr };
 
 /** Texto con reemplazos: t("w.grupo", { max: 8 }). */
-export function texto(idioma: Idioma, clave: ClaveTexto, vars?: Record<string, string | number>): string {
-  const base = dictionaries[idioma][clave] ?? dictionaries.es[clave];
+export function localize(locale: Locale, key: TextKey, vars?: Record<string, string | number>): string {
+  const base = dictionaries[locale][key] ?? dictionaries.es[key];
   if (!vars) return base;
   return base.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
-export type T = (clave: ClaveTexto, vars?: Record<string, string | number>) => string;
-export const traductor = (idioma: Idioma): T => (clave, vars) => texto(idioma, clave, vars);
+export type T = (key: TextKey, vars?: Record<string, string | number>) => string;
+export const translator = (locale: Locale): T => (key, vars) => localize(locale, key, vars);

@@ -2,29 +2,29 @@
 // idioma de la reserva. El GET solo muestra; cancela únicamente el POST del botón "Cancelar reserva".
 // Cinco estados: vigente, ya cancelada, ya pasó, link inválido y error de servicio. Nunca el número de mesa.
 import { connection } from "next/server";
-import { traductor, type T } from "@/content/dictionaries";
-import { urlFotoMesa } from "@/content/images";
-import { linkMapa } from "@/content/site";
-import { linkWhatsappReserva } from "@/features/notices/service";
+import { translator, type T } from "@/content/dictionaries";
+import { tablePhotoUrl } from "@/content/images";
+import { mapLink } from "@/content/site";
+import { bookingReplyWhatsappLink } from "@/features/notices/service";
 import { getConfig } from "@/features/config/service";
-import { CONFIG_POR_DEFECTO } from "@/features/config/types";
-import { verReserva, type VistaReserva } from "@/features/bookings/service";
+import { DEFAULT_CONFIG } from "@/features/config/types";
+import { viewBooking, type BookingView } from "@/features/bookings/service";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
-import { cancelar } from "@/app/actions";
-import { getRepos, getServiciosReserva } from "@/lib/container";
-import { formatearFecha } from "@/lib/dates";
-import { LOCALE, RUTA, type Idioma } from "@/lib/i18n";
+import { cancel } from "@/app/actions";
+import { getRepos, getBookingDeps } from "@/lib/container";
+import { formatDate } from "@/lib/dates";
+import { INTL_LOCALE, HOME_PATH, type Locale } from "@/lib/i18n";
 import { log } from "@/lib/log";
-import { CancelarReserva } from "./CancelBooking";
-import { Arco } from "./Logo";
+import { CancelBooking } from "./CancelBooking";
+import { Arch } from "./Logo";
 
 /** El marco de la página: también es el fallback mientras llega la reserva. */
-export function MarcoReserva({ idioma, children }: { idioma: Idioma; children?: React.ReactNode }) {
-  const t = traductor(idioma);
+export function BookingFrame({ locale, children }: { locale: Locale; children?: React.ReactNode }) {
+  const t = translator(locale);
   return (
     <main className="rv">
-      <a className="brand rv-brand" href={RUTA[idioma]} aria-label={t("brand.aria")}>
-        <Arco />
+      <a className="brand rv-brand" href={HOME_PATH[locale]} aria-label={t("brand.aria")}>
+        <Arch />
         <b>el Muro</b>
       </a>
       <div className="rv-card">
@@ -35,99 +35,99 @@ export function MarcoReserva({ idioma, children }: { idioma: Idioma; children?: 
   );
 }
 
-const otra = (idioma: Idioma, t: T) => (
-  <a className="rv-link" href={`${RUTA[idioma]}#reservar`}>
+const other = (locale: Locale, t: T) => (
+  <a className="rv-link" href={`${HOME_PATH[locale]}#reservar`}>
     {t("rv.otra")}
   </a>
 );
 
-const botonWa = (href: string, t: T) => (
+const waButton = (href: string, t: T) => (
   <a className="rv-wa" href={href} target="_blank" rel="noopener">
     {t("t.whatsapp")}
     <span className="sr-only"> {t("w.abreWa")}</span>
   </a>
 );
 
-export async function PaginaReserva({ idioma, id, firma }: { idioma: Idioma; id: string; firma: string }) {
+export async function BookingPage({ locale, id, signature }: { locale: Locale; id: string; signature: string }) {
   await connection();
-  const t = traductor(idioma);
-  let vista: VistaReserva = { estado: "error" };
-  let config = { ...CONFIG_POR_DEFECTO };
+  const t = translator(locale);
+  let view: BookingView = { status: "error" };
+  let config = { ...DEFAULT_CONFIG };
   try {
-    const [deps, repos] = await Promise.all([getServiciosReserva(), getRepos()]);
+    const [deps, repos] = await Promise.all([getBookingDeps(), getRepos()]);
     config = (await getConfig(repos.config)).config;
-    if (deps) vista = await verReserva(id, firma, deps);
+    if (deps) view = await viewBooking(id, signature, deps);
   } catch (error) {
-    log({ evento: "pagina_reserva_fallida", reservaId: id, error });
+    log({ event: "pagina_reserva_fallida", bookingId: id, error });
   }
 
-  const textos = {
-    cancelar: t("t.cancelar"),
-    cancelando: t("rv.cancelando"),
+  const texts = {
+    cancel: t("t.cancelar"),
+    cancelling: t("rv.cancelando"),
     cancelOk: t("rv.cancelOk"),
-    cancelada: t("rv.cancelada"),
-    pasada: t("rv.pasada"),
-    invalido: t("rv.invalido"),
+    cancelled: t("rv.cancelada"),
+    past: t("rv.pasada"),
+    invalid: t("rv.invalido"),
     error: t("rv.error"),
-    otra: t("rv.otra"),
+    other: t("rv.otra"),
   };
   // Siempre el mismo componente en el mismo lugar: después del POST la página se vuelve a generar (la reserva ya
   // figura cancelada) y el estado de la acción se conserva para decir "Cancelamos tu reserva".
-  const tarjeta = (contenido: React.ReactNode, acciones?: React.ReactNode) => (
-    <MarcoReserva idioma={idioma}>
-      <CancelarReserva accion={cancelar} id={id} firma={firma} textos={textos} hrefOtra={`${RUTA[idioma]}#reservar`} vigente={vista.estado === "vigente"} acciones={acciones}>
-        {contenido}
-      </CancelarReserva>
-    </MarcoReserva>
+  const card = (content: React.ReactNode, actions?: React.ReactNode) => (
+    <BookingFrame locale={locale}>
+      <CancelBooking action={cancel} id={id} signature={signature} texts={texts} otherHref={`${HOME_PATH[locale]}#reservar`} current={view.status === "vigente"} actions={actions}>
+        {content}
+      </CancelBooking>
+    </BookingFrame>
   );
 
-  if (vista.estado === "invalido" || vista.estado === "error") {
-    return tarjeta(
+  if (view.status === "invalido" || view.status === "error") {
+    return card(
       <>
-        <p className="rv-msg">{t(vista.estado === "invalido" ? "rv.invalido" : "rv.error")}</p>
-        <div className="rv-acc">{botonWa(linkWhatsapp(config.whatsapp, t("wa.simple")), t)}</div>
+        <p className="rv-msg">{t(view.status === "invalido" ? "rv.invalido" : "rv.error")}</p>
+        <div className="rv-acc">{waButton(linkWhatsapp(config.whatsapp, t("wa.simple")), t)}</div>
       </>,
     );
   }
 
-  const r = vista.reserva;
-  if (vista.estado !== "vigente") {
-    return tarjeta(
+  const r = view.booking;
+  if (view.status !== "vigente") {
+    return card(
       <>
-        <p className="rv-msg">{t(vista.estado === "cancelada" ? "rv.cancelada" : "rv.pasada")}</p>
-        <div className="rv-acc">{otra(idioma, t)}</div>
+        <p className="rv-msg">{t(view.status === "cancelada" ? "rv.cancelada" : "rv.pasada")}</p>
+        <div className="rv-acc">{other(locale, t)}</div>
       </>,
     );
   }
 
-  const dia = formatearFecha(r.fecha, LOCALE[idioma], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-  const personas = `${r.personas} ${t(r.personas === 1 ? "w.p1" : "w.pn")}`;
-  const foto = urlFotoMesa(vista.foto);
-  const wa = linkWhatsappReserva(config.whatsapp, r);
-  return tarjeta(
+  const day = formatDate(r.date, INTL_LOCALE[locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  const partySize = `${r.partySize} ${t(r.partySize === 1 ? "w.p1" : "w.pn")}`;
+  const photo = tablePhotoUrl(view.photo);
+  const wa = bookingReplyWhatsappLink(config.whatsapp, r);
+  return card(
     <>
       <dl className="t-datos">
         <dt>{t("t.dia")}</dt>
-        <dd>{dia}</dd>
+        <dd>{day}</dd>
         <dt>{t("t.hora")}</dt>
-        <dd>{r.hora}</dd>
+        <dd>{r.time}</dd>
         <dt>{t("t.mesa")}</dt>
-        <dd>{r.compartida ? `${personas} · ${t("w.compartida")}` : personas}</dd>
+        <dd>{r.shared ? `${partySize} · ${t("w.compartida")}` : partySize}</dd>
         <dt>{t("t.nombre")}</dt>
-        <dd>{r.nombre}</dd>
+        <dd>{r.name}</dd>
       </dl>
       <p className="t-tol">{t("t.tolerancia", { tolerancia_min: config.tolerancia_min })}</p>
-      {r.compartida && (
+      {r.shared && (
         <div className="t-comp">
           {/* eslint-disable-next-line @next/next/no-img-element -- la foto ya está optimizada (scripts/optimize-images.mjs) */}
-          {foto ? <img src={foto} alt="" width={84} height={63} /> : null}
+          {photo ? <img src={photo} alt="" width={84} height={63} /> : null}
           <span>{t("t.compartida")}</span>
         </div>
       )}
     </>,
     <>
-      {botonWa(wa, t)}
-      <a className="rv-link" href={linkMapa} target="_blank" rel="noopener">
+      {waButton(wa, t)}
+      <a className="rv-link" href={mapLink} target="_blank" rel="noopener">
         {t("t.llegar")}
         <span className="sr-only"> {t("w.abreMapa")}</span>
       </a>

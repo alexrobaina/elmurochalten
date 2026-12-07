@@ -7,54 +7,54 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 
-const TOPE = 2 * 1024 * 1024;
+const CAP = 2 * 1024 * 1024;
 const NEXT = path.resolve(".next");
 const PUBLIC = path.resolve("public");
-const PAGINAS = { "/": "index.html", "/en": "en.html", "/fr": "fr.html" };
+const PAGES = { "/": "index.html", "/en": "en.html", "/fr": "fr.html" };
 
 const gz = (buf) => zlib.gzipSync(buf, { level: 9 }).length;
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 
-function archivoDe(url) {
-  const limpio = decodeURIComponent(url.split("?")[0]);
-  if (limpio.startsWith("/_next/")) return path.join(NEXT, limpio.slice("/_next/".length));
-  return path.join(PUBLIC, limpio);
+function fileOf(url) {
+  const clean = decodeURIComponent(url.split("?")[0]);
+  if (clean.startsWith("/_next/")) return path.join(NEXT, clean.slice("/_next/".length));
+  return path.join(PUBLIC, clean);
 }
 
-let falla = false;
-for (const [ruta, archivo] of Object.entries(PAGINAS)) {
-  const htmlPath = path.join(NEXT, "server/app", archivo);
+let fail = false;
+for (const [path, file] of Object.entries(PAGES)) {
+  const htmlPath = path.join(NEXT, "server/app", file);
   if (!fs.existsSync(htmlPath)) {
     console.error(`✗ Falta ${htmlPath}. Corré npm run build primero.`);
     process.exit(1);
   }
   const html = fs.readFileSync(htmlPath, "utf8");
-  const partes = { html: gz(Buffer.from(html)), css: 0, js: 0, fuentes: 0, fotos: 0, movimiento: 0 };
-  const vistos = new Set();
-  const sumar = (tipo, url, comprimir) => {
-    if (vistos.has(url)) return;
-    vistos.add(url);
-    const f = archivoDe(url);
+  const parts = { html: gz(Buffer.from(html)), css: 0, js: 0, sources: 0, photos: 0, motion: 0 };
+  const seen = new Set();
+  const add = (type, url, compress) => {
+    if (seen.has(url)) return;
+    seen.add(url);
+    const f = fileOf(url);
     if (!fs.existsSync(f)) return;
     const buf = fs.readFileSync(f);
-    partes[tipo] += comprimir ? gz(buf) : buf.length;
+    parts[type] += compress ? gz(buf) : buf.length;
     return buf;
   };
 
   for (const m of html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)) {
-    const css = sumar("css", m[1], true);
-    if (css) for (const f of css.toString().matchAll(/url\(([^)]+\.woff2)\)/g)) sumar("fuentes", new URL(f[1].replace(/["']/g, ""), `http://x${m[1]}`).pathname, false);
+    const css = add("css", m[1], true);
+    if (css) for (const f of css.toString().matchAll(/url\(([^)]+\.woff2)\)/g)) add("fuentes", new URL(f[1].replace(/["']/g, ""), `http://x${m[1]}`).pathname, false);
   }
-  for (const m of html.matchAll(/<link[^>]+href="([^"]+\.woff2)"/g)) sumar("fuentes", m[1], false);
-  for (const m of html.matchAll(/<script[^>]+src="([^"]+)"/g)) sumar("js", m[1], true);
+  for (const m of html.matchAll(/<link[^>]+href="([^"]+\.woff2)"/g)) add("fuentes", m[1], false);
+  for (const m of html.matchAll(/<script[^>]+src="([^"]+)"/g)) add("js", m[1], true);
 
   for (const m of html.matchAll(/<picture\b[\s\S]*?<\/picture>/g)) {
-    const bloque = m[0];
-    if (/loading="lazy"/.test(bloque)) continue;
-    const avif = /<source type="image\/avif" srcSet="([^"]+)"/.exec(bloque)?.[1];
-    const candidatos = (avif ?? /src="([^"]+)"/.exec(bloque)?.[1] ?? "").split(",").map((c) => c.trim().split(" ")[0]).filter(Boolean);
-    const mayor = candidatos[candidatos.length - 1];
-    if (mayor) sumar("fotos", mayor, false);
+    const block = m[0];
+    if (/loading="lazy"/.test(block)) continue;
+    const avif = /<source type="image\/avif" srcSet="([^"]+)"/.exec(block)?.[1];
+    const candidates = (avif ?? /src="([^"]+)"/.exec(block)?.[1] ?? "").split(",").map((c) => c.trim().split(" ")[0]).filter(Boolean);
+    const largest = candidates[candidates.length - 1];
+    if (largest) add("fotos", largest, false);
   }
 
   // Chunks del movimiento (import() diferido): se buscan por contenido.
@@ -62,19 +62,19 @@ for (const [ruta, archivo] of Object.entries(PAGINAS)) {
   for (const f of fs.readdirSync(chunks, { recursive: true })) {
     if (!String(f).endsWith(".js")) continue;
     const url = `/_next/static/chunks/${f}`;
-    if (vistos.has(url)) continue;
+    if (seen.has(url)) continue;
     const buf = fs.readFileSync(path.join(chunks, String(f)));
     const s = buf.toString();
     if (/ScrollTrigger|lenis-smooth|GreenSock/.test(s)) {
-      vistos.add(url);
-      partes.movimiento += gz(buf);
+      seen.add(url);
+      parts.motion += gz(buf);
     }
   }
 
-  const total = Object.values(partes).reduce((a, b) => a + b, 0);
-  const ok = total <= TOPE;
-  falla ||= !ok;
-  const detalle = Object.entries(partes).map(([k, v]) => `${k} ${kb(v)}`).join(" · ");
-  console.log(`${ok ? "✓" : "✗"} ${ruta.padEnd(4)} ${kb(total)} de ${kb(TOPE)}  (${detalle})`);
+  const total = Object.values(parts).reduce((a, b) => a + b, 0);
+  const ok = total <= CAP;
+  fail ||= !ok;
+  const detail = Object.entries(parts).map(([k, v]) => `${k} ${kb(v)}`).join(" · ");
+  console.log(`${ok ? "✓" : "✗"} ${path.padEnd(4)} ${kb(total)} de ${kb(CAP)}  (${detail})`);
 }
-process.exit(falla ? 1 : 0);
+process.exit(fail ? 1 : 0);

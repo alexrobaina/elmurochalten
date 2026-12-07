@@ -1,10 +1,10 @@
 // El contenedor arma Resend con MAIL_REDIRECT en preview y sin redirección en producción (AD-12).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ mailerResend: vi.fn(() => ({ enviar: vi.fn() })), candadoUpstash: vi.fn(() => ({})) }));
+const mocks = vi.hoisted(() => ({ mailerResend: vi.fn(() => ({ send: vi.fn() })), upstashLock: vi.fn(() => ({})) }));
 vi.mock("@/adapters/mail/resend", () => ({ mailerResend: mocks.mailerResend }));
-vi.mock("@/adapters/lock/upstash", () => ({ candadoUpstash: mocks.candadoUpstash }));
-vi.mock("@/adapters/sheets", () => ({ cartaRepo: {}, configRepo: {}, horariosRepo: {}, reservasRepo: {} }));
+vi.mock("@/adapters/lock/upstash", () => ({ upstashLock: mocks.upstashLock }));
+vi.mock("@/adapters/sheets", () => ({ menuRepo: {}, configRepo: {}, schedulesRepo: {}, bookingsRepo: {} }));
 
 const sheets = {
   DATA_SOURCE: "sheets",
@@ -22,34 +22,34 @@ const sheets = {
   GOOGLE_OAUTH_CLIENT_SECRET: "secreto",
 };
 
-async function servicios(entorno: Record<string, string>) {
+async function bookingDeps(environment: Record<string, string>) {
   vi.resetModules();
   vi.doMock("./env", async (original) => {
     const real = await original<typeof import("./env")>();
-    return { ...real, env: () => real.leerEnv(entorno) };
+    return { ...real, env: () => real.readEnv(environment) };
   });
-  const { getServiciosReserva } = await import("./container");
-  return getServiciosReserva();
+  const { getBookingDeps } = await import("./container");
+  return getBookingDeps();
 }
 
 beforeEach(() => mocks.mailerResend.mockClear());
 
 describe("getServiciosReserva", () => {
   it("preview: los mails van a MAIL_REDIRECT y el candado lleva el prefijo preview", async () => {
-    const d = await servicios({ ...sheets, VERCEL_ENV: "preview" });
-    expect(mocks.mailerResend).toHaveBeenCalledWith({ apiKey: "re_x", from: "El Muro <reservas@elmuro.test>", redirigirA: "lenga@example.com" });
-    expect(d?.entorno).toBe("preview");
+    const d = await bookingDeps({ ...sheets, VERCEL_ENV: "preview" });
+    expect(mocks.mailerResend).toHaveBeenCalledWith({ apiKey: "re_x", from: "El Muro <reservas@elmuro.test>", redirectTo: "lenga@example.com" });
+    expect(d?.environment).toBe("preview");
   });
 
   it("producción: sin redirección", async () => {
-    const d = await servicios({ ...sheets, VERCEL_ENV: "production" });
-    expect(mocks.mailerResend).toHaveBeenCalledWith(expect.objectContaining({ redirigirA: undefined }));
-    expect(d?.entorno).toBe("production");
+    const d = await bookingDeps({ ...sheets, VERCEL_ENV: "production" });
+    expect(mocks.mailerResend).toHaveBeenCalledWith(expect.objectContaining({ redirectTo: undefined }));
+    expect(d?.environment).toBe("production");
   });
 
   it("preview sin MAIL_REDIRECT: no toma reservas (null), nunca le escribe al cliente", async () => {
-    const sinRedirect = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== "MAIL_REDIRECT"));
-    expect(await servicios({ ...sinRedirect, VERCEL_ENV: "preview" })).toBeNull();
+    const noRedirect = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== "MAIL_REDIRECT"));
+    expect(await bookingDeps({ ...noRedirect, VERCEL_ENV: "preview" })).toBeNull();
     expect(mocks.mailerResend).not.toHaveBeenCalled();
   });
 });

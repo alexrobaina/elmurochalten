@@ -1,57 +1,57 @@
 // Datos estructurados (schema.org, JSON-LD): Restaurant con su carta (hasMenu).
 // Todo sale de los mismos datos que se ven en la página: carta de la planilla y Config.
-import { texto } from "@/content/dictionaries";
+import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
-import type { DatosSitio } from "./site-data";
-import { RUTA, type Idioma } from "./i18n";
+import type { SiteData } from "./site-data";
+import { HOME_PATH, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
-export function structuredData(idioma: Idioma, datos: DatosSitio) {
-  const { config } = datos;
-  const url = `${SITE_URL}${RUTA[idioma] === "/" ? "/" : RUTA[idioma]}`;
+export function structuredData(locale: Locale, data: SiteData) {
+  const { config } = data;
+  const url = `${SITE_URL}${HOME_PATH[locale] === "/" ? "/" : HOME_PATH[locale]}`;
   const id = `${SITE_URL}/#restaurante`;
-  const restaurante: Record<string, unknown> = {
+  const restaurant: Record<string, unknown> = {
     "@type": "Restaurant",
     "@id": id,
-    name: site.nombre,
-    alternateName: site.nombreLargo,
-    description: texto(idioma, "meta.description"),
+    name: site.name,
+    alternateName: site.longName,
+    description: localize(locale, "meta.description"),
     url,
     image: [`${SITE_URL}/og.jpg`],
-    servesCuisine: [texto(idioma, "meta.cuisine"), "Argentina"],
+    servesCuisine: [localize(locale, "meta.cuisine"), "Argentina"],
     priceRange: "$$",
     acceptsReservations: true,
-    foundingDate: String(site.desde),
+    foundingDate: String(site.openedIn),
     address: {
       "@type": "PostalAddress",
-      streetAddress: site.direccion.calle,
-      addressLocality: site.direccion.localidad,
-      addressRegion: site.direccion.provincia,
-      postalCode: site.direccion.codigoPostal,
-      addressCountry: site.direccion.pais,
+      streetAddress: site.address.street,
+      addressLocality: site.address.locality,
+      addressRegion: site.address.province,
+      postalCode: site.address.postalCode,
+      addressCountry: site.address.country,
     },
-    geo: { "@type": "GeoCoordinates", latitude: site.coordenadas.lat, longitude: site.coordenadas.lng },
+    geo: { "@type": "GeoCoordinates", latitude: site.coordinates.lat, longitude: site.coordinates.lng },
     // Sin openingHoursSpecification hasta tener el horario real de El Muro: los horarios de llegada de la
     // hoja Horarios son solo de la cena y harían figurar el local cerrado de día (foodtruck y almuerzo).
     ...(config.whatsapp ? { telephone: `+${config.whatsapp}` } : {}),
     ...(config.mail_restaurante ? { email: config.mail_restaurante } : {}),
     ...(config.instagram ? { sameAs: [config.instagram] } : {}),
   };
-  if (datos.carta?.length) {
-    restaurante.hasMenu = {
+  if (data.menu?.length) {
+    restaurant.hasMenu = {
       "@type": "Menu",
-      name: texto(idioma, "c.t").replace(/\*/g, ""),
-      inLanguage: idioma,
+      name: localize(locale, "c.t").replace(/\*/g, ""),
+      inLanguage: locale,
       url: `${url}#carta`,
-      hasMenuSection: datos.carta.map((s) => ({
+      hasMenuSection: data.menu.map((s) => ({
         "@type": "MenuSection",
-        name: s.nombre,
-        hasMenuItem: s.platos.map((p) => ({
+        name: s.name,
+        hasMenuItem: s.dishes.map((p) => ({
           "@type": "MenuItem",
-          name: p.nombre,
-          ...(p.bajada ? { description: p.bajada } : {}),
+          name: p.name,
+          ...(p.subtitle ? { description: p.subtitle } : {}),
           ...(p.veggie ? { suitableForDiet: "https://schema.org/VegetarianDiet" } : {}),
-          offers: { "@type": "Offer", price: p.precio, priceCurrency: "ARS" },
+          offers: { "@type": "Offer", price: p.price, priceCurrency: "ARS" },
         })),
       })),
     };
@@ -59,9 +59,9 @@ export function structuredData(idioma: Idioma, datos: DatosSitio) {
   return {
     "@context": "https://schema.org",
     "@graph": [
-      restaurante,
-      { "@type": "WebSite", "@id": `${SITE_URL}/#sitio`, url: `${SITE_URL}/`, name: site.nombreLargo, inLanguage: ["es", "en", "fr"], publisher: { "@id": id } },
-      { "@type": "WebPage", "@id": `${url}#pagina`, url, name: texto(idioma, "meta.title"), inLanguage: idioma, isPartOf: { "@id": `${SITE_URL}/#sitio` }, about: { "@id": id } },
+      restaurant,
+      { "@type": "WebSite", "@id": `${SITE_URL}/#sitio`, url: `${SITE_URL}/`, name: site.longName, inLanguage: ["es", "en", "fr"], publisher: { "@id": id } },
+      { "@type": "WebPage", "@id": `${url}#pagina`, url, name: localize(locale, "meta.title"), inLanguage: locale, isPartOf: { "@id": `${SITE_URL}/#sitio` }, about: { "@id": id } },
     ],
   };
 }

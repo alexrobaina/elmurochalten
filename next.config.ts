@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   // Temporadas desde que abrió El Muro, fijadas al compilar (src/content/site.ts).
-  env: { NEXT_PUBLIC_SITE_URL: siteUrl, EL_MURO_TEMPORADAS: String(new Date().getFullYear() - site.desde) },
+  env: { NEXT_PUBLIC_SITE_URL: siteUrl, EL_MURO_TEMPORADAS: String(new Date().getFullYear() - site.openedIn) },
   // googleapis es grande: se deja fuera del bundle del servidor.
   serverExternalPackages: ["googleapis"],
 };

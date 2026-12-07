@@ -6,27 +6,27 @@ import { NextResponse, type NextRequest } from "next/server";
 // Por qué así: con un layout raíz por idioma, notFound() sale como un HTML vacío que arma el navegador,
 // y un rewrite a una página estática conserva el 200 de esa página. Entonces el proxy trae la página
 // estática del idioma (/no-encontrada, /en/no-encontrada, /fr/no-encontrada) y la responde con 404.
-const MARCA = "x-el-muro-no-encontrada";
+const MARK = "x-el-muro-no-encontrada";
 
 export async function proxy(request: NextRequest) {
-  if (request.headers.get(MARCA)) return NextResponse.next();
-  const idioma = /^\/(en|fr)(\/|$)/.exec(request.nextUrl.pathname)?.[1];
-  const destino = new URL(idioma ? `/${idioma}/no-encontrada` : "/no-encontrada", request.nextUrl.origin);
+  if (request.headers.get(MARK)) return NextResponse.next();
+  const locale = /^\/(en|fr)(\/|$)/.exec(request.nextUrl.pathname)?.[1];
+  const destination = new URL(locale ? `/${locale}/no-encontrada` : "/no-encontrada", request.nextUrl.origin);
   try {
-    const headers = new Headers({ [MARCA]: "1", accept: "text/html" });
+    const headers = new Headers({ [MARK]: "1", accept: "text/html" });
     // Para previews protegidos de Vercel.
     for (const h of ["cookie", "x-vercel-protection-bypass", "authorization"]) {
       const v = request.headers.get(h);
       if (v) headers.set(h, v);
     }
-    const r = await fetch(destino, { headers, signal: AbortSignal.timeout(3000) });
+    const r = await fetch(destination, { headers, signal: AbortSignal.timeout(3000) });
     if (!r.ok) throw new Error(String(r.status));
     return new NextResponse(r.body, {
       status: 404,
       headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, must-revalidate" },
     });
   } catch {
-    return NextResponse.rewrite(destino);
+    return NextResponse.rewrite(destination);
   }
 }
 

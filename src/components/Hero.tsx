@@ -1,14 +1,14 @@
-import { site, temporadas } from "@/content/site";
+import { site, seasons } from "@/content/site";
 import type { T } from "@/content/dictionaries";
-import type { Idioma } from "@/lib/i18n";
-import { Foto } from "./Photo";
+import type { Locale } from "@/lib/i18n";
+import { Photo } from "./Photo";
 
-export function Portada({ idioma, t }: { idioma: Idioma; t: T }) {
+export function Hero({ locale, t }: { locale: Locale; t: T }) {
   return (
     <section className="hero" id="hero" aria-label={t("h.aria")}>
       <div className="hero-frame" id="heroFrame">
         <div className="hero-move" id="heroMove">
-          <Foto clave="fachada" idioma={idioma} sizes="100vw" className="hero-img" id="heroImg" prioridad />
+          <Photo photoKey="fachada" locale={locale} sizes="100vw" className="hero-img" id="heroImg" priority />
         </div>
         <div className="hero-shade" />
       </div>
@@ -21,7 +21,7 @@ export function Portada({ idioma, t }: { idioma: Idioma; t: T }) {
             <textPath href="#circ">{t("badge")}</textPath>
           </text>
         </svg>
-        <b>{temporadas}</b>
+        <b>{seasons}</b>
       </div>
       <div className="hero-content">
         <div className="wrap">
@@ -39,11 +39,11 @@ export function Portada({ idioma, t }: { idioma: Idioma; t: T }) {
             <p>{t("h.lede")}</p>
             <div className="hide-xs">
               <small>{t("h.k1")}</small>
-              {site.direccion.calle}
+              {site.address.street}
             </div>
             <div className="hide-s">
               <small>{t("h.k2")}</small>
-              {t("h.v2", { n: temporadas })}
+              {t("h.v2", { n: seasons })}
             </div>
             <a className="btn btn-amber" href="#reservar" data-cursor="↓">
               <span>{t("cta.mesa")}</span> <span className="arr" aria-hidden="true">→</span>

@@ -2,10 +2,10 @@
 import type { Mailer } from "@/features/notices/port";
 import { ok } from "@/lib/result";
 
-export function mailerLog(escribir: (s: string) => void = (s) => (process.env.VITEST ? undefined : console.info(s))): Mailer {
+export function mailerLog(write: (s: string) => void = (s) => (process.env.VITEST ? undefined : console.info(s))): Mailer {
   return {
-    async enviar(m) {
-      escribir(`\n── mail (local, no se envía) ──\nPara: ${m.para}\nResponder a: ${m.responderA ?? "—"}\nAsunto: ${m.asunto}\n\n${m.texto}\n──────────────\n`);
+    async send(m) {
+      write(`\n── mail (local, no se envía) ──\nPara: ${m.to}\nResponder a: ${m.replyTo ?? "—"}\nAsunto: ${m.subject}\n\n${m.text}\n──────────────\n`);
       return ok(null);
     },
   };

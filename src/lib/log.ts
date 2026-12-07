@@ -1,13 +1,13 @@
-// Logs estructurados { evento, reservaId?, error? }, sin datos personales.
-export type EventoLog = { evento: string; reservaId?: string; error?: unknown; [extra: string]: unknown };
+// Logs estructurados { evento, bookingId?, error? }, sin datos personales.
+export type LogEvent = { event: string; bookingId?: string; error?: unknown; [extra: string]: unknown };
 
-function serializar(error: unknown) {
-  if (error instanceof Error) return { nombre: error.name, mensaje: error.message };
+function serialize(error: unknown) {
+  if (error instanceof Error) return { name: error.name, message: error.message };
   return error;
 }
 
-export function log(e: EventoLog) {
+export function log(e: LogEvent) {
   if (process.env.VITEST) return;
-  const { error, ...resto } = e;
-  console.warn(JSON.stringify(error === undefined ? resto : { ...resto, error: serializar(error) }));
+  const { error, ...rest } = e;
+  console.warn(JSON.stringify(error === undefined ? rest : { ...rest, error: serialize(error) }));
 }

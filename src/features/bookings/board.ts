@@ -2,39 +2,39 @@
 // Semana y las secciones de Avisos. Usan las mismas funciones de cupo que la web (tables.ts); acá no hay reglas
 // nuevas, solo cómo se ven. El panel está solo en español (AD-8), así que los textos se arman acá.
 import type { Config } from "@/features/config/types";
-import { diaSemana, horaEnChalten, instante, rangoFechas, sumarDias, sumarMinutos, fechaEnChalten } from "@/lib/dates";
-import { horasDelDia, type Horario } from "./contract";
-import { bloqueada, bloqueoCubre, libreHasta, lugaresLibres, mesasDe, ocupa } from "./tables";
-import type { Bloqueo, Mesa, ProblemaFila, Reserva, Snapshot } from "./types";
+import { weekday, chaltenTime, instant, dateRange, addDays, addMinutes, chaltenDate } from "@/lib/dates";
+import { arrivalTimes, type Schedule } from "./contract";
+import { isClosed, closureCovers, freeUntil, freeSeats, tableIdsOf, occupies } from "./tables";
+import type { Closure, Table, RowProblem, Booking, Snapshot } from "./types";
 
 /** "19:00" → "19"; "19:30" se queda. */
-export const horaCorta = (h: string) => (h.endsWith(":00") ? String(Number(h.slice(0, 2))) : h);
+export const shortTime = (h: string) => (h.endsWith(":00") ? String(Number(h.slice(0, 2))) : h);
 /** Hora de El Chaltén de un timestamp ISO ("2026-11-27T21:05:00Z" → "18:05"). */
-export const horaDe = (iso: string) => {
+export const timeOf = (iso: string) => {
   const t = Date.parse(iso);
-  return Number.isNaN(t) ? "" : horaEnChalten(new Date(t));
+  return Number.isNaN(t) ? "" : chaltenTime(new Date(t));
 };
-export const personasTexto = (n: number) => `${n} ${n === 1 ? "persona" : "personas"}`;
+export const partySizeText = (n: number) => `${n} ${n === 1 ? "persona" : "personas"}`;
 
 /** "mesa 1", "mesas 7 y 8", "sin mesa". */
-export function mesasTexto(r: Pick<Reserva, "mesaId">): string {
-  const ids = mesasDe(r);
+export function tablesText(r: Pick<Booking, "tableId">): string {
+  const ids = tableIdsOf(r);
   if (!ids.length) return "sin mesa";
   if (ids.length === 1) return `mesa ${ids[0]}`;
   return `mesas ${ids.slice(0, -1).join(", ")} y ${ids[ids.length - 1]}`;
 }
 
 /** Capacidad escrita de una mesa: "2 lugares", "3 a 4", "8 lugares, compartida". */
-export function capacidad(m: Mesa): string {
-  if (m.compartida) return `${m.maxPersonas} lugares, compartida`;
-  if (m.minPersonas === m.maxPersonas) return `${m.maxPersonas} ${m.maxPersonas === 1 ? "lugar" : "lugares"}`;
-  return `${m.minPersonas} a ${m.maxPersonas}`;
+export function capacity(m: Table): string {
+  if (m.shared) return `${m.maxPartySize} lugares, compartida`;
+  if (m.minPartySize === m.maxPartySize) return `${m.maxPartySize} ${m.maxPartySize === 1 ? "lugar" : "lugares"}`;
+  return `${m.minPartySize} a ${m.maxPartySize}`;
 }
 /** Para lectores: "2 lugares", "3 a 4 lugares", "compartida, 8 lugares". */
-export function capacidadLarga(m: Mesa): string {
-  if (m.compartida) return `compartida, ${m.maxPersonas} lugares`;
-  if (m.minPersonas === m.maxPersonas) return capacidad(m);
-  return `${m.minPersonas} a ${m.maxPersonas} lugares`;
+export function capacityLong(m: Table): string {
+  if (m.shared) return `compartida, ${m.maxPartySize} lugares`;
+  if (m.minPartySize === m.maxPartySize) return capacity(m);
+  return `${m.minPartySize} a ${m.maxPartySize} lugares`;
 }
 
 /**
@@ -42,28 +42,28 @@ export function capacidadLarga(m: Mesa): string {
  * o sin `forzada` comparte una mesa propia ocupada en la misma hora con otra (o se pasa de los lugares de una
  * compartida). El panel la muestra; nada se corrige solo.
  */
-export function conflictoDe(r: Reserva, snap: Snapshot): string | null {
-  if (r.estado !== "confirmada") return null;
-  const ids = mesasDe(r);
+export function conflictOf(r: Booking, snap: Snapshot): string | null {
+  if (r.status !== "confirmada") return null;
+  const ids = tableIdsOf(r);
   if (!ids.length) return "no tiene mesa";
   for (const id of ids) {
-    const m = snap.mesas.find((x) => x.id === id);
+    const m = snap.tables.find((x) => x.id === id);
     if (!m) return `la mesa ${id} no existe`;
-    if (!m.activo) return `la mesa ${id} está inactiva`;
+    if (!m.active) return `la mesa ${id} está inactiva`;
   }
-  if (r.forzada) return null;
+  if (r.forced) return null;
   for (const id of ids) {
-    const m = snap.mesas.find((x) => x.id === id) as Mesa;
-    const otras = snap.reservas.filter((o) => o.id !== r.id && mesasDe(o).includes(id));
-    if (!m.compartida) {
+    const m = snap.tables.find((x) => x.id === id) as Table;
+    const others = snap.bookings.filter((o) => o.id !== r.id && tableIdsOf(o).includes(id));
+    if (!m.shared) {
       // Se pisan si las dos ocupan la mesa a la hora de la que llega más tarde: una reserva liberada antes de
       // esa hora dejó la mesa para la otra (Flujo 3: García libera la 7 a las 19:40 para la de las 20).
-      const choca = otras.find((o) => {
-        const h = r.hora > o.hora ? r.hora : o.hora;
-        return ocupa(r, r.fecha, h) && ocupa(o, r.fecha, h);
+      const clashes = others.find((o) => {
+        const h = r.time > o.time ? r.time : o.time;
+        return occupies(r, r.date, h) && occupies(o, r.date, h);
       });
-      if (choca) return `la mesa ${id} también la tiene ${choca.nombre}`;
-    } else if (ocupa(r, r.fecha, r.hora) && lugaresLibres(m, r.fecha, r.hora, snap.reservas.filter((o) => o.id !== r.id)) < r.personas) {
+      if (clashes) return `la mesa ${id} también la tiene ${clashes.name}`;
+    } else if (occupies(r, r.date, r.time) && freeSeats(m, r.date, r.time, snap.bookings.filter((o) => o.id !== r.id)) < r.partySize) {
       return `la mesa ${id} se pasa de lugares`;
     }
   }
@@ -71,259 +71,259 @@ export function conflictoDe(r: Reserva, snap: Snapshot): string | null {
 }
 
 /** Mesa inexistente, inactiva o vacía: va en la fila "Sin mesa · revisar" en lugar de una fila de mesa. */
-export const sinMesaValida = (r: Reserva, mesas: Mesa[]) => {
-  const ids = mesasDe(r);
-  return !ids.length || ids.some((id) => !mesas.find((m) => m.id === id && m.activo));
+export const noValidTable = (r: Booking, tables: Table[]) => {
+  const ids = tableIdsOf(r);
+  return !ids.length || ids.some((id) => !tables.find((m) => m.id === id && m.active));
 };
 
-export type EstadoItem = "confirmada" | "llegaron" | "liberada" | "tolerancia" | "revisar";
+export type ItemStatus = "confirmada" | "llegaron" | "liberada" | "tolerancia" | "revisar";
 
 /** Una reserva como se ve en el tablero, la lista y la hoja. */
-export type ItemReserva = {
-  reserva: Reserva;
-  estado: EstadoItem;
+export type BookingItem = {
+  booking: Booking;
+  status: ItemStatus;
   /** La frase del estado: "llegaron 18:05", "pasó la tolerancia · 18:15", "revisar mesa: la mesa 5 está inactiva". */
-  texto: string;
+  text: string;
   /** Hora en que vence la tolerancia, si ya pasó (para subir "No vino" en la hoja). */
-  tolerancia: string | null;
-  conflicto: string | null;
+  grace: string | null;
+  conflict: string | null;
 };
 
 /** Hora + tolerancia_min, en HH:mm. */
-export const finTolerancia = (r: Pick<Reserva, "fecha" | "hora">, toleranciaMin: number) => horaEnChalten(sumarMinutos(instante(r.fecha, r.hora), toleranciaMin));
+export const graceEnd = (r: Pick<Booking, "date" | "time">, graceMin: number) => chaltenTime(addMinutes(instant(r.date, r.time), graceMin));
 
-export function itemDe(r: Reserva, snap: Snapshot, ahora: Date, toleranciaMin: number): ItemReserva {
-  const conflicto = conflictoDe(r, snap);
-  const vence = sumarMinutos(instante(r.fecha, r.hora), toleranciaMin);
-  const paso = r.estado === "confirmada" && !r.llegoEn && !r.liberadaEn && ahora.getTime() > vence.getTime();
-  const tolerancia = paso ? horaEnChalten(vence) : null;
-  let estado: EstadoItem = "confirmada";
-  let texto = r.estado === "cancelada" ? "cancelada" : r.estado === "no_vino" ? "no vino" : "confirmada";
-  if (r.estado === "confirmada") {
-    if (conflicto) [estado, texto] = ["revisar", `revisar mesa: ${conflicto}`];
-    else if (r.liberadaEn) [estado, texto] = ["liberada", `liberada ${horaDe(r.liberadaEn)}`];
-    else if (r.llegoEn) [estado, texto] = ["llegaron", `llegaron ${horaDe(r.llegoEn)}`];
-    else if (tolerancia) [estado, texto] = ["tolerancia", `pasó la tolerancia · ${tolerancia}`];
+export function itemOf(r: Booking, snap: Snapshot, now: Date, graceMin: number): BookingItem {
+  const conflict = conflictOf(r, snap);
+  const expires = addMinutes(instant(r.date, r.time), graceMin);
+  const passed = r.status === "confirmada" && !r.arrivedAt && !r.releasedAt && now.getTime() > expires.getTime();
+  const grace = passed ? chaltenTime(expires) : null;
+  let status: ItemStatus = "confirmada";
+  let text = r.status === "cancelada" ? "cancelada" : r.status === "no_vino" ? "no vino" : "confirmada";
+  if (r.status === "confirmada") {
+    if (conflict) [status, text] = ["revisar", `revisar mesa: ${conflict}`];
+    else if (r.releasedAt) [status, text] = ["liberada", `liberada ${timeOf(r.releasedAt)}`];
+    else if (r.arrivedAt) [status, text] = ["llegaron", `llegaron ${timeOf(r.arrivedAt)}`];
+    else if (grace) [status, text] = ["tolerancia", `pasó la tolerancia · ${grace}`];
   }
-  return { reserva: r, estado, texto, tolerancia, conflicto };
+  return { booking: r, status, text, grace, conflict };
 }
 
 /** Nombre accesible del botón de una reserva: "Mesa 1, Dupont, 2 personas, 18:00, pasó la tolerancia a las 18:15". */
-export function nombreAccesible(item: ItemReserva, mesa?: string): string {
-  const r = item.reserva;
-  const estado = item.estado === "tolerancia" ? `pasó la tolerancia a las ${item.tolerancia}` : item.texto;
-  return [mesa, r.nombre, personasTexto(r.personas), r.hora, estado].filter(Boolean).join(", ");
+export function accessibleName(item: BookingItem, table?: string): string {
+  const r = item.booking;
+  const status = item.status === "tolerancia" ? `pasó la tolerancia a las ${item.grace}` : item.text;
+  return [table, r.name, partySizeText(r.partySize), r.time, status].filter(Boolean).join(", ");
 }
 
-export type CeldaTablero =
-  | { tipo: "libre"; desde: number; span: number; texto: string }
-  | { tipo: "reservas"; desde: number; span: number; items: ItemReserva[] }
-  | { tipo: "compartida"; desde: number; span: number; ocupados: number; max: number; items: ItemReserva[] };
+export type BoardCell =
+  | { type: "libre"; from: number; span: number; text: string }
+  | { type: "reservas"; from: number; span: number; items: BookingItem[] }
+  | { type: "compartida"; from: number; span: number; taken: number; max: number; items: BookingItem[] };
 
-export type FilaTablero = { mesa: Mesa; celdas: CeldaTablero[] };
+export type BoardRow = { table: Table; cells: BoardCell[] };
 
-export type Resumen = { reservas: number; personas: number; libres: { hora: string; mesas: number }[] };
+export type Summary = { bookings: number; partySize: number; free: { time: string; tables: number }[] };
 
-export type GrupoLista = { hora: string; items: (ItemReserva & { mesa: string })[]; libres: string[] };
+export type ListGroup = { time: string; items: (BookingItem & { table: string })[]; free: string[] };
 
-export type Dia = {
-  fecha: string;
-  horas: string[];
-  filas: FilaTablero[];
-  sinMesa: ItemReserva[];
-  resumen: Resumen;
-  grupos: GrupoLista[];
-  revisar: ItemReserva[];
-  bajas: ItemReserva[];
+export type BoardDay = {
+  date: string;
+  times: string[];
+  rows: BoardRow[];
+  noTable: BookingItem[];
+  summary: Summary;
+  groups: ListGroup[];
+  review: BookingItem[];
+  dropped: BookingItem[];
 };
 
-export type ContextoDia = { fecha: string; horarios: Horario[]; snapshot: Snapshot; config: Pick<Config, "tolerancia_min">; ahora: Date };
+export type DayContext = { date: string; schedules: Schedule[]; snapshot: Snapshot; config: Pick<Config, "tolerancia_min">; now: Date };
 
 /** Horas de Horarios de ese día, más las de reservas cargadas a otra hora (para que ninguna quede afuera). */
-export function horasDeDia(fecha: string, horarios: Horario[], reservas: Reserva[]): string[] {
-  const base = horasDelDia(horarios, diaSemana(fecha));
-  const extra = reservas.filter((r) => r.fecha === fecha && r.estado === "confirmada").map((r) => r.hora);
+export function boardTimes(date: string, schedules: Schedule[], bookings: Booking[]): string[] {
+  const base = arrivalTimes(schedules, weekday(date));
+  const extra = bookings.filter((r) => r.date === date && r.status === "confirmada").map((r) => r.time);
   return [...new Set([...base, ...extra])].sort();
 }
 
 /** Desde qué columna hasta cuál se ve una reserva: desde su hora hasta el final, o hasta que se libera. */
-function rango(r: Reserva, horas: string[]): [number, number] {
-  let desde = horas.findIndex((h) => h >= r.hora);
-  if (desde < 0) desde = horas.length - 1;
-  let hasta = desde;
-  for (let j = desde; j < horas.length; j++) if (ocupa(r, r.fecha, horas[j])) hasta = j;
-  return [desde, hasta];
+function range(r: Booking, times: string[]): [number, number] {
+  let from = times.findIndex((h) => h >= r.time);
+  if (from < 0) from = times.length - 1;
+  let to = from;
+  for (let j = from; j < times.length; j++) if (occupies(r, r.date, times[j])) to = j;
+  return [from, to];
 }
 
-function filaPropia(mesa: Mesa, items: ItemReserva[], horas: string[]): CeldaTablero[] {
-  const grupos: { desde: number; hasta: number; items: ItemReserva[] }[] = [];
-  for (const it of [...items].sort((a, b) => a.reserva.hora.localeCompare(b.reserva.hora))) {
-    const [desde, hasta] = rango(it.reserva, horas);
-    const ultimo = grupos[grupos.length - 1];
+function ownRow(table: Table, items: BookingItem[], times: string[]): BoardCell[] {
+  const groups: { from: number; to: number; items: BookingItem[] }[] = [];
+  for (const it of [...items].sort((a, b) => a.booking.time.localeCompare(b.booking.time))) {
+    const [from, to] = range(it.booking, times);
+    const last = groups[groups.length - 1];
     // Dos reservas que se pisan van en la misma celda (las dos dicen "revisar mesa").
-    if (ultimo && desde <= ultimo.hasta) {
-      ultimo.hasta = Math.max(ultimo.hasta, hasta);
-      ultimo.items.push(it);
-    } else grupos.push({ desde, hasta, items: [it] });
+    if (last && from <= last.to) {
+      last.to = Math.max(last.to, to);
+      last.items.push(it);
+    } else groups.push({ from, to, items: [it] });
   }
-  const celdas: CeldaTablero[] = [];
+  const cells: BoardCell[] = [];
   let col = 0;
-  for (let g = 0; g <= grupos.length; g++) {
-    const sig = grupos[g];
-    const fin = sig ? sig.desde : horas.length;
-    if (fin > col) {
-      const proxima = sig?.items.find((i) => !i.reserva.liberadaEn);
-      celdas.push({ tipo: "libre", desde: col, span: fin - col, texto: proxima ? `libre hasta las ${horaCorta(proxima.reserva.hora)}` : "libre" });
+  for (let g = 0; g <= groups.length; g++) {
+    const nextBooking = groups[g];
+    const end = nextBooking ? nextBooking.from : times.length;
+    if (end > col) {
+      const next = nextBooking?.items.find((i) => !i.booking.releasedAt);
+      cells.push({ type: "libre", from: col, span: end - col, text: next ? `libre hasta las ${shortTime(next.booking.time)}` : "libre" });
     }
-    if (sig) {
-      celdas.push({ tipo: "reservas", desde: sig.desde, span: sig.hasta - sig.desde + 1, items: sig.items });
-      col = sig.hasta + 1;
+    if (nextBooking) {
+      cells.push({ type: "reservas", from: nextBooking.from, span: nextBooking.to - nextBooking.from + 1, items: nextBooking.items });
+      col = nextBooking.to + 1;
     }
   }
-  return celdas;
+  return cells;
 }
 
 /** Lugares ocupados de una compartida: el máximo de la noche. */
-const ocupadosCompartida = (m: Mesa, fecha: string, horas: string[], reservas: Reserva[]) =>
-  Math.max(0, ...horas.map((h) => m.maxPersonas - lugaresLibres(m, fecha, h, reservas)));
+const sharedTaken = (m: Table, date: string, times: string[], bookings: Booking[]) =>
+  Math.max(0, ...times.map((h) => m.maxPartySize - freeSeats(m, date, h, bookings)));
 
 /** Todo lo de Hoy para una fecha: tablero, "Sin mesa · revisar", resumen, lista, para revisar y bajas. */
-export function armarDia({ fecha, horarios, snapshot, config, ahora }: ContextoDia): Dia {
-  const delDia = snapshot.reservas.filter((r) => r.fecha === fecha);
-  const confirmadas = delDia.filter((r) => r.estado === "confirmada");
-  const horas = horasDeDia(fecha, horarios, snapshot.reservas);
-  const item = (r: Reserva) => itemDe(r, snapshot, ahora, config.tolerancia_min);
-  const items = new Map(confirmadas.map((r) => [r.id, item(r)]));
-  const activas = snapshot.mesas.filter((m) => m.activo).sort((a, b) => a.orden - b.orden || a.id.localeCompare(b.id));
+export function buildDay({ date, schedules, snapshot, config, now }: DayContext): BoardDay {
+  const dayBookings = snapshot.bookings.filter((r) => r.date === date);
+  const confirmed = dayBookings.filter((r) => r.status === "confirmada");
+  const times = boardTimes(date, schedules, snapshot.bookings);
+  const item = (r: Booking) => itemOf(r, snapshot, now, config.tolerancia_min);
+  const items = new Map(confirmed.map((r) => [r.id, item(r)]));
+  const active = snapshot.tables.filter((m) => m.active).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 
-  const filas: FilaTablero[] = activas.map((mesa) => {
-    const deLaMesa = confirmadas.filter((r) => mesasDe(r).includes(mesa.id)).map((r) => items.get(r.id) as ItemReserva);
-    if (!horas.length) return { mesa, celdas: [] };
-    if (mesa.compartida) {
+  const rows: BoardRow[] = active.map((table) => {
+    const onTable = confirmed.filter((r) => tableIdsOf(r).includes(table.id)).map((r) => items.get(r.id) as BookingItem);
+    if (!times.length) return { table, cells: [] };
+    if (table.shared) {
       return {
-        mesa,
-        celdas: deLaMesa.length
-          ? [{ tipo: "compartida", desde: 0, span: horas.length, ocupados: ocupadosCompartida(mesa, fecha, horas, confirmadas), max: mesa.maxPersonas, items: deLaMesa }]
-          : [{ tipo: "libre", desde: 0, span: horas.length, texto: `libre · ${mesa.maxPersonas} lugares` }],
+        table,
+        cells: onTable.length
+          ? [{ type: "compartida", from: 0, span: times.length, taken: sharedTaken(table, date, times, confirmed), max: table.maxPartySize, items: onTable }]
+          : [{ type: "libre", from: 0, span: times.length, text: `libre · ${table.maxPartySize} lugares` }],
       };
     }
-    return { mesa, celdas: filaPropia(mesa, deLaMesa, horas) };
+    return { table, cells: ownRow(table, onTable, times) };
   });
 
-  const sinMesa = confirmadas.filter((r) => sinMesaValida(r, snapshot.mesas)).map((r) => items.get(r.id) as ItemReserva);
-  const revisar = confirmadas.map((r) => items.get(r.id) as ItemReserva).filter((i) => i.conflicto);
+  const noTable = confirmed.filter((r) => noValidTable(r, snapshot.tables)).map((r) => items.get(r.id) as BookingItem);
+  const review = confirmed.map((r) => items.get(r.id) as BookingItem).filter((i) => i.conflict);
 
-  const resumen: Resumen = {
-    reservas: confirmadas.length,
-    personas: confirmadas.reduce((s, r) => s + r.personas, 0),
-    libres: horas.map((hora) => ({ hora, mesas: activas.filter((m) => lugaresLibres(m, fecha, hora, confirmadas) > 0).length })),
+  const summary: Summary = {
+    bookings: confirmed.length,
+    partySize: confirmed.reduce((s, r) => s + r.partySize, 0),
+    free: times.map((time) => ({ time, tables: active.filter((m) => freeSeats(m, date, time, confirmed) > 0).length })),
   };
 
-  const textoMesa = (r: Reserva) => {
-    const ids = mesasDe(r);
-    const compartida = ids.length === 1 ? activas.find((m) => m.id === ids[0] && m.compartida) : undefined;
-    return compartida ? `${mesasTexto(r)} · ${ocupadosCompartida(compartida, fecha, horas, confirmadas)} de ${compartida.maxPersonas} lugares` : mesasTexto(r);
+  const tableText = (r: Booking) => {
+    const ids = tableIdsOf(r);
+    const shared = ids.length === 1 ? active.find((m) => m.id === ids[0] && m.shared) : undefined;
+    return shared ? `${tablesText(r)} · ${sharedTaken(shared, date, times, confirmed)} de ${shared.maxPartySize} lugares` : tablesText(r);
   };
-  const grupos: GrupoLista[] = horas.map((hora) => ({
-    hora,
-    items: confirmadas
-      .filter((r) => r.hora === hora)
-      .sort((a, b) => a.nombre.localeCompare(b.nombre))
-      .map((r) => ({ ...(items.get(r.id) as ItemReserva), mesa: textoMesa(r) })),
-    libres: activas
-      .filter((m) => lugaresLibres(m, fecha, hora, confirmadas) > 0)
+  const groups: ListGroup[] = times.map((time) => ({
+    time,
+    items: confirmed
+      .filter((r) => r.time === time)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((r) => ({ ...(items.get(r.id) as BookingItem), table: tableText(r) })),
+    free: active
+      .filter((m) => freeSeats(m, date, time, confirmed) > 0)
       .map((m) => {
-        if (m.compartida) return `mesa ${m.id} (${lugaresLibres(m, fecha, hora, confirmadas)} lugares)`;
-        const hasta = libreHasta(m, fecha, confirmadas);
-        return hasta && hasta > hora ? `mesa ${m.id} (hasta las ${horaCorta(hasta)})` : `mesa ${m.id}`;
+        if (m.shared) return `mesa ${m.id} (${freeSeats(m, date, time, confirmed)} lugares)`;
+        const to = freeUntil(m, date, confirmed);
+        return to && to > time ? `mesa ${m.id} (hasta las ${shortTime(to)})` : `mesa ${m.id}`;
       }),
   }));
 
-  const bajas = delDia.filter((r) => r.estado !== "confirmada").sort((a, b) => a.hora.localeCompare(b.hora)).map(item);
-  return { fecha, horas, filas, sinMesa, resumen, grupos, revisar, bajas };
+  const dropped = dayBookings.filter((r) => r.status !== "confirmada").sort((a, b) => a.time.localeCompare(b.time)).map(item);
+  return { date, times, rows, noTable, summary, groups, review, dropped };
 }
 
 // ── Semana (AD-19) ───────────────────────────────────────────────────────────────────────────────────────
 
-export type HorasCerradas = { id: string; texto: string; motivo?: string };
-export type DiaSemana = {
-  fecha: string;
-  estado: "abierto" | "cerrado" | "parcial" | "no_abre";
-  motivo?: string;
-  horasCerradas: HorasCerradas[];
+export type ClosedTimes = { id: string; text: string; reason?: string };
+export type WeekDay = {
+  date: string;
+  status: "abierto" | "cerrado" | "parcial" | "no_abre";
+  reason?: string;
+  closedTimes: ClosedTimes[];
   /** Reservas confirmadas del día (para la confirmación de cierre). */
-  reservas: Reserva[];
+  bookings: Booking[];
 };
 
 /** "cerrado de 18 a 19", "cerrado desde las 19", "cerrado hasta las 19". */
-export function textoHorasCerradas(b: Pick<Bloqueo, "horaDesde" | "horaHasta">): string {
-  if (b.horaDesde && b.horaHasta) return `cerrado de ${horaCorta(b.horaDesde)} a ${horaCorta(b.horaHasta)}`;
-  if (b.horaDesde) return `cerrado desde las ${horaCorta(b.horaDesde)}`;
-  return `cerrado hasta las ${horaCorta(b.horaHasta ?? "")}`;
+export function closedTimesText(b: Pick<Closure, "fromTime" | "toTime">): string {
+  if (b.fromTime && b.toTime) return `cerrado de ${shortTime(b.fromTime)} a ${shortTime(b.toTime)}`;
+  if (b.fromTime) return `cerrado desde las ${shortTime(b.fromTime)}`;
+  return `cerrado hasta las ${shortTime(b.toTime ?? "")}`;
 }
 
 /**
  * Los próximos `dias_reserva_max` días: abierto, cerrado (un bloqueo activo de día entero), parcial (horas
  * cerradas) o no abre en la planilla (sin Horarios ese día de la semana, sin interruptor).
  */
-export function armarSemana(horarios: Horario[], snap: Snapshot, config: Pick<Config, "dias_reserva_max">, ahora: Date): DiaSemana[] {
-  const hoy = fechaEnChalten(ahora);
-  return rangoFechas(hoy, sumarDias(hoy, config.dias_reserva_max)).map((fecha) => {
-    const reservas = snap.reservas.filter((r) => r.fecha === fecha && r.estado === "confirmada").sort((a, b) => a.hora.localeCompare(b.hora));
-    const activos = snap.bloqueos.filter((b) => b.estado === "activo" && b.desde <= fecha && fecha <= b.hasta);
-    const entero = activos.find((b) => !b.horaDesde && !b.horaHasta);
-    const horasCerradas = activos.filter((b) => b.horaDesde || b.horaHasta).map((b) => ({ id: b.id, texto: textoHorasCerradas(b), motivo: b.motivo }));
-    if (!horasDelDia(horarios, diaSemana(fecha)).length) return { fecha, estado: "no_abre", horasCerradas: [], reservas };
-    if (entero) return { fecha, estado: "cerrado", motivo: entero.motivo, horasCerradas, reservas };
-    if (horasCerradas.length) return { fecha, estado: "parcial", horasCerradas, reservas };
-    return { fecha, estado: "abierto", horasCerradas: [], reservas };
+export function buildWeek(schedules: Schedule[], snap: Snapshot, config: Pick<Config, "dias_reserva_max">, now: Date): WeekDay[] {
+  const today = chaltenDate(now);
+  return dateRange(today, addDays(today, config.dias_reserva_max)).map((date) => {
+    const bookings = snap.bookings.filter((r) => r.date === date && r.status === "confirmada").sort((a, b) => a.time.localeCompare(b.time));
+    const active = snap.closures.filter((b) => b.status === "activo" && b.from <= date && date <= b.to);
+    const integer = active.find((b) => !b.fromTime && !b.toTime);
+    const closedTimes = active.filter((b) => b.fromTime || b.toTime).map((b) => ({ id: b.id, text: closedTimesText(b), reason: b.reason }));
+    if (!arrivalTimes(schedules, weekday(date)).length) return { date, status: "no_abre", closedTimes: [], bookings };
+    if (integer) return { date, status: "cerrado", reason: integer.reason, closedTimes, bookings };
+    if (closedTimes.length) return { date, status: "parcial", closedTimes, bookings };
+    return { date, status: "abierto", closedTimes: [], bookings };
   });
 }
 
 // ── Avisos ───────────────────────────────────────────────────────────────────────────────────────────────
 
-export type Avisos = {
-  mails: Reserva[];
-  cerradas: Reserva[];
-  revisar: ItemReserva[];
+export type NoticeSections = {
+  emails: Booking[];
+  closed: Booking[];
+  review: BookingItem[];
   /** `clave`: `${hoja}-${fila}-${error}`, estable para listas. */
-  problemas: { texto: string; clave: string }[];
-  nuevas: Reserva[];
-  cancelaciones: Reserva[];
+  problems: { text: string; key: string }[];
+  newBookings: Booking[];
+  cancellations: Booking[];
 };
 
-const DIA_MS = 24 * 60 * 60 * 1000;
-const enUltimas24 = (iso: string | undefined, ahora: Date) => {
+const DAY_MS = 24 * 60 * 60 * 1000;
+const inLast24h = (iso: string | undefined, now: Date) => {
   const t = Date.parse(iso ?? "");
-  return !Number.isNaN(t) && ahora.getTime() - t <= DIA_MS && t <= ahora.getTime() + 60_000;
+  return !Number.isNaN(t) && now.getTime() - t <= DAY_MS && t <= now.getTime() + 60_000;
 };
 
 /** "Mesas, fila 9: falta max_personas" y el aviso de AD-4 si `max_personas_reserva` no coincide con la mayor mesa web. */
-export function textosProblemas(problemas: ProblemaFila[], mesas: Mesa[], config: Pick<Config, "max_personas_reserva">): { texto: string; clave: string }[] {
-  const lista = problemas.map((p) => ({ texto: p.fila <= 1 ? `${p.hoja}, encabezado: ${p.error}` : `${p.hoja}, fila ${p.fila}: ${p.error}`, clave: `${p.hoja}-${p.fila}-${p.error}` }));
-  const mayor = Math.max(0, ...mesas.filter((m) => m.activo && m.web).map((m) => m.maxPersonas));
-  if (mayor && mayor !== config.max_personas_reserva) {
-    lista.push({ texto: `Config: max_personas_reserva es ${config.max_personas_reserva} y la mesa web más grande es para ${mayor}`, clave: "Config-0-max_personas_reserva" });
+export function problemTexts(problems: RowProblem[], tables: Table[], config: Pick<Config, "max_personas_reserva">): { text: string; key: string }[] {
+  const list = problems.map((p) => ({ text: p.row <= 1 ? `${p.sheet}, encabezado: ${p.error}` : `${p.sheet}, fila ${p.row}: ${p.error}`, key: `${p.sheet}-${p.row}-${p.error}` }));
+  const largest = Math.max(0, ...tables.filter((m) => m.active && m.web).map((m) => m.maxPartySize));
+  if (largest && largest !== config.max_personas_reserva) {
+    list.push({ text: `Config: max_personas_reserva es ${config.max_personas_reserva} y la mesa web más grande es para ${largest}`, key: "Config-0-max_personas_reserva" });
   }
-  return lista;
+  return list;
 }
 
 /** Las secciones de Avisos, en su orden. Todo es derivado: lo único que se escribe es "Ya le avisé". */
-export function armarAvisos(snap: Snapshot & { problemas: ProblemaFila[] }, config: Pick<Config, "tolerancia_min" | "max_personas_reserva">, ahora: Date): Avisos {
-  const hoy = fechaEnChalten(ahora);
-  const futuras = snap.reservas.filter((r) => r.estado === "confirmada" && r.fecha >= hoy);
+export function buildNotices(snap: Snapshot & { problems: RowProblem[] }, config: Pick<Config, "tolerancia_min" | "max_personas_reserva">, now: Date): NoticeSections {
+  const today = chaltenDate(now);
+  const upcoming = snap.bookings.filter((r) => r.status === "confirmada" && r.date >= today);
   return {
-    mails: snap.reservas.filter((r) => r.avisoError).sort((a, b) => b.actualizadoEn.localeCompare(a.actualizadoEn)),
-    cerradas: futuras.filter((r) => bloqueada(snap.bloqueos, r.fecha, r.hora)).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)),
-    revisar: futuras.map((r) => itemDe(r, snap, ahora, config.tolerancia_min)).filter((i) => i.conflicto),
-    problemas: textosProblemas(snap.problemas, snap.mesas, config),
-    nuevas: snap.reservas.filter((r) => enUltimas24(r.creadoEn, ahora)).sort((a, b) => b.creadoEn.localeCompare(a.creadoEn)),
-    cancelaciones: snap.reservas.filter((r) => r.estado === "cancelada" && enUltimas24(r.actualizadoEn, ahora)).sort((a, b) => b.actualizadoEn.localeCompare(a.actualizadoEn)),
+    emails: snap.bookings.filter((r) => r.noticeError).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    closed: upcoming.filter((r) => isClosed(snap.closures, r.date, r.time)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
+    review: upcoming.map((r) => itemOf(r, snap, now, config.tolerancia_min)).filter((i) => i.conflict),
+    problems: problemTexts(snap.problems, snap.tables, config),
+    newBookings: snap.bookings.filter((r) => inLast24h(r.createdAt, now)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    cancellations: snap.bookings.filter((r) => r.status === "cancelada" && inLast24h(r.updatedAt, now)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   };
 }
 
 /** El punto de la barra en Avisos: alguna de las cuatro primeras secciones tiene algo. */
-export const hayAvisos = (a: Avisos) => a.mails.length + a.cerradas.length + a.revisar.length + a.problemas.length > 0;
+export const hasNotices = (a: NoticeSections) => a.emails.length + a.closed.length + a.review.length + a.problems.length > 0;
 
 /** ¿Algún bloqueo activo cubre la reserva? (AD-7: sin recordatorio; en Avisos con WhatsApp de día cerrado). */
-export const enDiaCerrado = (r: Reserva, bloqueos: Bloqueo[]) => bloqueos.some((b) => bloqueoCubre(b, r.fecha, r.hora));
+export const onClosedDay = (r: Booking, closures: Closure[]) => closures.some((b) => closureCovers(b, r.date, r.time));

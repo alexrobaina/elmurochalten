@@ -1,16 +1,16 @@
 // Panel · Hoy (EXPERIENCE.md, Flujo 3): tablero de mesas del día, lista y hoja de acciones.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BarraPanel } from "@/components/panel/PanelBar";
-import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Header";
-import { SincronizarRecientes } from "@/components/panel/PanelClient";
-import { PantallaHoy } from "@/components/panel/TodayScreen";
-import { fechaLarga } from "@/components/panel/texts";
-import { armarDia, hayAvisos } from "@/features/bookings/board";
-import { esFecha, fechaEnChalten, sumarDias } from "@/lib/dates";
-import { cargarPanel } from "@/lib/panel/data";
-import { requerirSesion } from "@/lib/panel/session";
-import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/view";
+import { PanelBar } from "@/components/panel/PanelBar";
+import { ReadBanner, Loading, Header } from "@/components/panel/Header";
+import { SyncRecent } from "@/components/panel/PanelClient";
+import { TodayScreen } from "@/components/panel/TodayScreen";
+import { longDate } from "@/components/panel/texts";
+import { buildDay, hasNotices } from "@/features/bookings/board";
+import { isDate, chaltenDate, addDays } from "@/lib/dates";
+import { loadPanel } from "@/lib/panel/data";
+import { requireSession } from "@/lib/panel/session";
+import { noticesOf, contextOf, recentOf } from "@/lib/panel/view";
 
 export const metadata: Metadata = { title: "Hoy" };
 
@@ -18,44 +18,44 @@ type Props = { searchParams: Promise<{ dia?: string | string[] }> };
 
 export default function Page({ searchParams }: Props) {
   return (
-    <Suspense fallback={<Cargando titulo="Hoy" />}>
-      <Hoy searchParams={searchParams} />
+    <Suspense fallback={<Loading title="Hoy" />}>
+      <Today searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Hoy({ searchParams }: Props) {
-  const { dia } = await searchParams;
-  const pedido = typeof dia === "string" && esFecha(dia) ? dia : null;
-  const { configCaida } = await requerirSesion(pedido ? `/panel?dia=${pedido}` : "/panel");
-  const lectura = configCaida ? ({ ok: false } as const) : await cargarPanel();
-  if (!lectura.ok) {
+async function Today({ searchParams }: Props) {
+  const { dia: day } = await searchParams;
+  const requestedEmail = typeof day === "string" && isDate(day) ? day : null;
+  const { configDown } = await requireSession(requestedEmail ? `/panel?dia=${requestedEmail}` : "/panel");
+  const read = configDown ? ({ ok: false } as const) : await loadPanel();
+  if (!read.ok) {
     return (
       <div className="pn-app" id="pn-app">
-        <BandaLectura />
+        <ReadBanner />
         <main className="pn-main">
-          <Encabezado titulo="Hoy" />
+          <Header title="Hoy" />
         </main>
-        <BarraPanel actual="hoy" hayAvisos={false} />
+        <PanelBar current="hoy" hasNotices={false} />
       </div>
     );
   }
-  const d = lectura.datos;
-  const hoy = fechaEnChalten(d.ahora);
-  const fecha = pedido ?? hoy;
-  const ayer = sumarDias(hoy, -1);
-  const manana = sumarDias(hoy, 1);
-  const actual = fecha === hoy ? "hoy" : fecha === ayer ? "ayer" : fecha === manana ? "manana" : "otra";
-  const titulo = fechaLarga(fecha);
-  const datosDia = armarDia({ fecha, horarios: d.horarios, snapshot: d.snapshot, config: d.config, ahora: d.ahora });
+  const d = read.data;
+  const today = chaltenDate(d.now);
+  const date = requestedEmail ?? today;
+  const yesterday = addDays(today, -1);
+  const tomorrow = addDays(today, 1);
+  const current = date === today ? "hoy" : date === yesterday ? "ayer" : date === tomorrow ? "manana" : "otra";
+  const title = longDate(date);
+  const dayData = buildDay({ date, schedules: d.schedules, snapshot: d.snapshot, config: d.config, now: d.now });
   return (
     <div className="pn-app" id="pn-app">
       <main className="pn-main pn-main-ancho">
-        <Encabezado titulo={titulo} />
-        <PantallaHoy dia={datosDia} contexto={contextoDe(d)} titulo={titulo} dias={{ ayer, hoy, manana, actual }} />
+        <Header title={title} />
+        <TodayScreen day={dayData} context={contextOf(d)} title={title} days={{ yesterday, today, tomorrow, current }} />
       </main>
-      <BarraPanel actual="hoy" hayAvisos={hayAvisos(avisosDe(d))} />
-      <SincronizarRecientes items={recientesDe(d)} hoy={hoy} />
+      <PanelBar current="hoy" hasNotices={hasNotices(noticesOf(d))} />
+      <SyncRecent items={recentOf(d)} today={today} />
     </div>
   );
 }

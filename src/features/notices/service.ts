@@ -3,62 +3,62 @@
 // Un fallo de mail no deshace nada: devuelve mail_fallido y quien llama escribe `aviso_error`.
 import type { Config } from "@/features/config/types";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
-import type { Reserva } from "@/features/bookings/types";
-import { texto } from "@/content/dictionaries";
-import { formatearFecha } from "@/lib/dates";
-import { LOCALE } from "@/lib/i18n";
+import type { Booking } from "@/features/bookings/types";
+import { localize } from "@/content/dictionaries";
+import { formatDate } from "@/lib/dates";
+import { INTL_LOCALE } from "@/lib/i18n";
 import { log } from "@/lib/log";
-import { falla, type Resultado } from "@/lib/result";
-import { linkMapa } from "@/content/site";
+import { fail, type Result } from "@/lib/result";
+import { mapLink } from "@/content/site";
 import type { Mailer } from "./port";
-import { plantilla, type EventoAviso } from "./templates";
+import { template, type NoticeEvent } from "./templates";
 
-export type { EventoAviso } from "./templates";
-export type MesaAviso = { compartida: boolean; foto?: string };
+export type { NoticeEvent } from "./templates";
+export type NoticeTable = { shared: boolean; photo?: string };
 
-export type DepsAvisos = {
+export type NoticeDeps = {
   mailer: Mailer;
   config: Pick<Config, "tolerancia_min" | "whatsapp" | "mail_restaurante">;
-  /** linkCancelacion(reserva), ya con secreto y dominio. */
-  linkReserva: (r: Reserva) => string;
+  /** cancelLink(reserva), ya con secreto y dominio. */
+  bookingLink: (r: Booking) => string;
   /** URL absoluta del JPEG de 600 px de una foto del manifiesto. */
-  urlFotoMail: (clave: string) => string | undefined;
+  mailPhotoUrl: (key: string) => string | undefined;
 };
 
 /** Mensaje de WhatsApp del cliente a El Muro sobre su reserva (mail, ticket y página de la reserva). */
-export function linkWhatsappReserva(numero: string, r: Pick<Reserva, "fecha" | "hora" | "nombre" | "idioma">): string {
-  const dia = formatearFecha(r.fecha, LOCALE[r.idioma], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-  return linkWhatsapp(numero, texto(r.idioma, "wa.tengo", { dia, hora: r.hora, nombre: r.nombre }));
+export function bookingReplyWhatsappLink(number: string, r: Pick<Booking, "date" | "time" | "name" | "locale">): string {
+  const day = formatDate(r.date, INTL_LOCALE[r.locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  return linkWhatsapp(number, localize(r.locale, "wa.tengo", { dia: day, hora: r.time, nombre: r.name }));
 }
 
-export function crearAvisos({ mailer, config, linkReserva, urlFotoMail }: DepsAvisos) {
+export function createNotices({ mailer, config, bookingLink, mailPhotoUrl }: NoticeDeps) {
   return {
-    async avisar(evento: EventoAviso, reserva: Reserva, mesa: MesaAviso): Promise<Resultado<null, "mail_fallido">> {
+    async notify(event: NoticeEvent, booking: Booking, table: NoticeTable): Promise<Result<null, "mail_fallido">> {
       try {
-        const { asunto, html, texto: cuerpo } = plantilla(evento, {
-          idioma: reserva.idioma,
-          nombre: reserva.nombre,
-          fecha: reserva.fecha,
-          hora: reserva.hora,
-          personas: reserva.personas,
-          tolerancia: config.tolerancia_min,
-          compartida: mesa.compartida,
-          foto: mesa.foto ? urlFotoMail(mesa.foto) : undefined,
-          linkReserva: linkReserva(reserva),
-          linkWhatsapp: linkWhatsappReserva(config.whatsapp, reserva),
-          linkMapa,
+        const { subject, html, text: body } = template(event, {
+          locale: booking.locale,
+          name: booking.name,
+          date: booking.date,
+          time: booking.time,
+          partySize: booking.partySize,
+          grace: config.tolerancia_min,
+          shared: table.shared,
+          photo: table.photo ? mailPhotoUrl(table.photo) : undefined,
+          bookingLink: bookingLink(booking),
+          linkWhatsapp: bookingReplyWhatsappLink(config.whatsapp, booking),
+          mapLink,
         });
-        return await mailer.enviar({
-          para: reserva.email,
-          responderA: config.mail_restaurante || undefined,
-          asunto,
+        return await mailer.send({
+          to: booking.email,
+          replyTo: config.mail_restaurante || undefined,
+          subject,
           html,
-          texto: cuerpo,
-          idioma: reserva.idioma,
+          text: body,
+          locale: booking.locale,
         });
       } catch (error) {
-        log({ evento: "aviso_fallido", reservaId: reserva.id, aviso: evento, error });
-        return falla("mail_fallido");
+        log({ event: "aviso_fallido", bookingId: booking.id, notice: event, error });
+        return fail("mail_fallido");
       }
     },
   };

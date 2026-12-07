@@ -1,92 +1,92 @@
 import { describe, expect, it } from "vitest";
-import { armarCarta, getCarta, platoDestacado } from "./service";
-import type { CartaCruda, Plato } from "./types";
-import { cartaRepo } from "@/adapters/local";
-import { falla } from "@/lib/result";
+import { buildMenu, getMenu, featuredDish } from "./service";
+import type { RawMenu, Dish } from "./types";
+import { menuRepo } from "@/adapters/local";
+import { fail } from "@/lib/result";
 
-const plato = (p: Partial<Plato> & { id: string }): Plato => ({
-  seccionId: "s",
-  orden: 1,
-  nombre: { es: p.id },
-  precio: 1000,
+const dish = (p: Partial<Dish> & { id: string }): Dish => ({
+  sectionId: "s",
+  order: 1,
+  name: { es: p.id },
+  price: 1000,
   veggie: false,
   visible: true,
   ...p,
 });
 
-const carta: CartaCruda = {
-  secciones: [
-    { id: "s", orden: 2, nombre: { es: "Principales", en: "Mains" }, visible: true },
-    { id: "v", orden: 1, nombre: { es: "Veggie", fr: "Végétarien" }, visible: true },
-    { id: "o", orden: 3, nombre: { es: "Oculta" }, visible: false },
+const menu: RawMenu = {
+  sections: [
+    { id: "s", order: 2, name: { es: "Principales", en: "Mains" }, visible: true },
+    { id: "v", order: 1, name: { es: "Veggie", fr: "Végétarien" }, visible: true },
+    { id: "o", order: 3, name: { es: "Oculta" }, visible: false },
   ],
-  platos: [
-    plato({ id: "lomo", orden: 2, nombre: { es: "Lomo", en: "Tenderloin", fr: "" } }),
-    plato({ id: "trucha", orden: 1, nombre: { es: "Trucha", en: "Trout", fr: "Truite" }, foto: "no-existe" }),
-    plato({ id: "guiso", seccionId: "v", nombre: { es: "Guiso", en: "Stew" }, veggie: true, foto: "locro" }),
-    plato({ id: "oculto", visible: false }),
-    plato({ id: "huerfano", seccionId: "o" }),
+  dishes: [
+    dish({ id: "lomo", order: 2, name: { es: "Lomo", en: "Tenderloin", fr: "" } }),
+    dish({ id: "trucha", order: 1, name: { es: "Trucha", en: "Trout", fr: "Truite" }, photo: "no-existe" }),
+    dish({ id: "guiso", sectionId: "v", name: { es: "Guiso", en: "Stew" }, veggie: true, photo: "locro" }),
+    dish({ id: "oculto", visible: false }),
+    dish({ id: "huerfano", sectionId: "o" }),
   ],
 };
 
 describe("carta", () => {
   it("ordena secciones y platos, y oculta lo no visible", () => {
-    const vista = armarCarta(carta, "es");
-    expect(vista.map((s) => s.id)).toEqual(["v", "s"]);
-    expect(vista[1].platos.map((p) => p.id)).toEqual(["trucha", "lomo"]);
+    const view = buildMenu(menu, "es");
+    expect(view.map((s) => s.id)).toEqual(["v", "s"]);
+    expect(view[1].dishes.map((p) => p.id)).toEqual(["trucha", "lomo"]);
   });
 
   it("traducción faltante: en /fr se muestra el nombre en español", () => {
-    const vista = armarCarta(carta, "fr");
-    expect(vista[1].nombre).toBe("Principales");
-    expect(vista[1].platos.find((p) => p.id === "lomo")?.nombre).toBe("Lomo");
-    expect(vista[1].platos.find((p) => p.id === "trucha")?.nombre).toBe("Truite");
+    const view = buildMenu(menu, "fr");
+    expect(view[1].name).toBe("Principales");
+    expect(view[1].dishes.find((p) => p.id === "lomo")?.name).toBe("Lomo");
+    expect(view[1].dishes.find((p) => p.id === "trucha")?.name).toBe("Truite");
   });
 
   it("debajo del nombre: los otros idiomas, o el español", () => {
-    const [, s] = armarCarta(carta, "es");
-    expect(s.platos[0].bajada).toBe("Trout · Truite");
-    expect(armarCarta(carta, "en")[1].platos[0].bajada).toBe("Trucha");
+    const [, s] = buildMenu(menu, "es");
+    expect(s.dishes[0].subtitle).toBe("Trout · Truite");
+    expect(buildMenu(menu, "en")[1].dishes[0].subtitle).toBe("Trucha");
   });
 
   it("descarta fotos que no están en el manifiesto", () => {
-    const vista = armarCarta(carta, "es");
-    expect(vista[1].platos[0].foto).toBeUndefined();
-    expect(vista[0].platos[0].foto).toBe("locro");
-    expect(vista[0].veggie).toBe(true);
+    const view = buildMenu(menu, "es");
+    expect(view[1].dishes[0].photo).toBeUndefined();
+    expect(view[0].dishes[0].photo).toBe("locro");
+    expect(view[0].veggie).toBe(true);
   });
 
   it("no muestra fotos de referencia en la carta", () => {
-    const conReferencia: CartaCruda = { ...carta, platos: carta.platos.map((p) => (p.id === "guiso" ? { ...p, foto: "lentejas" } : p)) };
-    expect(armarCarta(conReferencia, "es")[0].platos[0].foto).toBeUndefined();
+    const withReference: RawMenu = { ...menu, dishes: menu.dishes.map((p) => (p.id === "guiso" ? { ...p, photo: "lentejas" } : p)) };
+    expect(buildMenu(withReference, "es")[0].dishes[0].photo).toBeUndefined();
   });
 
   it("plato destacado por id, solo si está visible", () => {
-    expect(platoDestacado(carta, "trucha", "en")?.nombre).toBe("Trout");
-    expect(platoDestacado(carta, "oculto", "es")).toBeNull();
-    expect(platoDestacado(carta, "", "es")).toBeNull();
+    expect(featuredDish(menu, "trucha", "en")?.name).toBe("Trout");
+    expect(featuredDish(menu, "oculto", "es")).toBeNull();
+    expect(featuredDish(menu, "", "es")).toBeNull();
   });
 
   it("plato destacado: no si su sección está oculta o no existe", () => {
-    expect(platoDestacado(carta, "huerfano", "es")).toBeNull();
-    const sinSeccion = { ...carta, platos: [...carta.platos, plato({ id: "perdido", seccionId: "no-existe" })] };
-    expect(platoDestacado(sinSeccion, "perdido", "es")).toBeNull();
+    expect(featuredDish(menu, "huerfano", "es")).toBeNull();
+    const noSection = { ...menu, dishes: [...menu.dishes, dish({ id: "perdido", sectionId: "no-existe" })] };
+    expect(featuredDish(noSection, "perdido", "es")).toBeNull();
   });
 
   it("Sheets caído: getCarta devuelve servicio_no_disponible", async () => {
-    const r = await getCarta({ leerCarta: async () => falla("servicio_no_disponible" as const) }, "es");
+    const r = await getMenu({ readMenu: async () => fail("servicio_no_disponible" as const) }, "es");
     expect(r).toEqual({ ok: false, error: "servicio_no_disponible" });
   });
 
   it("datos locales: en /fr los nombres están en francés y los precios coinciden con el PDF", async () => {
-    const r = await getCarta(cartaRepo, "fr");
+    const r = await getMenu(menuRepo, "fr");
     if (!r.ok) throw new Error("sin carta");
-    const platos = Object.fromEntries(r.data.flatMap((s) => s.platos).map((p) => [p.id, p]));
-    expect(platos["cordero-patagonico"]).toMatchObject({ nombre: "Agneau de Patagonie grillé", precio: 70000 });
-    expect(platos["goulash-de-cordero"]).toMatchObject({ nombre: "Goulasch d’agneau", precio: 40000 });
-    expect(platos["parrilla-para-4"]).toMatchObject({ nombre: "Barbecue argentin pour 4", precio: 220000 });
-    expect(platos["empanada-de-carne"].precio).toBe(6000);
-    expect(platos["flan-casero"].precio).toBe(15000);
-    expect(r.data.map((s) => s.nombre)).toEqual(["Entrées", "Cuisine de montagne", "Plats traditionnels", "Plats principaux", "Plats végétariens", "Desserts"]);
+    const dishes = Object.fromEntries(r.data.flatMap((s) => s.dishes).map((p) => [p.id, p]));
+    expect(dishes["cordero-patagonico"]).toMatchObject({ name: "Agneau de Patagonie grillé", price: 70000 });
+    expect(dishes["goulash-de-cordero"]).toMatchObject({ name: "Goulasch d’agneau", price: 40000 });
+    expect(dishes["parrilla-para-4"]).toMatchObject({ name: "Barbecue argentin pour 4", price: 220000 });
+    expect(dishes["empanada-de-carne"].price).toBe(6000);
+    expect(dishes["flan-casero"].price).toBe(15000);
+    expect(r.data.map((s) => s.name)).toEqual(["Entrées", "Cuisine de montagne", "Plats traditionnels", "Plats principaux", "Plats végétariens", "Desserts"]);
   });
 });

@@ -2,24 +2,24 @@
 // punto en Avisos cuando alguna de las cuatro primeras secciones tiene algo (sin número).
 import Link from "next/link";
 
-const SECCIONES = [
-  { id: "hoy", href: "/panel", texto: "Hoy" },
-  { id: "semana", href: "/panel/semana", texto: "Semana" },
-  { id: "nueva", href: "/panel/nueva", texto: "Nueva" },
-  { id: "avisos", href: "/panel/avisos", texto: "Avisos" },
+const SECTIONS = [
+  { id: "hoy", href: "/panel", text: "Hoy" },
+  { id: "semana", href: "/panel/semana", text: "Semana" },
+  { id: "nueva", href: "/panel/nueva", text: "Nueva" },
+  { id: "avisos", href: "/panel/avisos", text: "Avisos" },
 ] as const;
 
-export type Seccion = (typeof SECCIONES)[number]["id"];
+export type MenuSection = (typeof SECTIONS)[number]["id"];
 
-export function BarraPanel({ actual, hayAvisos }: { actual: Seccion | null; hayAvisos: boolean }) {
+export function PanelBar({ current, hasNotices }: { current: MenuSection | null; hasNotices: boolean }) {
   return (
     <nav className="pn-barra" aria-label="Secciones">
       <ul>
-        {SECCIONES.map((s) => (
+        {SECTIONS.map((s) => (
           <li key={s.id}>
-            <Link href={s.href} aria-current={actual === s.id ? "page" : undefined} className={s.id === "avisos" && hayAvisos ? "pn-punto" : undefined}>
-              {s.texto}
-              {s.id === "avisos" && hayAvisos ? <span className="sr-only">, hay avisos</span> : null}
+            <Link href={s.href} aria-current={current === s.id ? "page" : undefined} className={s.id === "avisos" && hasNotices ? "pn-punto" : undefined}>
+              {s.text}
+              {s.id === "avisos" && hasNotices ? <span className="sr-only">, hay avisos</span> : null}
             </Link>
           </li>
         ))}

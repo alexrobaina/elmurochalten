@@ -1,28 +1,28 @@
 // Candado en memoria para DATA_SOURCE=local y tests: el mismo contrato que Upstash (SET NX PX con token,
 // compare-and-delete), dentro de un solo proceso.
 import { randomUUID } from "node:crypto";
-import type { Candado } from "@/features/bookings/port";
+import type { Lock } from "@/features/bookings/port";
 
-export function candadoMemoria(reloj: () => number = Date.now): Candado {
-  const candados = new Map<string, { token: string; vence: number }>();
-  const contadores = new Map<string, { n: number; vence: number }>();
+export function memoryLock(clock: () => number = Date.now): Lock {
+  const locks = new Map<string, { token: string; expires: number }>();
+  const counters = new Map<string, { n: number; expires: number }>();
   return {
-    async tomar(clave, ms) {
-      const ahora = reloj();
-      const actual = candados.get(clave);
-      if (actual && actual.vence > ahora) return null;
+    async acquire(key, ms) {
+      const now = clock();
+      const current = locks.get(key);
+      if (current && current.expires > now) return null;
       const token = randomUUID();
-      candados.set(clave, { token, vence: ahora + ms });
+      locks.set(key, { token, expires: now + ms });
       return token;
     },
-    async soltar(clave, token) {
-      if (candados.get(clave)?.token === token) candados.delete(clave);
+    async release(key, token) {
+      if (locks.get(key)?.token === token) locks.delete(key);
     },
-    async contar(clave, ventanaSeg) {
-      const ahora = reloj();
-      const c = contadores.get(clave);
-      const n = c && c.vence > ahora ? c.n + 1 : 1;
-      contadores.set(clave, { n, vence: c && c.vence > ahora ? c.vence : ahora + ventanaSeg * 1000 });
+    async count(key, windowSec) {
+      const now = clock();
+      const c = counters.get(key);
+      const n = c && c.expires > now ? c.n + 1 : 1;
+      counters.set(key, { n, expires: c && c.expires > now ? c.expires : now + windowSec * 1000 });
       return n;
     },
   };

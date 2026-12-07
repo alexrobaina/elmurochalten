@@ -4,7 +4,7 @@
 
 ## En desarrollo
 
-Con `DATA_SOURCE=local` y sin `GOOGLE_OAUTH_CLIENT_ID`, el login es **simulado**: "Entrar con Google" entra con `equipo@elmuro.local` (o con el mail que escribas, para probar el aviso de sin acceso). Solo existe si `DATA_SOURCE=local` y no está seteada ninguna de `VERCEL`, `NETLIFY` ni `CF_PAGES` (`esLocalSinHost()` en `src/lib/env.ts`).
+Con `DATA_SOURCE=local` y sin `GOOGLE_OAUTH_CLIENT_ID`, el login es **simulado**: "Entrar con Google" entra con `equipo@elmuro.local` (o con el mail que escribas, para probar el aviso de sin acceso). Solo existe si `DATA_SOURCE=local` y no está seteada ninguna de `VERCEL`, `NETLIFY` ni `CF_PAGES` (`isLocalDevMachine()` en `src/lib/env.ts`).
 
 - Las reservas y los bloqueos viven en memoria y arrancan con ejemplos relativos a hoy (`src/adapters/local/samples.ts`): el servicio de la noche, una reserva en una mesa que no existe, un mail que falló, un día cerrado con una reserva, unas horas cerradas y un cierre de varios días. Se pierden al reiniciar el servidor.
 - `PANEL_AHORA=18:20` (o un ISO) arranca el reloj del panel a esa hora de hoy y lo deja correr, para probar la tolerancia. Se ignora en cualquier host.

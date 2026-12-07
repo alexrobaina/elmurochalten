@@ -1,42 +1,42 @@
-import { traductor } from "@/content/dictionaries";
-import { esClaveImagen, hayReferencias, type ClaveImagen } from "@/content/images";
-import { temporadas } from "@/content/site";
-import type { DatosSitio } from "@/lib/site-data";
-import type { Idioma } from "@/lib/i18n";
+import { translator } from "@/content/dictionaries";
+import { isImageKey, hasReferencePhotos, type ImageKey } from "@/content/images";
+import { seasons } from "@/content/site";
+import type { SiteData } from "@/lib/site-data";
+import type { Locale } from "@/lib/i18n";
 import { structuredData } from "@/lib/structuredData";
-import { Carta } from "./Menu";
-import { ElLugar } from "./Place";
-import { Encabezado } from "./Header";
-import { Idiomas } from "./LanguageSwitcher";
+import { Menu } from "./Menu";
+import { Place } from "./Place";
+import { Header } from "./Header";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { Intro } from "./Intro";
-import { Manifiesto } from "./Manifesto";
-import { Montana } from "./Mountain";
-import { Movimiento } from "./Motion";
-import { Pie } from "./Footer";
-import { Portada } from "./Hero";
-import { Reservas } from "./BookingSection";
-import { UnDia } from "./Day";
+import { Manifesto } from "./Manifesto";
+import { Mountain } from "./Mountain";
+import { Motion } from "./Motion";
+import { Footer } from "./Footer";
+import { Hero } from "./Hero";
+import { BookingSection } from "./BookingSection";
+import { Day } from "./Day";
 
 // Fotos fijas de la página (las de la carta se suman desde la planilla).
-const FIJAS: ClaveImagen[] = ["fachada", "salon", "asador-patio", "locro", "goulash", "cordero-asador", "bife", "torre-bn"];
+const FIXED: ImageKey[] = ["fachada", "salon", "asador-patio", "locro", "goulash", "cordero-asador", "bife", "torre-bn"];
 
-export function Sitio({ idioma, datos }: { idioma: Idioma; datos: DatosSitio }) {
-  const t = traductor(idioma);
-  const fotosCarta = (datos.carta ?? []).flatMap((s) => s.platos.map((p) => p.foto)).filter(esClaveImagen);
-  const conReferencias = hayReferencias([...FIJAS, ...fotosCarta]);
-  const idiomas = <Idiomas idioma={idioma} etiqueta={t("lang.aria")} />;
-  const jsonLd = JSON.stringify(structuredData(idioma, datos)).replace(/</g, "\\u003c");
+export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
+  const t = translator(locale);
+  const menuPhotos = (data.menu ?? []).flatMap((s) => s.dishes.map((p) => p.photo)).filter(isImageKey);
+  const withReferencePhotos = hasReferencePhotos([...FIXED, ...menuPhotos]);
+  const locales = <LanguageSwitcher locale={locale} label={t("lang.aria")} />;
+  const jsonLd = JSON.stringify(structuredData(locale, data)).replace(/</g, "\\u003c");
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <a className="skip" href="#top">
         {t("skip")}
       </a>
-      <Intro etiqueta={t("load.t")} n={temporadas} />
+      <Intro label={t("load.t")} n={seasons} />
       <div className="grain" aria-hidden="true" />
-      <Encabezado
-        idioma={idioma}
-        idiomas={idiomas}
+      <Header
+        locale={locale}
+        locales={locales}
         t={{
           "brand.aria": t("brand.aria"),
           "nav.aria": t("nav.aria"),
@@ -53,17 +53,17 @@ export function Sitio({ idioma, datos }: { idioma: Idioma; datos: DatosSitio }) 
         }}
       />
       <main id="top" tabIndex={-1}>
-        <Portada idioma={idioma} t={t} />
-        <Manifiesto idioma={idioma} t={t} />
-        <UnDia idioma={idioma} t={t} />
-        <Carta idioma={idioma} t={t} secciones={datos.carta} />
-        {/* El plato de la casa (PlatoDeLaCasa) sale de la página el 27/11/2026: no hay foto propia y se va a rehacer. */}
-        <ElLugar idioma={idioma} t={t} />
-        <Montana idioma={idioma} t={t} />
-        <Reservas idioma={idioma} t={t} datos={datos} />
+        <Hero locale={locale} t={t} />
+        <Manifesto locale={locale} t={t} />
+        <Day locale={locale} t={t} />
+        <Menu locale={locale} t={t} sections={data.menu} />
+        {/* El plato de la casa (SignatureDish) sale de la página el 27/11/2026: no hay foto propia y se va a rehacer. */}
+        <Place locale={locale} t={t} />
+        <Mountain locale={locale} t={t} />
+        <BookingSection locale={locale} t={t} data={data} />
       </main>
-      <Pie idioma={idioma} t={t} config={datos.config} conReferencias={conReferencias} />
-      <Movimiento verLabel={t("cur.ver")} />
+      <Footer locale={locale} t={t} config={data.config} withReferencePhotos={withReferencePhotos} />
+      <Motion viewLabel={t("cur.ver")} />
     </>
   );
 }

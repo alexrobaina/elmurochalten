@@ -1,11 +1,11 @@
-import { IDIOMAS, RUTA, type Idioma } from "@/lib/i18n";
+import { LOCALES, HOME_PATH, type Locale } from "@/lib/i18n";
 
 /** Selector de idioma: links a `/`, `/en` y `/fr` (cada idioma es su propia página, AD-9). */
-export function Idiomas({ idioma, etiqueta }: { idioma: Idioma; etiqueta: string }) {
+export function LanguageSwitcher({ locale, label }: { locale: Locale; label: string }) {
   return (
-    <nav className="lang" aria-label={etiqueta}>
-      {IDIOMAS.map((i) => (
-        <a key={i} href={RUTA[i]} hrefLang={i} lang={i} aria-current={i === idioma ? "page" : undefined}>
+    <nav className="lang" aria-label={label}>
+      {LOCALES.map((i) => (
+        <a key={i} href={HOME_PATH[i]} hrefLang={i} lang={i} aria-current={i === locale ? "page" : undefined}>
           {i.toUpperCase()}
         </a>
       ))}

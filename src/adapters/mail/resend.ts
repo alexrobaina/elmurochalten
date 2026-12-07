@@ -2,30 +2,30 @@
 import { Resend } from "resend";
 import type { Mailer } from "@/features/notices/port";
 import { log } from "@/lib/log";
-import { falla, ok } from "@/lib/result";
+import { fail, ok } from "@/lib/result";
 
-export function mailerResend({ apiKey, from, redirigirA }: { apiKey: string; from: string; redirigirA?: string }): Mailer {
+export function mailerResend({ apiKey, from, redirectTo }: { apiKey: string; from: string; redirectTo?: string }): Mailer {
   const resend = new Resend(apiKey);
   return {
-    async enviar(m) {
+    async send(m) {
       try {
-        const para = redirigirA ?? m.para;
+        const to = redirectTo ?? m.to;
         const { error } = await resend.emails.send({
           from,
-          to: [para],
-          replyTo: m.responderA,
-          subject: redirigirA ? `[preview → ${m.para.replace(/^(.).*@/, "$1…@")}] ${m.asunto}` : m.asunto,
+          to: [to],
+          replyTo: m.replyTo,
+          subject: redirectTo ? `[preview → ${m.to.replace(/^(.).*@/, "$1…@")}] ${m.subject}` : m.subject,
           html: m.html,
-          text: m.texto,
+          text: m.text,
         });
         if (error) {
-          log({ evento: "mail_fallido", error: error.name });
-          return falla("mail_fallido");
+          log({ event: "mail_fallido", error: error.name });
+          return fail("mail_fallido");
         }
         return ok(null);
       } catch (error) {
-        log({ evento: "mail_fallido", error });
-        return falla("mail_fallido");
+        log({ event: "mail_fallido", error });
+        return fail("mail_fallido");
       }
     },
   };

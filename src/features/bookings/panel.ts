@@ -2,408 +2,408 @@
 // que la web (lock.ts), leen sin caché, validan con las mismas funciones de cupo (tables.ts, AD-4), escriben
 // solo las celdas que cambian (AD-14) y mandan los avisos después de soltar el candado (AD-6).
 import { ulid } from "ulid";
-import { armarConfig } from "@/features/config/service";
+import { buildConfig } from "@/features/config/service";
 import type { Config } from "@/features/config/types";
-import { diaSemana, esFecha, esHora, fechaEnChalten, sumarDias } from "@/lib/dates";
-import type { Idioma } from "@/lib/i18n";
+import { weekday, isDate, isTime, chaltenDate, addDays } from "@/lib/dates";
+import type { Locale } from "@/lib/i18n";
 import { log } from "@/lib/log";
-import { falla } from "@/lib/result";
-import { error, esDeServicio, resolverMesa, type EleccionMesa, type FallaPanel, type ResultadoPanel } from "./table-choice";
-import { ACTUALIZACION_MS, ESCRITURA_MS, avisarYRegistrar, conCandado, hayTiempoParaEscribir, mesaAviso, type DepsReservas } from "./lock";
-import { esPasada, horasDelDia } from "./contract";
-import { bloqueoCubre, mesasDe } from "./tables";
-import type { CambiosReserva, LecturaCompleta } from "./port";
-import { conflictoDe } from "./board";
-import type { Bloqueo, Mesa, Reserva, Snapshot } from "./types";
+import { fail } from "@/lib/result";
+import { error, isInService, resolveTable, type TableChoice, type PanelFailure, type PanelResult } from "./table-choice";
+import { UPDATE_MS, WRITE_MS, notifyAndRecord, withLock, hasTimeToWrite, noticeTable, type BookingDeps } from "./lock";
+import { isPast, arrivalTimes } from "./contract";
+import { closureCovers, tableIdsOf } from "./tables";
+import type { BookingChanges, FullRead } from "./port";
+import { conflictOf } from "./board";
+import type { Closure, Table, Booking, Snapshot } from "./types";
 
-export { CODIGOS_PANEL, esDeServicio, resolverMesa, type CodigoPanel, type DetallePanel, type EleccionMesa, type FallaPanel, type ResultadoPanel } from "./table-choice";
+export { PANEL_ERROR_CODES, isInService, resolveTable, type PanelErrorCode, type PanelErrorDetail, type TableChoice, type PanelFailure, type PanelResult } from "./table-choice";
 
 /** Alta desde el panel: origen panel, sin anticipación, `fecha ≥ hoy`, hora de Horarios. */
-export type EntradaPanel = {
+export type PanelBookingInput = {
   /** ULID del formulario: es el `id` y se deduplica bajo el candado, como la web. */
-  clave: string;
-  fecha: string;
-  hora: string;
-  personas: number;
-  nombre: string;
-  telefono: string;
+  requestId: string;
+  date: string;
+  time: string;
+  partySize: number;
+  name: string;
+  phone: string;
   email: string;
-  idioma: Idioma;
-  nota?: string;
-} & EleccionMesa;
+  locale: Locale;
+  note?: string;
+} & TableChoice;
 
-/** Lo que cambia `modificarReserva` (AD-20): nunca idioma, estado ni marcas de servicio. */
-export type CambiosPanel = Partial<Pick<Reserva, "fecha" | "hora" | "personas" | "nombre" | "telefono" | "email" | "nota">> & EleccionMesa;
+/** Lo que cambia `changeBooking` (AD-20): nunca idioma, estado ni marcas de servicio. */
+export type PanelChanges = Partial<Pick<Booking, "date" | "time" | "partySize" | "name" | "phone" | "email" | "note">> & TableChoice;
 
-export type BloqueoNuevo = { desde: string; hasta: string; horaDesde?: string; horaHasta?: string; motivo?: string };
+export type NewClosure = { from: string; to: string; fromTime?: string; toTime?: string; reason?: string };
 
-/** Resultado de una operación sobre una reserva. `mailEnviado` null: esa operación no manda mail. */
-export type ReservaPanel = { reserva: Reserva; mesaAnterior: string; mesaCambio: boolean; mailEnviado: boolean | null; conflicto: boolean };
+/** Resultado de una operación sobre una reserva. `mailSent` null: esa operación no manda mail. */
+export type PanelBookingResult = { booking: Booking; previousTable: string; tableChanged: boolean; mailSent: boolean | null; conflict: boolean };
 
-const reloj = (deps: DepsReservas) => (deps.ahora ?? (() => new Date()))();
+const clock = (deps: BookingDeps) => (deps.now ?? (() => new Date()))();
 
-const sinReserva = (l: Snapshot, id: string): Snapshot => ({ mesas: l.mesas, bloqueos: l.bloqueos, reservas: l.reservas.filter((r) => r.id !== id) });
+const withoutBooking = (l: Snapshot, id: string): Snapshot => ({ tables: l.tables, closures: l.closures, bookings: l.bookings.filter((r) => r.id !== id) });
 
-type Interno<T> = { ok: true; data: T; aviso?: { evento: "confirmacion" | "modificacion" | "cancelacion"; reserva: Reserva }; config: Config; mesas: Mesa[] } | FallaPanel;
+type Internal<T> = { ok: true; data: T; notice?: { event: "confirmacion" | "modificacion" | "cancelacion"; booking: Booking }; config: Config; tables: Table[] } | PanelFailure;
 
 /**
  * Corre una operación bajo el candado con su lectura sin caché. Candado ocupado: `ocupado_reintentar`. Planilla
  * caída o excepción: `servicio_no_disponible`. El aviso, si lo hay, sale después de soltar el candado.
  */
-async function operar<T extends object>(
-  deps: DepsReservas,
-  evento: string,
-  fn: (l: LecturaCompleta, inicio: number) => Promise<Interno<T>>,
-): Promise<ResultadoPanel<T & { mailEnviado: boolean | null }>> {
-  let r: Awaited<ReturnType<typeof conCandado<Interno<T>>>>;
+async function operate<T extends object>(
+  deps: BookingDeps,
+  event: string,
+  fn: (l: FullRead, start: number) => Promise<Internal<T>>,
+): Promise<PanelResult<T & { mailSent: boolean | null }>> {
+  let r: Awaited<ReturnType<typeof withLock<Internal<T>>>>;
   try {
-    r = await conCandado<Interno<T>>(deps, async (inicio) => {
-      const lectura = await deps.repo.leerParaEscribir();
-      if (!lectura.ok) return error("servicio_no_disponible");
-      return fn(lectura.data, inicio);
+    r = await withLock<Internal<T>>(deps, async (start) => {
+      const read = await deps.repo.readForWrite();
+      if (!read.ok) return error("servicio_no_disponible");
+      return fn(read.data, start);
     });
   } catch (e) {
-    log({ evento: `${evento}_fallido`, error: e });
+    log({ event: `${event}_fallido`, error: e });
     return error("servicio_no_disponible");
   }
-  if (!r.tomado) return error("ocupado_reintentar");
-  const v = r.valor;
+  if (!r.acquired) return error("ocupado_reintentar");
+  const v = r.value;
   if (!v.ok) {
-    if (v.error === "servicio_no_disponible") log({ evento: `${evento}_fallido` });
+    if (v.error === "servicio_no_disponible") log({ event: `${event}_fallido` });
     return v;
   }
-  log({ evento, reservaId: (v.data as { reserva?: Reserva }).reserva?.id });
-  let mailEnviado: boolean | null = null;
-  if (v.aviso) mailEnviado = await avisarYRegistrar(deps, v.aviso.evento, v.aviso.reserva, mesaAviso(v.aviso.reserva, v.mesas), v.config);
-  return { ok: true, data: { ...v.data, mailEnviado } };
+  log({ event, bookingId: (v.data as { booking?: Booking }).booking?.id });
+  let mailSent: boolean | null = null;
+  if (v.notice) mailSent = await notifyAndRecord(deps, v.notice.event, v.notice.booking, noticeTable(v.notice.booking, v.tables), v.config);
+  return { ok: true, data: { ...v.data, mailSent } };
 }
 
 /** Solo las celdas que cambian (AD-14). */
-function diferencias(antes: Reserva, despues: Reserva): CambiosReserva {
-  const campos = ["fecha", "hora", "personas", "nombre", "telefono", "email", "nota", "mesaId", "compartida", "forzada", "llegoEn", "liberadaEn", "recordatorioEnviado", "estado", "avisoError"] as const;
-  const cambios: Record<string, unknown> = {};
-  for (const c of campos) if ((antes[c] ?? "") !== (despues[c] ?? "")) cambios[c] = despues[c] ?? "";
-  return cambios as CambiosReserva;
+function differences(before: Booking, after: Booking): BookingChanges {
+  const fields = ["date", "time", "partySize", "name", "phone", "email", "note", "tableId", "shared", "forced", "arrivedAt", "releasedAt", "reminderSentAt", "status", "noticeError"] as const;
+  const changes: Record<string, unknown> = {};
+  for (const c of fields) if ((before[c] ?? "") !== (after[c] ?? "")) changes[c] = after[c] ?? "";
+  return changes as BookingChanges;
 }
 
 /**
  * Escribe la reserva cambiada (solo lo que cambió, más `actualizado_en`) si entra en el presupuesto del candado:
  * relectura de la celda id + escritura (AD-3).
  */
-async function guardar(deps: DepsReservas, inicio: number, antes: Reserva, despues: Reserva): Promise<FallaPanel | null> {
-  const cambios = diferencias(antes, despues);
-  if (!Object.keys(cambios).length) return null;
-  if (!hayTiempoParaEscribir(deps, inicio, ACTUALIZACION_MS)) {
-    log({ evento: "panel_presupuesto_agotado", reservaId: antes.id });
+async function save(deps: BookingDeps, start: number, before: Booking, after: Booking): Promise<PanelFailure | null> {
+  const changes = differences(before, after);
+  if (!Object.keys(changes).length) return null;
+  if (!hasTimeToWrite(deps, start, UPDATE_MS)) {
+    log({ event: "panel_presupuesto_agotado", bookingId: before.id });
     return error("servicio_no_disponible");
   }
-  const escrito = await deps.repo.actualizarReserva(antes.id, { ...cambios, actualizadoEn: despues.actualizadoEn });
-  return escrito.ok ? null : error("servicio_no_disponible");
+  const written = await deps.repo.updateBooking(before.id, { ...changes, updatedAt: after.updatedAt });
+  return written.ok ? null : error("servicio_no_disponible");
 }
 
-const mismoPedidoPanel = (r: Reserva, e: EntradaPanel) =>
-  r.origen === "panel" && r.fecha === e.fecha && r.hora === e.hora && r.personas === e.personas && r.email.trim().toLowerCase() === e.email.trim().toLowerCase();
+const isSamePanelRequest = (r: Booking, e: PanelBookingInput) =>
+  r.source === "panel" && r.date === e.date && r.time === e.time && r.partySize === e.partySize && r.email.trim().toLowerCase() === e.email.trim().toLowerCase();
 
 /** Datos de la hora y la fecha de una reserva del panel: `fecha ≥ hoy` y una hora de Horarios de ese día. */
-function validarFechaHora(l: LecturaCompleta, fecha: string, hora: string, ahora: Date): FallaPanel | null {
-  const campos = [];
-  if (!esFecha(fecha) || fecha < fechaEnChalten(ahora)) campos.push("fecha");
-  else if (!esHora(hora) || !horasDelDia(l.horarios, diaSemana(fecha)).includes(hora)) campos.push("hora");
-  return campos.length ? error("datos_invalidos", { campos }) : null;
+function validateDateTime(l: FullRead, date: string, time: string, now: Date): PanelFailure | null {
+  const fields = [];
+  if (!isDate(date) || date < chaltenDate(now)) fields.push("date");
+  else if (!isTime(time) || !arrivalTimes(l.schedules, weekday(date)).includes(time)) fields.push("time");
+  return fields.length ? error("datos_invalidos", { fields }) : null;
 }
 
 /**
- * crearReservaPanel: reserva que llegó por teléfono o WhatsApp. Sin anticipación ni tope de personas; la mesa la
- * propone `asignarMesa` (canal panel) o la elige el equipo, con forzar. Siempre manda el mail de confirmación.
+ * createPanelBooking: reserva que llegó por teléfono o WhatsApp. Sin anticipación ni tope de personas; la mesa la
+ * propone `assignTable` (canal panel) o la elige el equipo, con forzar. Siempre manda el mail de confirmación.
  */
-export async function crearReservaPanel(input: EntradaPanel, deps: DepsReservas): Promise<ResultadoPanel<ReservaPanel & { nueva: boolean }>> {
-  const ahora = reloj(deps);
-  return operar(deps, "panel_reserva_creada", async (l, inicio) => {
-    const config = armarConfig(l.config);
-    const previa = l.reservas.find((r) => r.id === input.clave);
-    if (previa) {
+export async function createPanelBooking(input: PanelBookingInput, deps: BookingDeps): Promise<PanelResult<PanelBookingResult & { isNew: boolean }>> {
+  const now = clock(deps);
+  return operate(deps, "panel_reserva_creada", async (l, start) => {
+    const config = buildConfig(l.config);
+    const previous = l.bookings.find((r) => r.id === input.requestId);
+    if (previous) {
       // Doble toque o reintento: la misma reserva, sin otro mail.
-      if (!mismoPedidoPanel(previa, input)) return error("datos_invalidos");
-      return { ok: true, data: { reserva: previa, mesaAnterior: previa.mesaId, mesaCambio: false, nueva: false, conflicto: false }, config, mesas: l.mesas };
+      if (!isSamePanelRequest(previous, input)) return error("datos_invalidos");
+      return { ok: true, data: { booking: previous, previousTable: previous.tableId, tableChanged: false, isNew: false, conflict: false }, config, tables: l.tables };
     }
-    const invalida = validarFechaHora(l, input.fecha, input.hora, ahora);
-    if (invalida) return invalida;
-    const mesa = resolverMesa(input.personas, input.fecha, input.hora, input, l);
-    if (!mesa.ok) return mesa;
-    if (!hayTiempoParaEscribir(deps, inicio, ESCRITURA_MS)) return error("servicio_no_disponible");
-    const momento = ahora.toISOString();
-    const reserva: Reserva = {
-      id: input.clave,
-      fecha: input.fecha,
-      hora: input.hora,
-      personas: input.personas,
-      nombre: input.nombre,
-      telefono: input.telefono,
+    const invalid = validateDateTime(l, input.date, input.time, now);
+    if (invalid) return invalid;
+    const table = resolveTable(input.partySize, input.date, input.time, input, l);
+    if (!table.ok) return table;
+    if (!hasTimeToWrite(deps, start, WRITE_MS)) return error("servicio_no_disponible");
+    const moment = now.toISOString();
+    const booking: Booking = {
+      id: input.requestId,
+      date: input.date,
+      time: input.time,
+      partySize: input.partySize,
+      name: input.name,
+      phone: input.phone,
       email: input.email,
-      idioma: input.idioma,
-      nota: input.nota,
-      mesaId: mesa.data.mesaId,
-      compartida: mesa.data.compartida,
-      forzada: mesa.data.forzada,
-      estado: "confirmada",
-      origen: "panel",
-      creadoEn: momento,
-      actualizadoEn: momento,
+      locale: input.locale,
+      note: input.note,
+      tableId: table.data.tableId,
+      shared: table.data.shared,
+      forced: table.data.forced,
+      status: "confirmada",
+      source: "panel",
+      createdAt: moment,
+      updatedAt: moment,
     };
-    const escrito = await deps.repo.agregarReserva(reserva);
-    if (!escrito.ok) {
+    const written = await deps.repo.addBooking(booking);
+    if (!written.ok) {
       // La fila pudo llegar aunque la respuesta no (timeout): se relee antes de rendirse, como la web.
-      const releida = await deps.repo.leerParaEscribir().catch(() => falla("servicio_no_disponible" as const));
-      if (!releida.ok || !releida.data.reservas.some((r) => r.id === reserva.id)) return error("servicio_no_disponible");
+      const reread = await deps.repo.readForWrite().catch(() => fail("servicio_no_disponible" as const));
+      if (!reread.ok || !reread.data.bookings.some((r) => r.id === booking.id)) return error("servicio_no_disponible");
     }
-    const data = { reserva, mesaAnterior: "", mesaCambio: false, nueva: true, conflicto: false };
-    return { ok: true, data, aviso: { evento: "confirmacion", reserva }, config, mesas: l.mesas };
+    const data = { booking, previousTable: "", tableChanged: false, isNew: true, conflict: false };
+    return { ok: true, data, notice: { event: "confirmacion", booking }, config, tables: l.tables };
   });
 }
 
 /**
- * modificarReserva (AD-20): cambia fecha, hora, personas, mesa y datos del cliente de una reserva `confirmada`.
+ * changeBooking (AD-20): cambia fecha, hora, personas, mesa y datos del cliente de una reserva `confirmada`.
  * Si cambian fecha, hora o personas, revalida la mesa actual sin contarse a sí misma y, si no alcanza, asigna otra.
  * Cambiar el día vacía Llegaron, Mesa liberada y el recordatorio. Avisa `modificacion` si cambian fecha, hora o
- * personas. "Cambiar mesa" es esta misma operación con `mesaIds`.
+ * personas. "Cambiar mesa" es esta misma operación con `tableIds`.
  */
-export async function modificarReserva(id: string, cambios: CambiosPanel, deps: DepsReservas): Promise<ResultadoPanel<ReservaPanel>> {
-  const ahora = reloj(deps);
-  return operar(deps, "panel_reserva_modificada", async (l, inicio) => {
-    const config = armarConfig(l.config);
-    const r = l.reservas.find((x) => x.id === id);
+export async function changeBooking(id: string, changes: PanelChanges, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
+  const now = clock(deps);
+  return operate(deps, "panel_reserva_modificada", async (l, start) => {
+    const config = buildConfig(l.config);
+    const r = l.bookings.find((x) => x.id === id);
     if (!r) return error("no_encontrada");
-    if (r.estado !== "confirmada") return error("transicion_invalida");
+    if (r.status !== "confirmada") return error("transicion_invalida");
     // Una reserva de un día que ya pasó no se edita (ni se le manda un mail de cambio).
-    if (r.fecha < fechaEnChalten(ahora)) return error("fuera_de_servicio");
-    const fecha = cambios.fecha ?? r.fecha;
-    const hora = cambios.hora ?? r.hora;
-    const personas = cambios.personas ?? r.personas;
-    const cambiaDia = fecha !== r.fecha;
-    const cambiaCupo = cambiaDia || hora !== r.hora || personas !== r.personas;
-    const eligeMesa = (cambios.mesaIds ?? []).length > 0 && (cambios.mesaIds ?? []).join(",") !== mesasDe(r).join(",");
-    if (cambiaDia || hora !== r.hora) {
-      const invalida = validarFechaHora(l, fecha, hora, ahora);
-      if (invalida) return invalida;
+    if (r.date < chaltenDate(now)) return error("fuera_de_servicio");
+    const date = changes.date ?? r.date;
+    const time = changes.time ?? r.time;
+    const partySize = changes.partySize ?? r.partySize;
+    const changesDay = date !== r.date;
+    const changesAvailability = changesDay || time !== r.time || partySize !== r.partySize;
+    const choosesTable = (changes.tableIds ?? []).length > 0 && (changes.tableIds ?? []).join(",") !== tableIdsOf(r).join(",");
+    if (changesDay || time !== r.time) {
+      const invalid = validateDateTime(l, date, time, now);
+      if (invalid) return invalid;
     }
-    let mesa = { mesaId: r.mesaId, compartida: r.compartida, forzada: r.forzada };
-    if (cambiaCupo || eligeMesa || cambios.forzar) {
-      const m = resolverMesa(personas, fecha, hora, eligeMesa ? cambios : { forzar: cambios.forzar }, sinReserva(l, id), mesasDe(r));
+    let table = { tableId: r.tableId, shared: r.shared, forced: r.forced };
+    if (changesAvailability || choosesTable || changes.force) {
+      const m = resolveTable(partySize, date, time, choosesTable ? changes : { force: changes.force }, withoutBooking(l, id), tableIdsOf(r));
       if (!m.ok) return m;
-      mesa = m.data;
+      table = m.data;
     }
-    const despues: Reserva = {
+    const after: Booking = {
       ...r,
-      fecha,
-      hora,
-      personas,
-      nombre: cambios.nombre ?? r.nombre,
-      telefono: cambios.telefono ?? r.telefono,
-      email: cambios.email ?? r.email,
-      nota: cambios.nota === undefined ? r.nota : cambios.nota || undefined,
-      ...mesa,
-      ...(cambiaDia ? { llegoEn: undefined, liberadaEn: undefined, recordatorioEnviado: undefined } : {}),
-      actualizadoEn: ahora.toISOString(),
+      date,
+      time,
+      partySize,
+      name: changes.name ?? r.name,
+      phone: changes.phone ?? r.phone,
+      email: changes.email ?? r.email,
+      note: changes.note === undefined ? r.note : changes.note || undefined,
+      ...table,
+      ...(changesDay ? { arrivedAt: undefined, releasedAt: undefined, reminderSentAt: undefined } : {}),
+      updatedAt: now.toISOString(),
     };
-    const fallo = await guardar(deps, inicio, r, despues);
-    if (fallo) return fallo;
-    const data = { reserva: despues, mesaAnterior: r.mesaId, mesaCambio: despues.mesaId !== r.mesaId, conflicto: false };
-    return cambiaCupo ? { ok: true, data, aviso: { evento: "modificacion", reserva: despues }, config, mesas: l.mesas } : { ok: true, data, config, mesas: l.mesas };
+    const failed = await save(deps, start, r, after);
+    if (failed) return failed;
+    const data = { booking: after, previousTable: r.tableId, tableChanged: after.tableId !== r.tableId, conflict: false };
+    return changesAvailability ? { ok: true, data, notice: { event: "modificacion", booking: after }, config, tables: l.tables } : { ok: true, data, config, tables: l.tables };
   });
 }
 
-export type EstadoPanel = "confirmada" | "cancelada" | "no_vino";
+export type PanelStatus = "confirmada" | "cancelada" | "no_vino";
 
 /**
- * cambiarEstado (AD-5): `confirmada → cancelada` (avisa `cancelacion`), `confirmada → no_vino` (hoy o ayer) y
+ * changeStatus (AD-5): `confirmada → cancelada` (avisa `cancelacion`), `confirmada → no_vino` (hoy o ayer) y
  * `cancelada | no_vino → confirmada` ("Restaurar" y "Sí vino", sin mail): revalida la misma mesa sin contarse a
- * sí misma; si no está libre, `asignarMesa` con canal panel; si no hay, `sin_cupo` salvo forzar.
+ * sí misma; si no está libre, `assignTable` con canal panel; si no hay, `sin_cupo` salvo forzar.
  */
-export async function cambiarEstado(id: string, estado: EstadoPanel, eleccion: EleccionMesa, deps: DepsReservas): Promise<ResultadoPanel<ReservaPanel>> {
-  const ahora = reloj(deps);
-  return operar(deps, `panel_reserva_${estado}`, async (l, inicio) => {
-    const config = armarConfig(l.config);
-    const r = l.reservas.find((x) => x.id === id);
+export async function changeStatus(id: string, status: PanelStatus, choice: TableChoice, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
+  const now = clock(deps);
+  return operate(deps, `panel_reserva_${status}`, async (l, start) => {
+    const config = buildConfig(l.config);
+    const r = l.bookings.find((x) => x.id === id);
     if (!r) return error("no_encontrada");
-    let despues: Reserva = { ...r, estado, actualizadoEn: ahora.toISOString() };
-    if (estado === "confirmada") {
-      if (r.estado === "confirmada") return error("transicion_invalida");
-      const m = resolverMesa(r.personas, r.fecha, r.hora, eleccion, sinReserva(l, id), mesasDe(r));
+    let after: Booking = { ...r, status, updatedAt: now.toISOString() };
+    if (status === "confirmada") {
+      if (r.status === "confirmada") return error("transicion_invalida");
+      const m = resolveTable(r.partySize, r.date, r.time, choice, withoutBooking(l, id), tableIdsOf(r));
       if (!m.ok) return m;
-      despues = { ...despues, ...m.data };
+      after = { ...after, ...m.data };
     } else {
-      if (r.estado !== "confirmada") return error("transicion_invalida");
-      if (estado === "no_vino" && !esDeServicio(r.fecha, ahora)) return error("fuera_de_servicio");
+      if (r.status !== "confirmada") return error("transicion_invalida");
+      if (status === "no_vino" && !isInService(r.date, now)) return error("fuera_de_servicio");
     }
-    const fallo = await guardar(deps, inicio, r, despues);
-    if (fallo) return fallo;
-    const data = { reserva: despues, mesaAnterior: r.mesaId, mesaCambio: despues.mesaId !== r.mesaId, conflicto: false };
-    // Cancelar una reserva que ya pasó (misma regla que yaPaso de la web) se guarda, pero no se le avisa al cliente.
-    const avisar = estado === "cancelada" && !esPasada(r.fecha, r.hora, ahora, { minutos_anticipacion_min: 0 });
-    return avisar ? { ok: true, data, aviso: { evento: "cancelacion", reserva: despues }, config, mesas: l.mesas } : { ok: true, data, config, mesas: l.mesas };
+    const failed = await save(deps, start, r, after);
+    if (failed) return failed;
+    const data = { booking: after, previousTable: r.tableId, tableChanged: after.tableId !== r.tableId, conflict: false };
+    // Cancelar una reserva que ya pasó (misma regla que isOver de la web) se guarda, pero no se le avisa al cliente.
+    const notify = status === "cancelada" && !isPast(r.date, r.time, now, { minutos_anticipacion_min: 0 });
+    return notify ? { ok: true, data, notice: { event: "cancelacion", booking: after }, config, tables: l.tables } : { ok: true, data, config, tables: l.tables };
   });
 }
 
-/** marcarLlegada (AD-5): "Llegaron" escribe `llego_en`; deshacer la vacía (y también `liberada_en`). */
-export async function marcarLlegada(id: string, { deshacer = false }: { deshacer?: boolean }, deps: DepsReservas): Promise<ResultadoPanel<ReservaPanel>> {
-  const ahora = reloj(deps);
-  return operar(deps, deshacer ? "panel_llegada_deshecha" : "panel_llegada", async (l, inicio) => {
-    const r = l.reservas.find((x) => x.id === id);
+/** markArrival (AD-5): "Llegaron" escribe `llego_en`; deshacer la vacía (y también `liberada_en`). */
+export async function markArrival(id: string, { undo = false }: { undo?: boolean }, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
+  const now = clock(deps);
+  return operate(deps, undo ? "panel_llegada_deshecha" : "panel_llegada", async (l, start) => {
+    const r = l.bookings.find((x) => x.id === id);
     if (!r) return error("no_encontrada");
-    if (r.estado !== "confirmada") return error("transicion_invalida");
-    if (!esDeServicio(r.fecha, ahora)) return error("fuera_de_servicio");
-    const despues: Reserva = deshacer
-      ? { ...r, llegoEn: undefined, liberadaEn: undefined, actualizadoEn: ahora.toISOString() }
-      : { ...r, llegoEn: r.llegoEn ?? ahora.toISOString(), actualizadoEn: ahora.toISOString() };
-    const fallo = await guardar(deps, inicio, r, despues);
-    if (fallo) return fallo;
-    const conflicto = conflictoDe(despues, { ...l, reservas: l.reservas.map((x) => (x.id === id ? despues : x)) }) !== null;
-    return { ok: true, data: { reserva: despues, mesaAnterior: r.mesaId, mesaCambio: false, conflicto }, config: armarConfig(l.config), mesas: l.mesas };
+    if (r.status !== "confirmada") return error("transicion_invalida");
+    if (!isInService(r.date, now)) return error("fuera_de_servicio");
+    const after: Booking = undo
+      ? { ...r, arrivedAt: undefined, releasedAt: undefined, updatedAt: now.toISOString() }
+      : { ...r, arrivedAt: r.arrivedAt ?? now.toISOString(), updatedAt: now.toISOString() };
+    const failed = await save(deps, start, r, after);
+    if (failed) return failed;
+    const conflict = conflictOf(after, { ...l, bookings: l.bookings.map((x) => (x.id === id ? after : x)) }) !== null;
+    return { ok: true, data: { booking: after, previousTable: r.tableId, tableChanged: false, conflict }, config: buildConfig(l.config), tables: l.tables };
   });
 }
 
 /**
- * liberarMesa (AD-5): "Mesa liberada" escribe `liberada_en` y exige `llego_en`. Deshacer ("Volver a ocupar la
+ * releaseTable (AD-5): "Mesa liberada" escribe `liberada_en` y exige `llego_en`. Deshacer ("Volver a ocupar la
  * mesa") la vacía y puede dejar la reserva en conflicto si otra tomó la mesa: se informa en `conflicto`.
  */
-export async function liberarMesa(id: string, { deshacer = false }: { deshacer?: boolean }, deps: DepsReservas): Promise<ResultadoPanel<ReservaPanel>> {
-  const ahora = reloj(deps);
-  return operar(deps, deshacer ? "panel_liberacion_deshecha" : "panel_mesa_liberada", async (l, inicio) => {
-    const r = l.reservas.find((x) => x.id === id);
+export async function releaseTable(id: string, { undo = false }: { undo?: boolean }, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
+  const now = clock(deps);
+  return operate(deps, undo ? "panel_liberacion_deshecha" : "panel_mesa_liberada", async (l, start) => {
+    const r = l.bookings.find((x) => x.id === id);
     if (!r) return error("no_encontrada");
-    if (r.estado !== "confirmada") return error("transicion_invalida");
-    if (!esDeServicio(r.fecha, ahora)) return error("fuera_de_servicio");
-    if (!deshacer && !r.llegoEn) return error("sin_llegada");
-    const despues: Reserva = deshacer
-      ? { ...r, liberadaEn: undefined, actualizadoEn: ahora.toISOString() }
-      : { ...r, liberadaEn: r.liberadaEn ?? ahora.toISOString(), actualizadoEn: ahora.toISOString() };
-    const fallo = await guardar(deps, inicio, r, despues);
-    if (fallo) return fallo;
-    const conflicto = conflictoDe(despues, { ...l, reservas: l.reservas.map((x) => (x.id === id ? despues : x)) }) !== null;
-    return { ok: true, data: { reserva: despues, mesaAnterior: r.mesaId, mesaCambio: false, conflicto }, config: armarConfig(l.config), mesas: l.mesas };
+    if (r.status !== "confirmada") return error("transicion_invalida");
+    if (!isInService(r.date, now)) return error("fuera_de_servicio");
+    if (!undo && !r.arrivedAt) return error("sin_llegada");
+    const after: Booking = undo
+      ? { ...r, releasedAt: undefined, updatedAt: now.toISOString() }
+      : { ...r, releasedAt: r.releasedAt ?? now.toISOString(), updatedAt: now.toISOString() };
+    const failed = await save(deps, start, r, after);
+    if (failed) return failed;
+    const conflict = conflictOf(after, { ...l, bookings: l.bookings.map((x) => (x.id === id ? after : x)) }) !== null;
+    return { ok: true, data: { booking: after, previousTable: r.tableId, tableChanged: false, conflict }, config: buildConfig(l.config), tables: l.tables };
   });
 }
 
-/** resolverAviso (AD-6): "Ya le avisé" vacía `aviso_error`. */
-export async function resolverAviso(id: string, deps: DepsReservas): Promise<ResultadoPanel<ReservaPanel>> {
-  const ahora = reloj(deps);
-  return operar(deps, "panel_aviso_resuelto", async (l, inicio) => {
-    const r = l.reservas.find((x) => x.id === id);
+/** resolveNotice (AD-6): "Ya le avisé" vacía `aviso_error`. */
+export async function resolveNotice(id: string, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
+  const now = clock(deps);
+  return operate(deps, "panel_aviso_resuelto", async (l, start) => {
+    const r = l.bookings.find((x) => x.id === id);
     if (!r) return error("no_encontrada");
-    const despues: Reserva = { ...r, avisoError: undefined, actualizadoEn: ahora.toISOString() };
-    const fallo = await guardar(deps, inicio, r, despues);
-    if (fallo) return fallo;
-    return { ok: true, data: { reserva: despues, mesaAnterior: r.mesaId, mesaCambio: false, conflicto: false }, config: armarConfig(l.config), mesas: l.mesas };
+    const after: Booking = { ...r, noticeError: undefined, updatedAt: now.toISOString() };
+    const failed = await save(deps, start, r, after);
+    if (failed) return failed;
+    return { ok: true, data: { booking: after, previousTable: r.tableId, tableChanged: false, conflict: false }, config: buildConfig(l.config), tables: l.tables };
   });
 }
 
 // ── Bloqueos (AD-19) ─────────────────────────────────────────────────────────────────────────────────────
 
-export type ResultadoBloqueo = { bloqueos: Bloqueo[]; anulados: string[]; afectadas: Reserva[] };
+export type ClosureResult = { closures: Closure[]; revoked: string[]; affected: Booking[] };
 
-const diaEntero = (b: Bloqueo) => !b.horaDesde && !b.horaHasta;
+const wholeDay = (b: Closure) => !b.fromTime && !b.toTime;
 
 /** Reservas `confirmada` que un bloqueo deja en un día u horario cerrado (pasan a Avisos; nada se cancela solo). */
-const afectadasPor = (b: Pick<Bloqueo, "desde" | "hasta" | "horaDesde" | "horaHasta">, reservas: Reserva[]) =>
-  reservas.filter((r) => r.estado === "confirmada" && bloqueoCubre({ ...b, id: "", estado: "activo" }, r.fecha, r.hora));
+const affectedBy = (b: Pick<Closure, "from" | "to" | "fromTime" | "toTime">, bookings: Booking[]) =>
+  bookings.filter((r) => r.status === "confirmada" && closureCovers({ ...b, id: "", status: "activo" }, r.date, r.time));
 
-async function escribirBloqueos(deps: DepsReservas, inicio: number, agregar: Bloqueo[], anular: string[]): Promise<FallaPanel | null> {
-  if (!agregar.length && !anular.length) return null;
+async function writeClosures(deps: BookingDeps, start: number, add: Closure[], revoke: string[]): Promise<PanelFailure | null> {
+  if (!add.length && !revoke.length) return null;
   // Una sola escritura: con anulaciones, relectura de las celdas id + escritura; si no, solo la escritura.
-  if (!hayTiempoParaEscribir(deps, inicio, anular.length ? ACTUALIZACION_MS : ESCRITURA_MS)) {
-    log({ evento: "panel_presupuesto_agotado", hoja: "Bloqueos" });
+  if (!hasTimeToWrite(deps, start, revoke.length ? UPDATE_MS : WRITE_MS)) {
+    log({ event: "panel_presupuesto_agotado", sheet: "Bloqueos" });
     return error("servicio_no_disponible");
   }
-  const r = await deps.repo.escribirBloqueos({ agregar, anular });
+  const r = await deps.repo.writeClosures({ add, revoke });
   return r.ok ? null : error("servicio_no_disponible");
 }
 
-function validarBloqueo(b: BloqueoNuevo, ahora: Date): FallaPanel | null {
-  const campos: string[] = [];
-  if (!esFecha(b.desde) || b.desde < fechaEnChalten(ahora)) campos.push("desde");
-  if (!esFecha(b.hasta) || b.hasta < b.desde) campos.push("hasta");
-  const conHoras = Boolean(b.horaDesde || b.horaHasta);
-  if (conHoras && (!esHora(b.horaDesde) || !esHora(b.horaHasta) || (b.horaDesde as string) >= (b.horaHasta as string))) campos.push("horas");
-  return campos.length ? error("datos_invalidos", { campos }) : null;
+function validateClosure(b: NewClosure, now: Date): PanelFailure | null {
+  const fields: string[] = [];
+  if (!isDate(b.from) || b.from < chaltenDate(now)) fields.push("from");
+  if (!isDate(b.to) || b.to < b.from) fields.push("to");
+  const withTimes = Boolean(b.fromTime || b.toTime);
+  if (withTimes && (!isTime(b.fromTime) || !isTime(b.toTime) || (b.fromTime as string) >= (b.toTime as string))) fields.push("times");
+  return fields.length ? error("datos_invalidos", { fields }) : null;
 }
 
-const nuevoBloqueo = (b: BloqueoNuevo, creadoPor: string, ahora: Date): Bloqueo => ({
-  id: ulid(ahora.getTime()),
-  desde: b.desde,
-  hasta: b.hasta,
-  horaDesde: b.horaDesde || undefined,
-  horaHasta: b.horaHasta || undefined,
-  motivo: b.motivo?.trim() || undefined,
-  estado: "activo",
-  creadoPor,
-  creadoEn: ahora.toISOString(),
+const newClosure = (b: NewClosure, createdBy: string, now: Date): Closure => ({
+  id: ulid(now.getTime()),
+  from: b.from,
+  to: b.to,
+  fromTime: b.fromTime || undefined,
+  toTime: b.toTime || undefined,
+  reason: b.reason?.trim() || undefined,
+  status: "activo",
+  createdBy,
+  createdAt: now.toISOString(),
 });
 
-/** crearBloqueo: cerrar varios días o unas horas. Uno igual y activo no se repite. */
-export async function crearBloqueo(entrada: BloqueoNuevo, creadoPor: string, deps: DepsReservas): Promise<ResultadoPanel<ResultadoBloqueo>> {
-  const ahora = reloj(deps);
-  return operar(deps, "panel_bloqueo_creado", async (l, inicio) => {
-    const invalido = validarBloqueo(entrada, ahora);
-    if (invalido) return invalido;
-    const config = armarConfig(l.config);
-    const igual = l.bloqueos.find(
-      (b) => b.estado === "activo" && b.desde === entrada.desde && b.hasta === entrada.hasta && (b.horaDesde ?? "") === (entrada.horaDesde ?? "") && (b.horaHasta ?? "") === (entrada.horaHasta ?? ""),
+/** createClosure: cerrar varios días o unas horas. Uno igual y activo no se repite. */
+export async function createClosure(input: NewClosure, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
+  const now = clock(deps);
+  return operate(deps, "panel_bloqueo_creado", async (l, start) => {
+    const invalid = validateClosure(input, now);
+    if (invalid) return invalid;
+    const config = buildConfig(l.config);
+    const equal = l.closures.find(
+      (b) => b.status === "activo" && b.from === input.from && b.to === input.to && (b.fromTime ?? "") === (input.fromTime ?? "") && (b.toTime ?? "") === (input.toTime ?? ""),
     );
-    const afectadas = afectadasPor(entrada, l.reservas);
-    if (igual) return { ok: true, data: { bloqueos: [], anulados: [], afectadas }, config, mesas: l.mesas };
-    const b = nuevoBloqueo(entrada, creadoPor, ahora);
-    const fallo = await escribirBloqueos(deps, inicio, [b], []);
-    if (fallo) return fallo;
-    return { ok: true, data: { bloqueos: [b], anulados: [], afectadas }, config, mesas: l.mesas };
+    const affected = affectedBy(input, l.bookings);
+    if (equal) return { ok: true, data: { closures: [], revoked: [], affected }, config, tables: l.tables };
+    const b = newClosure(input, createdBy, now);
+    const failed = await writeClosures(deps, start, [b], []);
+    if (failed) return failed;
+    return { ok: true, data: { closures: [b], revoked: [], affected }, config, tables: l.tables };
   });
 }
 
-/** anularBloqueo: "Abrir estas horas" (o cualquier bloqueo). Si ya está anulado, no hace nada. */
-export async function anularBloqueo(id: string, deps: DepsReservas): Promise<ResultadoPanel<ResultadoBloqueo>> {
-  return operar(deps, "panel_bloqueo_anulado", async (l, inicio) => {
-    const b = l.bloqueos.find((x) => x.id === id);
+/** revokeClosure: "Abrir estas horas" (o cualquier bloqueo). Si ya está anulado, no hace nada. */
+export async function revokeClosure(id: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
+  return operate(deps, "panel_bloqueo_anulado", async (l, start) => {
+    const b = l.closures.find((x) => x.id === id);
     if (!b) return error("no_encontrada");
-    const config = armarConfig(l.config);
-    if (b.estado !== "activo") return { ok: true, data: { bloqueos: [], anulados: [], afectadas: [] }, config, mesas: l.mesas };
-    const fallo = await escribirBloqueos(deps, inicio, [], [id]);
-    if (fallo) return fallo;
-    return { ok: true, data: { bloqueos: [], anulados: [id], afectadas: [] }, config, mesas: l.mesas };
+    const config = buildConfig(l.config);
+    if (b.status !== "activo") return { ok: true, data: { closures: [], revoked: [], affected: [] }, config, tables: l.tables };
+    const failed = await writeClosures(deps, start, [], [id]);
+    if (failed) return failed;
+    return { ok: true, data: { closures: [], revoked: [id], affected: [] }, config, tables: l.tables };
   });
 }
 
-/** cerrarDia (AD-19): idempotente; si un bloqueo activo de día entero ya lo cubre, no crea otro. */
-export async function cerrarDia(fecha: string, motivo: string | undefined, creadoPor: string, deps: DepsReservas): Promise<ResultadoPanel<ResultadoBloqueo>> {
-  const ahora = reloj(deps);
-  return operar(deps, "panel_dia_cerrado", async (l, inicio) => {
-    const invalido = validarBloqueo({ desde: fecha, hasta: fecha }, ahora);
-    if (invalido) return invalido;
-    const config = armarConfig(l.config);
-    const afectadas = afectadasPor({ desde: fecha, hasta: fecha }, l.reservas);
-    if (l.bloqueos.some((b) => diaEntero(b) && bloqueoCubre(b, fecha))) return { ok: true, data: { bloqueos: [], anulados: [], afectadas }, config, mesas: l.mesas };
-    const b = nuevoBloqueo({ desde: fecha, hasta: fecha, motivo }, creadoPor, ahora);
-    const fallo = await escribirBloqueos(deps, inicio, [b], []);
-    if (fallo) return fallo;
-    return { ok: true, data: { bloqueos: [b], anulados: [], afectadas }, config, mesas: l.mesas };
+/** closeDay (AD-19): idempotente; si un bloqueo activo de día entero ya lo cubre, no crea otro. */
+export async function closeDay(date: string, reason: string | undefined, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
+  const now = clock(deps);
+  return operate(deps, "panel_dia_cerrado", async (l, start) => {
+    const invalid = validateClosure({ from: date, to: date }, now);
+    if (invalid) return invalid;
+    const config = buildConfig(l.config);
+    const affected = affectedBy({ from: date, to: date }, l.bookings);
+    if (l.closures.some((b) => wholeDay(b) && closureCovers(b, date))) return { ok: true, data: { closures: [], revoked: [], affected }, config, tables: l.tables };
+    const b = newClosure({ from: date, to: date, reason }, createdBy, now);
+    const failed = await writeClosures(deps, start, [b], []);
+    if (failed) return failed;
+    return { ok: true, data: { closures: [b], revoked: [], affected }, config, tables: l.tables };
   });
 }
 
 /**
- * abrirDia (AD-19): anula los bloqueos activos de día entero que cubren la fecha y, en la misma escritura, recrea
+ * openDay (AD-19): anula los bloqueos activos de día entero que cubren la fecha y, en la misma escritura, recrea
  * como bloqueos nuevos los tramos del rango que quedan antes y después. Las horas cerradas de ese día no se tocan.
  */
-export async function abrirDia(fecha: string, creadoPor: string, deps: DepsReservas): Promise<ResultadoPanel<ResultadoBloqueo>> {
-  const ahora = reloj(deps);
-  return operar(deps, "panel_dia_abierto", async (l, inicio) => {
-    if (!esFecha(fecha)) return error("datos_invalidos", { campos: ["fecha"] });
-    const config = armarConfig(l.config);
-    const cubren = l.bloqueos.filter((b) => diaEntero(b) && bloqueoCubre(b, fecha));
-    const tramos: Bloqueo[] = cubren.flatMap((b) => {
-      const resto = (desde: string, hasta: string) => ({ ...nuevoBloqueo({ desde, hasta, motivo: b.motivo }, b.creadoPor ?? creadoPor, ahora), id: ulid() });
-      return [...(b.desde < fecha ? [resto(b.desde, sumarDias(fecha, -1))] : []), ...(b.hasta > fecha ? [resto(sumarDias(fecha, 1), b.hasta)] : [])];
+export async function openDay(date: string, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
+  const now = clock(deps);
+  return operate(deps, "panel_dia_abierto", async (l, start) => {
+    if (!isDate(date)) return error("datos_invalidos", { fields: ["date"] });
+    const config = buildConfig(l.config);
+    const cover = l.closures.filter((b) => wholeDay(b) && closureCovers(b, date));
+    const segments: Closure[] = cover.flatMap((b) => {
+      const rest = (from: string, to: string) => ({ ...newClosure({ from, to, reason: b.reason }, b.createdBy ?? createdBy, now), id: ulid() });
+      return [...(b.from < date ? [rest(b.from, addDays(date, -1))] : []), ...(b.to > date ? [rest(addDays(date, 1), b.to)] : [])];
     });
-    const anulados = cubren.map((b) => b.id);
-    const fallo = await escribirBloqueos(deps, inicio, tramos, anulados);
-    if (fallo) return fallo;
-    return { ok: true, data: { bloqueos: tramos, anulados, afectadas: [] }, config, mesas: l.mesas };
+    const revoked = cover.map((b) => b.id);
+    const failed = await writeClosures(deps, start, segments, revoked);
+    if (failed) return failed;
+    return { ok: true, data: { closures: segments, revoked, affected: [] }, config, tables: l.tables };
   });
 }

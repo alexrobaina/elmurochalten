@@ -1,32 +1,32 @@
 // Datos de una página del sitio, armados desde los servicios.
-import { armarCarta, platoDestacado } from "@/features/menu/service";
-import type { PlatoVista, SeccionVista } from "@/features/menu/types";
+import { buildMenu, featuredDish } from "@/features/menu/service";
+import type { DishView, MenuSectionView } from "@/features/menu/types";
 import { getConfig } from "@/features/config/service";
 import type { Config } from "@/features/config/types";
-import type { VentanaPorPersonas } from "@/features/bookings/contract";
+import type { AvailabilityByPartySize } from "@/features/bookings/contract";
 import { getRepos } from "./container";
-import type { Idioma } from "./i18n";
-import { cargarVentana } from "./availability";
+import type { Locale } from "./i18n";
+import { loadAvailability } from "./availability";
 
-export type DatosSitio = {
+export type SiteData = {
   /** null: la planilla no respondió y no hay caché previa (la página sale sin carta y con aviso). */
-  carta: SeccionVista[] | null;
-  destacado: (PlatoVista & { descripcion?: string }) | null;
+  menu: MenuSectionView[] | null;
+  featured: (DishView & { description?: string }) | null;
   config: Config;
-  /** consultarVentana de 1 a max_personas_reserva; null sin planilla o sin servicios. */
-  ventana: VentanaPorPersonas | null;
+  /** queryAvailability de 1 a max_personas_reserva; null sin planilla o sin servicios. */
+  availability: AvailabilityByPartySize | null;
   /** false: sin Horarios, Mesas, Reservas o Config, el widget ofrece directamente WhatsApp. */
-  reservasDisponibles: boolean;
+  bookingsEnabled: boolean;
 };
 
-export async function cargarSitio(idioma: Idioma): Promise<DatosSitio> {
+export async function loadSite(locale: Locale): Promise<SiteData> {
   const repos = await getRepos();
-  const [carta, { config, disponible }, ventana] = await Promise.all([repos.carta.leerCarta(), getConfig(repos.config), cargarVentana()]);
+  const [menu, { config, available }, availability] = await Promise.all([repos.menu.readMenu(), getConfig(repos.config), loadAvailability()]);
   return {
-    carta: carta.ok ? armarCarta(carta.data, idioma) : null,
-    destacado: carta.ok ? platoDestacado(carta.data, config.plato_destacado, idioma) : null,
+    menu: menu.ok ? buildMenu(menu.data, locale) : null,
+    featured: menu.ok ? featuredDish(menu.data, config.plato_destacado, locale) : null,
     config,
-    ventana,
-    reservasDisponibles: disponible && ventana !== null,
+    availability,
+    bookingsEnabled: available && availability !== null,
   };
 }

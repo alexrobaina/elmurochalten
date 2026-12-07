@@ -1,50 +1,50 @@
 // Adaptador de Google Sheets: implementa los puertos de carta, config, horarios y reservas.
-import type { CartaRepo } from "@/features/menu/port";
+import type { MenuRepo } from "@/features/menu/port";
 import type { ConfigRepo } from "@/features/config/port";
-import type { HorariosRepo, ReservasRepo } from "@/features/bookings/port";
+import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import { log } from "@/lib/log";
-import { falla, ok } from "@/lib/result";
-import { agregarFila, agregarYCambiar, batchGet, escribirCeldas, letra, releerCeldas, sheetIds } from "./client";
-import { HOJAS_ESCRITURA, leerHojasPublicas, leerHojasReservas, type HojasPublicas, type HojasReservas } from "./cached-reads";
+import { fail, ok } from "@/lib/result";
+import { addRow, addAndChange, batchGet, writeCells, letter, rereadCells, sheetIds } from "./client";
+import { WRITE_SHEETS, readPublicSheets, readBookingSheets, type PublicSheets, type BookingSheets } from "./cached-reads";
 import {
-  bloqueoACeldas,
-  cambiosACeldas,
-  parsearBloqueos,
-  parsearCarta,
-  parsearConfig,
-  parsearHorarios,
-  parsearMesas,
-  parsearReservas,
-  parsearSecciones,
-  reservaACeldas,
-  type Valores,
+  closureToCells,
+  changesToCells,
+  parseClosures,
+  parseMenu,
+  parseConfig,
+  parseSchedules,
+  parseTables,
+  parseBookings,
+  parseSections,
+  bookingToCells,
+  type SheetValues,
 } from "./parsers";
-import { conRespaldo } from "./fallback";
-import { columna, columnasFaltantes, filaDeId, ordenarFila } from "./rows";
+import { withFallback } from "./fallback";
+import { column, missingColumns, rowOfId, orderRow } from "./rows";
 
-const hojas = () => conRespaldo<HojasPublicas>(leerHojasPublicas, "hojas-publicas");
-const hojasReservas = () => conRespaldo<HojasReservas>(leerHojasReservas, "hojas-reservas");
-const noDisponible = falla("servicio_no_disponible" as const);
+const sheets = () => withFallback<PublicSheets>(readPublicSheets, "hojas-publicas");
+const bookingSheets = () => withFallback<BookingSheets>(readBookingSheets, "hojas-reservas");
+const unavailable = fail("servicio_no_disponible" as const);
 
-export const cartaRepo: CartaRepo = {
-  async leerCarta() {
-    const h = await hojas();
-    if (!h) return noDisponible;
-    return ok({ secciones: parsearSecciones(h.Secciones).filas, platos: parsearCarta(h.Carta).filas });
+export const menuRepo: MenuRepo = {
+  async readMenu() {
+    const h = await sheets();
+    if (!h) return unavailable;
+    return ok({ sections: parseSections(h.Secciones).rows, dishes: parseMenu(h.Carta).rows });
   },
 };
 
 export const configRepo: ConfigRepo = {
-  async leerConfig() {
-    const h = await hojas();
-    return h ? ok(parsearConfig(h.Config).filas) : noDisponible;
+  async readConfig() {
+    const h = await sheets();
+    return h ? ok(parseConfig(h.Config).rows) : unavailable;
   },
 };
 
-export const horariosRepo: HorariosRepo = {
-  async leerHorarios() {
-    const h = await hojas();
-    return h ? ok(parsearHorarios(h.Horarios).filas) : noDisponible;
+export const schedulesRepo: SchedulesRepo = {
+  async readSchedules() {
+    const h = await sheets();
+    return h ? ok(parseSchedules(h.Horarios).rows) : unavailable;
   },
 };
 
@@ -54,150 +54,150 @@ export const horariosRepo: HorariosRepo = {
  * la relectura es una llamada corta que entra en el presupuesto del candado. Solo para usar bajo el candado:
  * el candado es único, así que nunca hay dos operaciones usándola a la vez.
  */
-let ultima: { Reservas: Valores; Bloqueos: Valores } | null = null;
+let last: { Reservas: SheetValues; Bloqueos: SheetValues } | null = null;
 
-async function valoresDe(hoja: "Reservas" | "Bloqueos"): Promise<Valores> {
-  return ultima?.[hoja] ?? (await batchGet([hoja]))[hoja];
+async function valuesOf(sheet: "Reservas" | "Bloqueos"): Promise<SheetValues> {
+  return last?.[sheet] ?? (await batchGet([sheet]))[sheet];
 }
 
 /** Fila (1 = encabezado) del id según la última lectura, confirmada releyendo su celda `id`. null: no está o se movió. */
-async function filaConfirmada(hoja: "Reservas" | "Bloqueos", valores: Valores, id: string): Promise<number | null> {
-  const fila = filaDeId(valores, id);
-  if (fila === null) return null;
-  const colId = columna(valores[0] ?? [], "id");
-  const [actual] = await releerCeldas(hoja, [`${letra(colId + 1)}${fila}`]);
-  return actual === id ? fila : null;
+async function confirmedRow(sheet: "Reservas" | "Bloqueos", values: SheetValues, id: string): Promise<number | null> {
+  const row = rowOfId(values, id);
+  if (row === null) return null;
+  const colId = column(values[0] ?? [], "id");
+  const [current] = await rereadCells(sheet, [`${letter(colId + 1)}${row}`]);
+  return current === id ? row : null;
 }
 
-export const reservasRepo: ReservasRepo = {
-  async leerSnapshot() {
+export const bookingsRepo: BookingsRepo = {
+  async readSnapshot() {
     try {
-      const [p, r] = await Promise.all([hojas(), hojasReservas()]);
-      if (!p || !r) return noDisponible;
-      const lecturas = {
-        secciones: parsearSecciones(p.Secciones),
-        carta: parsearCarta(p.Carta),
-        horarios: parsearHorarios(p.Horarios),
-        config: parsearConfig(p.Config),
-        mesas: parsearMesas(p.Mesas),
-        reservas: parsearReservas(r.Reservas),
-        bloqueos: parsearBloqueos(r.Bloqueos),
+      const [p, r] = await Promise.all([sheets(), bookingSheets()]);
+      if (!p || !r) return unavailable;
+      const reads = {
+        sections: parseSections(p.Secciones),
+        menu: parseMenu(p.Carta),
+        schedules: parseSchedules(p.Horarios),
+        config: parseConfig(p.Config),
+        tables: parseTables(p.Mesas),
+        bookings: parseBookings(r.Reservas),
+        closures: parseClosures(r.Bloqueos),
       };
       return ok({
-        mesas: lecturas.mesas.filas,
-        reservas: lecturas.reservas.filas,
-        bloqueos: lecturas.bloqueos.filas,
-        problemas: Object.values(lecturas).flatMap((l) => l.problemas),
+        tables: reads.tables.rows,
+        bookings: reads.bookings.rows,
+        closures: reads.closures.rows,
+        problems: Object.values(reads).flatMap((l) => l.problems),
       });
     } catch (error) {
-      log({ evento: "sheets_lectura_fallida", error });
-      return noDisponible;
+      log({ event: "sheets_lectura_fallida", error });
+      return unavailable;
     }
   },
 
-  async leerParaEscribir() {
+  async readForWrite() {
     try {
-      // El sheetId de Bloqueos (para escribirBloqueos) se pide una vez por proceso, junto con la lectura.
-      const [h] = await Promise.all([batchGet(HOJAS_ESCRITURA), sheetIds().catch(() => null)]);
-      ultima = { Reservas: h.Reservas, Bloqueos: h.Bloqueos };
+      // El sheetId de Bloqueos (para writeClosures) se pide una vez por proceso, junto con la lectura.
+      const [h] = await Promise.all([batchGet(WRITE_SHEETS), sheetIds().catch(() => null)]);
+      last = { Reservas: h.Reservas, Bloqueos: h.Bloqueos };
       const l = {
-        reservas: parsearReservas(h.Reservas),
-        bloqueos: parsearBloqueos(h.Bloqueos),
-        horarios: parsearHorarios(h.Horarios),
-        mesas: parsearMesas(h.Mesas),
-        config: parsearConfig(h.Config),
+        bookings: parseBookings(h.Reservas),
+        closures: parseClosures(h.Bloqueos),
+        schedules: parseSchedules(h.Horarios),
+        tables: parseTables(h.Mesas),
+        config: parseConfig(h.Config),
       };
       return ok({
-        reservas: l.reservas.filas,
-        bloqueos: l.bloqueos.filas,
-        horarios: l.horarios.filas,
-        mesas: l.mesas.filas,
-        config: l.config.filas,
-        problemas: Object.values(l).flatMap((x) => x.problemas),
+        bookings: l.bookings.rows,
+        closures: l.closures.rows,
+        schedules: l.schedules.rows,
+        tables: l.tables.rows,
+        config: l.config.rows,
+        problems: Object.values(l).flatMap((x) => x.problems),
       });
     } catch (error) {
-      ultima = null;
-      log({ evento: "sheets_lectura_fallida", error });
-      return noDisponible;
+      last = null;
+      log({ event: "sheets_lectura_fallida", error });
+      return unavailable;
     }
   },
 
-  async agregarReserva(r) {
+  async addBooking(r) {
     try {
-      const encabezado = (await valoresDe("Reservas"))[0] ?? [];
-      const faltan = columnasFaltantes("Reservas", encabezado);
-      if (faltan.length) {
-        log({ evento: "sheets_reservas_sin_migrar", faltan });
-        return noDisponible;
+      const header = (await valuesOf("Reservas"))[0] ?? [];
+      const missing = missingColumns("Reservas", header);
+      if (missing.length) {
+        log({ event: "sheets_reservas_sin_migrar", missing });
+        return unavailable;
       }
-      await agregarFila("Reservas", ordenarFila(encabezado, reservaACeldas(r)));
+      await addRow("Reservas", orderRow(header, bookingToCells(r)));
       return ok(null);
     } catch (error) {
-      log({ evento: "sheets_escritura_fallida", reservaId: r.id, error });
-      return noDisponible;
+      log({ event: "sheets_escritura_fallida", bookingId: r.id, error });
+      return unavailable;
     }
   },
 
-  async actualizarReserva(id, cambios) {
+  async updateBooking(id, changes) {
     try {
-      const valores = await valoresDe("Reservas");
-      const encabezado = valores[0] ?? [];
-      const celdas = Object.entries(cambiosACeldas(cambios)).map(([nombre, valor]) => {
-        const col = columna(encabezado, nombre);
-        if (col < 0) throw new Error(`falta la columna ${nombre}`);
-        return { col, valor };
+      const values = await valuesOf("Reservas");
+      const header = values[0] ?? [];
+      const cells = Object.entries(changesToCells(changes)).map(([name, value]) => {
+        const col = column(header, name);
+        if (col < 0) throw new Error(`falta la columna ${name}`);
+        return { col, value };
       });
-      if (!celdas.length) return ok(null);
+      if (!cells.length) return ok(null);
       // La fila se ubica por id y la columna por encabezado; antes de escribir se relee la celda id (AD-14).
-      const fila = await filaConfirmada("Reservas", valores, id);
-      if (fila === null) {
-        log({ evento: "sheets_fila_no_encontrada", reservaId: id });
-        return noDisponible;
+      const row = await confirmedRow("Reservas", values, id);
+      if (row === null) {
+        log({ event: "sheets_fila_no_encontrada", bookingId: id });
+        return unavailable;
       }
-      await escribirCeldas("Reservas", celdas.map((c) => ({ a1: `${letra(c.col + 1)}${fila}`, valor: c.valor })));
+      await writeCells("Reservas", cells.map((c) => ({ a1: `${letter(c.col + 1)}${row}`, value: c.value })));
       return ok(null);
     } catch (error) {
-      log({ evento: "sheets_escritura_fallida", reservaId: id, error });
-      return noDisponible;
+      log({ event: "sheets_escritura_fallida", bookingId: id, error });
+      return unavailable;
     }
   },
 
-  agregarBloqueo(b) {
-    return this.escribirBloqueos({ agregar: [b] });
+  addClosure(b) {
+    return this.writeClosures({ add: [b] });
   },
 
-  actualizarBloqueo(id, { estado }) {
-    return estado === "anulado" ? this.escribirBloqueos({ anular: [id] }) : Promise.resolve(noDisponible);
+  updateClosure(id, { status }) {
+    return status === "anulado" ? this.writeClosures({ revoke: [id] }) : Promise.resolve(unavailable);
   },
 
-  async escribirBloqueos({ agregar = [], anular = [] }) {
+  async writeClosures({ add = [], revoke = [] }) {
     try {
-      const valores = await valoresDe("Bloqueos");
-      const encabezado = valores[0] ?? [];
-      const faltan = columnasFaltantes("Bloqueos", encabezado);
-      if (faltan.length) {
-        log({ evento: "sheets_bloqueos_sin_migrar", faltan });
-        return noDisponible;
+      const values = await valuesOf("Bloqueos");
+      const header = values[0] ?? [];
+      const missing = missingColumns("Bloqueos", header);
+      if (missing.length) {
+        log({ event: "sheets_bloqueos_sin_migrar", missing });
+        return unavailable;
       }
-      const colEstado = columna(encabezado, "estado");
-      const colId = columna(encabezado, "id");
-      const filas = anular.map((id) => filaDeId(valores, id));
-      if (filas.some((f) => f === null)) return noDisponible;
+      const statusCol = column(header, "estado");
+      const colId = column(header, "id");
+      const rows = revoke.map((id) => rowOfId(values, id));
+      if (rows.some((f) => f === null)) return unavailable;
       // Una sola relectura para todas las celdas id (AD-14) y una sola escritura para todo (AD-19).
-      const actuales = await releerCeldas("Bloqueos", filas.map((f) => `${letra(colId + 1)}${f}`));
-      if (actuales.some((v, i) => v !== anular[i])) {
-        log({ evento: "sheets_fila_no_encontrada", hoja: "Bloqueos" });
-        return noDisponible;
+      const current = await rereadCells("Bloqueos", rows.map((f) => `${letter(colId + 1)}${f}`));
+      if (current.some((v, i) => v !== revoke[i])) {
+        log({ event: "sheets_fila_no_encontrada", sheet: "Bloqueos" });
+        return unavailable;
       }
-      await agregarYCambiar(
+      await addAndChange(
         "Bloqueos",
-        agregar.map((b) => ordenarFila(encabezado, bloqueoACeldas(b))),
-        filas.map((f) => ({ fila: (f as number) - 1, columna: colEstado, valor: "anulado" })),
+        add.map((b) => orderRow(header, closureToCells(b))),
+        rows.map((f) => ({ row: (f as number) - 1, column: statusCol, value: "anulado" })),
       );
       return ok(null);
     } catch (error) {
-      log({ evento: "sheets_escritura_fallida", hoja: "Bloqueos", error });
-      return noDisponible;
+      log({ event: "sheets_escritura_fallida", sheet: "Bloqueos", error });
+      return unavailable;
     }
   },
 };

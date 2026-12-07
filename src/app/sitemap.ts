@@ -1,13 +1,13 @@
 import type { MetadataRoute } from "next";
-import { IDIOMAS, RUTA } from "@/lib/i18n";
-import { alternativas } from "@/lib/metadata";
+import { LOCALES, HOME_PATH } from "@/lib/i18n";
+import { localeAlternates } from "@/lib/metadata";
 import { SITE_URL } from "@/lib/site-url";
 
 // La portada en sus tres idiomas, enlazadas entre sí (hreflang).
 export default function sitemap(): MetadataRoute.Sitemap {
-  const languages = Object.fromEntries(Object.entries(alternativas()).map(([k, v]) => [k, `${SITE_URL}${v === "/" ? "/" : v}`]));
-  return IDIOMAS.map((i) => ({
-    url: `${SITE_URL}${RUTA[i] === "/" ? "/" : RUTA[i]}`,
+  const languages = Object.fromEntries(Object.entries(localeAlternates()).map(([k, v]) => [k, `${SITE_URL}${v === "/" ? "/" : v}`]));
+  return LOCALES.map((i) => ({
+    url: `${SITE_URL}${HOME_PATH[i] === "/" ? "/" : HOME_PATH[i]}`,
     changeFrequency: "weekly",
     priority: i === "es" ? 1 : 0.9,
     alternates: { languages },

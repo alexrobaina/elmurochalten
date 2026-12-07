@@ -21,8 +21,8 @@ npm run dev                  # http://localhost:3000
 | `npm run start` | sirve el build |
 | `npm run lint` / `npm run typecheck` / `npm test` | ESLint, TypeScript y Vitest |
 | `npm run images` | fotos de `fotos/` → AVIF + WebP en `public/img` y `src/content/images.generated.json` |
-| `npm run peso` | control de peso de la portada (tope 2 MB, AD-17); correr después del build |
-| `npm run planilla` | plantilla de la planilla (ver `docs/planilla.md`) |
+| `npm run weight` | control de peso de la portada (tope 2 MB, AD-17); correr después del build |
+| `npm run sheet-template` | plantilla de la planilla (ver `docs/planilla.md`) |
 
 ## Estructura
 
@@ -49,7 +49,7 @@ fotos/                         originales de las fotos
 
 ## Fotos y borradores (AD-11)
 
-Cada foto está en `src/content/images.ts` con su origen (`el-muro`, `lenga` o `referencia`). Las de `referencia` (Unsplash) llevan la marca "Foto de referencia". Después de `next build`, `scripts/draft-guard.mjs` revisa las páginas generadas:
+Cada foto está en `src/content/images.ts` con su origen (`el-muro`, `lenga` o `reference`). Las de `reference` (Unsplash) llevan la marca "Foto de referencia". Después de `next build`, `scripts/draft-guard.mjs` revisa las páginas generadas:
 
 - en los deploys de Vercel (`VERCEL_ENV=production` o `preview`) o con `GUARDA_BORRADORES=estricta`, **falla** si quedan fotos de referencia (en las páginas o en el manifiesto, porque la planilla puede elegirlas después) o textos de borrador (`[…]`, "Demo", "boceto") y lista cuáles;
 - `ALLOW_DRAFT=1` la deja pasar (para previews mientras no esté la sesión de fotos);
@@ -63,7 +63,7 @@ Para revisarla sobre el último build: `GUARDA_BORRADORES=estricta node scripts/
 - **Texto del manifiesto** con Virginia: hoy es la propuesta del boceto, con la nota "[texto a escribir juntos]" (borrador).
 - **Datos de Config**: WhatsApp, Instagram, mail, horario de atención y capacidad del salón. Sin WhatsApp cargado, los links de wa.me dejan elegir el chat.
 - **Coordenadas** de `src/content/site.ts`: aproximadas, verificar.
-- **Reservas** (spec propio): `crearReserva` con candado (Upstash), escritura en `Reservas`, mails (Resend), panel, recordatorios, límite de 5 intentos por IP y `/api/salud`. Hoy la server action valida y responde `servicio_no_disponible` con la reserva escrita para WhatsApp.
+- **Reservas** (spec propio): `createBooking` con candado (Upstash), escritura en `Reservas`, mails (Resend), panel, recordatorios, límite de 5 intentos por IP y `/api/salud`. Hoy la server action valida y responde `servicio_no_disponible` con la reserva escrita para WhatsApp.
 - **Cuentas y dominio** (AD-12): Google, Vercel Pro, Resend y Upstash a nombre de El Muro; dominio propio (`NEXT_PUBLIC_SITE_URL`).
 - **Horario real para buscadores**: el JSON-LD no lleva `openingHoursSpecification` hasta tener el horario de El Muro (foodtruck, almuerzo y cena); los horarios de la hoja Horarios son solo de llegada a la cena.
 - **Guarniciones y bebidas**: cargadas en la planilla pero ocultas hasta que El Muro decida.

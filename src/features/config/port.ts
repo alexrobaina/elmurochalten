@@ -1,6 +1,6 @@
-import type { Resultado } from "@/lib/result";
-import type { FilaConfig } from "./types";
+import type { Result } from "@/lib/result";
+import type { ConfigRow } from "./types";
 
 export interface ConfigRepo {
-  leerConfig(): Promise<Resultado<FilaConfig[], "servicio_no_disponible">>;
+  readConfig(): Promise<Result<ConfigRow[], "servicio_no_disponible">>;
 }

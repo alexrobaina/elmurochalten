@@ -1,164 +1,164 @@
 "use client";
 // Formulario de Nueva y Editar (EXPERIENCE.md): personas sin tope, día, hora de Horarios, datos del cliente,
 // idioma (solo en Nueva) y nota. Con personas, día y hora, propone una mesa con la misma lógica que el servidor
-// (resolverMesa → asignarMesa canal panel) en una fila con "Cambiar". Los errores van debajo de cada campo y el
+// (resolveTable → assignTable canal panel) en una fila con "Cambiar". Los errores van debajo de cada campo y el
 // foco va al primero.
 import { useMemo, useRef, useState } from "react";
 import { ulid } from "ulid";
-import { accionEditar, accionNueva, type CodigoAccion, type RespuestaPanel } from "@/app/(panel)/panel/actions";
-import { horasDelDia } from "@/features/bookings/contract";
-import { resolverMesa, type DetallePanel } from "@/features/bookings/table-choice";
-import { mesasDe } from "@/features/bookings/tables";
-import type { ReservaPanel } from "@/features/bookings/panel";
-import { horaCorta, mesasTexto } from "@/features/bookings/board";
-import type { Reserva } from "@/features/bookings/types";
-import { linkWhatsappCliente } from "@/features/bookings/whatsapp";
-import { diaSemana } from "@/lib/dates";
-import { IDIOMAS, type Idioma } from "@/lib/i18n";
+import { editAction, newBookingAction, type ActionErrorCode, type PanelResponse } from "@/app/(panel)/panel/actions";
+import { arrivalTimes } from "@/features/bookings/contract";
+import { resolveTable, type PanelErrorDetail } from "@/features/bookings/table-choice";
+import { tableIdsOf } from "@/features/bookings/tables";
+import type { PanelBookingResult } from "@/features/bookings/panel";
+import { shortTime, tablesText } from "@/features/bookings/board";
+import type { Booking } from "@/features/bookings/types";
+import { customerWhatsappLink } from "@/features/bookings/whatsapp";
+import { weekday } from "@/lib/dates";
+import { LOCALES, type Locale } from "@/lib/i18n";
 import { usePanel } from "./PanelClient";
-import { SelectorMesas } from "./TablePicker";
-import { DIA_CERRADO, IDIOMA_NOMBRE, IDIOMA_OPCION, resumenCampos, textoError } from "./texts";
-import { snapshotDe, type ContextoPanel } from "./types";
+import { TablePicker } from "./TablePicker";
+import { DAY_CLOSED, LOCALE_NAME, LOCALE_OPTION, fieldsSummary, errorText } from "./texts";
+import { snapshotOf, type PanelContext } from "./types";
 
-const ERRORES: Record<string, string> = {
-  fecha: "Elegí un día desde hoy.",
-  hora: "Elegí una hora de la lista.",
-  personas: "Escribí cuántas personas son.",
-  nombre: "Escribí el nombre.",
-  telefono: "Escribí el teléfono con código de país, por ejemplo +54 9 2962 12 3456.",
+const ERRORS: Record<string, string> = {
+  date: "Elegí un día desde hoy.",
+  time: "Elegí una hora de la lista.",
+  partySize: "Escribí cuántas personas son.",
+  name: "Escribí el nombre.",
+  phone: "Escribí el teléfono con código de país, por ejemplo +54 9 2962 12 3456.",
   email: "Escribí un mail válido: le mandamos la confirmación.",
-  nota: "La nota es muy larga.",
-  mesa: "Esa mesa ya no está en la planilla. Elegí otra.",
+  note: "La nota es muy larga.",
+  table: "Esa mesa ya no está en la planilla. Elegí otra.",
 };
-const ORDEN = ["personas", "fecha", "hora", "nombre", "telefono", "email", "nota", "mesa"];
+const ORDER = ["partySize", "date", "time", "name", "phone", "email", "note", "table"];
 
 type Props =
-  | { modo: "nueva"; contexto: ContextoPanel; fechaInicial: string }
-  | { modo: "editar"; contexto: ContextoPanel; reserva: Reserva; onGuardado: (r: ReservaPanel & { mailEnviado: boolean | null }) => void; onVolver: () => void };
+  | { mode: "nueva"; context: PanelContext; initialDate: string }
+  | { mode: "editar"; context: PanelContext; booking: Booking; onSaved: (r: PanelBookingResult & { mailSent: boolean | null }) => void; onBack: () => void };
 
-export function FormReserva(props: Props) {
-  const { contexto } = props;
-  const inicial = props.modo === "editar" ? props.reserva : null;
-  const { ejecutar } = usePanel();
-  const [clave, setClave] = useState(() => ulid());
-  const [personas, setPersonas] = useState(String(inicial?.personas ?? 2));
-  const [fecha, setFecha] = useState(inicial?.fecha ?? (props.modo === "nueva" ? props.fechaInicial : contexto.hoy));
-  const horas = useMemo(() => horasDelDia(contexto.horarios, diaSemana(fecha)), [contexto.horarios, fecha]);
-  const [horaElegida, setHora] = useState(inicial?.hora ?? "");
-  const hora = horas.includes(horaElegida) ? horaElegida : (inicial && fecha === inicial.fecha ? inicial.hora : (horas[0] ?? ""));
-  const [nombre, setNombre] = useState(inicial?.nombre ?? "");
-  const [telefono, setTelefono] = useState(inicial?.telefono ?? "");
-  const [email, setEmail] = useState(inicial?.email ?? "");
-  const [idioma, setIdioma] = useState<Idioma>(inicial?.idioma ?? "es");
-  const [nota, setNota] = useState(inicial?.nota ?? "");
-  const [elegidas, setElegidas] = useState<string[]>([]);
+export function BookingForm(props: Props) {
+  const { context } = props;
+  const initial = props.mode === "editar" ? props.booking : null;
+  const { execute } = usePanel();
+  const [requestId, setRequestId] = useState(() => ulid());
+  const [partySize, setPartySize] = useState(String(initial?.partySize ?? 2));
+  const [date, setDate] = useState(initial?.date ?? (props.mode === "nueva" ? props.initialDate : context.today));
+  const times = useMemo(() => arrivalTimes(context.schedules, weekday(date)), [context.schedules, date]);
+  const [chosenTime, setTime] = useState(initial?.time ?? "");
+  const time = times.includes(chosenTime) ? chosenTime : (initial && date === initial.date ? initial.time : (times[0] ?? ""));
+  const [name, setName] = useState(initial?.name ?? "");
+  const [phone, setPhone] = useState(initial?.phone ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [locale, setLocale] = useState<Locale>(initial?.locale ?? "es");
+  const [note, setNote] = useState(initial?.note ?? "");
+  const [chosen, setChosen] = useState<string[]>([]);
   const [selector, setSelector] = useState(false);
-  const [errores, setErrores] = useState<Record<string, string>>({});
-  const [mensaje, setMensaje] = useState<{ texto: string; forzable: boolean } | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [guardada, setGuardada] = useState<{ reserva: Reserva; mail: boolean | null } | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<{ text: string; forceable: boolean } | null>(null);
+  const [sending, setSending] = useState(false);
+  const [saved, setSaved] = useState<{ booking: Booking; mail: boolean | null } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   /** Datos del último intento que falló (para saber si un reintento es el mismo pedido). */
-  const fallido = useRef<string | null>(null);
-  const mensajeRef = useRef<HTMLParagraphElement>(null);
-  const idf = props.modo === "editar" ? `ed-${inicial?.id}` : "nueva";
+  const failed = useRef<string | null>(null);
+  const messageRef = useRef<HTMLParagraphElement>(null);
+  const idf = props.mode === "editar" ? `ed-${initial?.id}` : "nueva";
 
   // Vacío o 0 no es "1": se marca el campo al guardar. Para proponer mesa mientras se escribe, al menos 1.
-  const personasValidas = Number.parseInt(personas, 10) || 0;
-  const p = Math.max(1, personasValidas);
-  const snap = snapshotDe(contexto, inicial?.id);
-  const actual = inicial ? mesasDe(inicial) : [];
-  const propuesta = hora ? resolverMesa(p, fecha, hora, {}, snap, actual) : null;
-  const cambiaDia = inicial && fecha !== inicial.fecha && (inicial.llegoEn || inicial.liberadaEn);
-  const verSelector = selector || elegidas.length > 0 || (propuesta !== null && !propuesta.ok && propuesta.error !== "dia_cerrado");
+  const validPartySize = Number.parseInt(partySize, 10) || 0;
+  const p = Math.max(1, validPartySize);
+  const snap = snapshotOf(context, initial?.id);
+  const current = initial ? tableIdsOf(initial) : [];
+  const proposal = time ? resolveTable(p, date, time, {}, snap, current) : null;
+  const changesDay = initial && date !== initial.date && (initial.arrivedAt || initial.releasedAt);
+  const showSelector = selector || chosen.length > 0 || (proposal !== null && !proposal.ok && proposal.error !== "dia_cerrado");
 
-  const errorDe = (c: string) =>
-    errores[c] ? (
+  const errorFor = (c: string) =>
+    errors[c] ? (
       <p className="pn-error-campo" id={`${idf}-${c}-error`}>
-        {errores[c]}
+        {errors[c]}
       </p>
     ) : null;
-  const aria = (c: string, ayuda?: string) => ({
-    "aria-invalid": errores[c] ? (true as const) : undefined,
-    "aria-describedby": [ayuda, errores[c] ? `${idf}-${c}-error` : ""].filter(Boolean).join(" ") || undefined,
+  const aria = (c: string, help?: string) => ({
+    "aria-invalid": errors[c] ? (true as const) : undefined,
+    "aria-describedby": [help, errors[c] ? `${idf}-${c}-error` : ""].filter(Boolean).join(" ") || undefined,
   });
 
-  function mostrarCampos(campos: string[]) {
-    const e = Object.fromEntries(campos.map((c) => [c, ERRORES[c] ?? "Revisá este dato."]));
-    setErrores(e);
-    setMensaje(campos.length > 1 ? { texto: resumenCampos(campos), forzable: false } : null);
-    const primero = ORDEN.find((c) => e[c]);
-    requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${primero}"]`)?.focus());
+  function showFields(fields: string[]) {
+    const e = Object.fromEntries(fields.map((c) => [c, ERRORS[c] ?? "Revisá este dato."]));
+    setErrors(e);
+    setMessage(fields.length > 1 ? { text: fieldsSummary(fields), forceable: false } : null);
+    const first = ORDER.find((c) => e[c]);
+    requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus());
   }
 
-  function mostrarError(error: CodigoAccion, detalle?: DetallePanel) {
-    if (error === "datos_invalidos" && detalle?.campos?.length) return mostrarCampos(detalle.campos);
-    const forzable = error === "sin_cupo" || error === "grupo_grande" || error === "mesa_ocupada";
-    if (forzable) setSelector(true);
-    setMensaje({ texto: textoError(error, detalle, props.modo === "nueva" ? "nueva" : "editar"), forzable });
-    requestAnimationFrame(() => mensajeRef.current?.focus());
+  function showError(error: ActionErrorCode, detail?: PanelErrorDetail) {
+    if (error === "datos_invalidos" && detail?.fields?.length) return showFields(detail.fields);
+    const forceable = error === "sin_cupo" || error === "grupo_grande" || error === "mesa_ocupada";
+    if (forceable) setSelector(true);
+    setMessage({ text: errorText(error, detail, props.mode === "nueva" ? "nueva" : "editar"), forceable });
+    requestAnimationFrame(() => messageRef.current?.focus());
   }
 
-  async function enviar(forzar: boolean) {
-    if (enviando) return;
-    const faltan = [personasValidas < 1 && "personas", !nombre.trim() && "nombre", !telefono.trim() && "telefono", !email.trim() && "email", !hora && "hora"].filter(Boolean) as string[];
-    if (faltan.length) return mostrarCampos(faltan);
-    setErrores({});
-    setMensaje(null);
-    setEnviando(true);
-    const datos = { fecha, hora, personas: p, nombre, telefono, email, nota, mesaIds: elegidas.length ? elegidas : undefined, forzar: forzar || undefined };
-    let r: RespuestaPanel<ReservaPanel & { mailEnviado: boolean | null }>;
+  async function send(force: boolean) {
+    if (sending) return;
+    const missing = [validPartySize < 1 && "partySize", !name.trim() && "name", !phone.trim() && "phone", !email.trim() && "email", !time && "time"].filter(Boolean) as string[];
+    if (missing.length) return showFields(missing);
+    setErrors({});
+    setMessage(null);
+    setSending(true);
+    const data = { date, time, partySize: p, name, phone, email, note, tableIds: chosen.length ? chosen : undefined, force: force || undefined };
+    let r: PanelResponse<PanelBookingResult & { mailSent: boolean | null }>;
     // La misma clave solo para reintentar el mismo pedido (respuesta perdida): si después de un intento fallido
     // cambió algún dato, es otro pedido y lleva otra clave (si no, el servidor lo toma por un duplicado distinto).
-    const firma = JSON.stringify({ ...datos, idioma });
-    let claveUsada = clave;
-    if (props.modo === "nueva" && fallido.current !== null && fallido.current !== firma) {
-      claveUsada = ulid();
-      setClave(claveUsada);
+    const signature = JSON.stringify({ ...data, locale });
+    let usedRequestId = requestId;
+    if (props.mode === "nueva" && failed.current !== null && failed.current !== signature) {
+      usedRequestId = ulid();
+      setRequestId(usedRequestId);
     }
-    if (props.modo === "nueva") r = await ejecutar(accionNueva({ ...datos, clave: claveUsada, idioma }));
+    if (props.mode === "nueva") r = await execute(newBookingAction({ ...data, requestId: usedRequestId, locale }));
     else {
       // Solo lo que cambió: un dato viejo que no se tocó (un teléfono cargado a mano) no frena la edición.
-      const antes = props.reserva;
-      const cambios = Object.fromEntries(
-        Object.entries(datos).filter(([k, v]) => k === "mesaIds" || k === "forzar" || String(v ?? "") !== String((antes as Record<string, unknown>)[k] ?? "")),
+      const before = props.booking;
+      const changes = Object.fromEntries(
+        Object.entries(data).filter(([k, v]) => k === "tableIds" || k === "force" || String(v ?? "") !== String((before as Record<string, unknown>)[k] ?? "")),
       );
-      r = await ejecutar(accionEditar(antes.id, cambios));
+      r = await execute(editAction(before.id, changes));
     }
-    setEnviando(false);
-    fallido.current = r.ok ? null : firma;
-    if (!r.ok) return mostrarError(r.error, r.detalle);
-    if (props.modo === "editar") return props.onGuardado(r.data);
-    setGuardada({ reserva: r.data.reserva, mail: r.data.mailEnviado });
-    setClave(ulid());
+    setSending(false);
+    failed.current = r.ok ? null : signature;
+    if (!r.ok) return showError(r.error, r.detail);
+    if (props.mode === "editar") return props.onSaved(r.data);
+    setSaved({ booking: r.data.booking, mail: r.data.mailSent });
+    setRequestId(ulid());
   }
 
-  if (guardada) {
-    const r = guardada.reserva;
+  if (saved) {
+    const r = saved.booking;
     return (
       <div className="pn-guardada" role="status">
         <p className="pn-guardada-titulo" tabIndex={-1} ref={(el) => el?.focus()}>
-          Reserva guardada · {mesasTexto(r).replace(/^m/, "M")}, {r.hora} · {guardada.mail === null ? "ya estaba cargada" : guardada.mail === false ? "no pudimos mandar el mail (queda en Avisos)" : "le mandamos el mail"}
+          Reserva guardada · {tablesText(r).replace(/^m/, "M")}, {r.time} · {saved.mail === null ? "ya estaba cargada" : saved.mail === false ? "no pudimos mandar el mail (queda en Avisos)" : "le mandamos el mail"}
         </p>
         <p className="pn-guardada-detalle">
-          {r.nombre}, {r.personas} {r.personas === 1 ? "persona" : "personas"}
-          {r.forzada ? " · forzada" : ""}
+          {r.name}, {r.partySize} {r.partySize === 1 ? "persona" : "personas"}
+          {r.forced ? " · forzada" : ""}
         </p>
         <div className="pn-fila-botones">
-          <a className="pn-boton" href={linkWhatsappCliente("confirmacion", r, contexto.tolerancia)} target="_blank" rel="noreferrer">
-            Escribir por WhatsApp<span className="pn-boton-nota"> en {IDIOMA_NOMBRE[r.idioma]}</span>
+          <a className="pn-boton" href={customerWhatsappLink("confirmacion", r, context.grace)} target="_blank" rel="noreferrer">
+            Escribir por WhatsApp<span className="pn-boton-nota"> en {LOCALE_NAME[r.locale]}</span>
             <span className="sr-only"> (se abre en WhatsApp)</span>
           </a>
           <button
             type="button"
             className="pn-boton pn-boton-claro"
             onClick={() => {
-              setGuardada(null);
-              setNombre("");
-              setTelefono("");
+              setSaved(null);
+              setName("");
+              setPhone("");
               setEmail("");
-              setNota("");
-              setElegidas([]);
+              setNote("");
+              setChosen([]);
               setSelector(false);
             }}
           >
@@ -176,37 +176,37 @@ export function FormReserva(props: Props) {
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        void enviar(false);
+        void send(false);
       }}
     >
       <div className="pn-campos-fila">
         <div className="pn-campo pn-campo-personas">
-          <label htmlFor={`${idf}-personas`}>Personas</label>
+          <label htmlFor={`${idf}-partySize`}>Personas</label>
           <div className="pn-stepper">
-            <button type="button" aria-label="Una persona menos" onClick={() => setPersonas(String(Math.max(1, p - 1)))}>
+            <button type="button" aria-label="Una persona menos" onClick={() => setPartySize(String(Math.max(1, p - 1)))}>
               −
             </button>
-            <input id={`${idf}-personas`} name="personas" inputMode="numeric" value={personas} onChange={(e) => setPersonas(e.target.value.replace(/\D/g, "").slice(0, 3))} {...aria("personas")} />
-            <button type="button" aria-label="Una persona más" onClick={() => setPersonas(String(p + 1))}>
+            <input id={`${idf}-partySize`} name="partySize" inputMode="numeric" value={partySize} onChange={(e) => setPartySize(e.target.value.replace(/\D/g, "").slice(0, 3))} {...aria("partySize")} />
+            <button type="button" aria-label="Una persona más" onClick={() => setPartySize(String(p + 1))}>
               +
             </button>
           </div>
-          {errorDe("personas")}
+          {errorFor("partySize")}
         </div>
         <div className="pn-campo">
-          <label htmlFor={`${idf}-fecha`}>Día</label>
-          <input id={`${idf}-fecha`} name="fecha" type="date" min={contexto.hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} {...aria("fecha", cambiaDia ? `${idf}-aviso-dia` : undefined)} />
-          {errorDe("fecha")}
+          <label htmlFor={`${idf}-date`}>Día</label>
+          <input id={`${idf}-date`} name="date" type="date" min={context.today} value={date} onChange={(e) => setDate(e.target.value)} {...aria("date", changesDay ? `${idf}-aviso-dia` : undefined)} />
+          {errorFor("date")}
         </div>
         <div className="pn-campo">
-          <label htmlFor={`${idf}-hora`}>Hora</label>
-          <select id={`${idf}-hora`} name="hora" value={hora} onChange={(e) => setHora(e.target.value)} {...aria("hora")}>
-            {horas.length ? horas.map((h) => <option key={h}>{h}</option>) : <option value="">Ese día no abre</option>}
+          <label htmlFor={`${idf}-time`}>Hora</label>
+          <select id={`${idf}-time`} name="time" value={time} onChange={(e) => setTime(e.target.value)} {...aria("time")}>
+            {times.length ? times.map((h) => <option key={h}>{h}</option>) : <option value="">Ese día no abre</option>}
           </select>
-          {errorDe("hora")}
+          {errorFor("time")}
         </div>
       </div>
-      {cambiaDia ? (
+      {changesDay ? (
         <p className="pn-aviso" id={`${idf}-aviso-dia`} role="status">
           Cambiar el día borra Llegaron y Mesa liberada.
         </p>
@@ -214,90 +214,90 @@ export function FormReserva(props: Props) {
 
       <div className="pn-mesa-propuesta">
         <span id={`${idf}-mesa-leyenda`}>Mesa</span>
-        {elegidas.length ? (
-          <b>{mesasTexto({ mesaId: elegidas.join(",") }).replace(/^m/, "M")} · elegida</b>
-        ) : propuesta?.ok ? (
+        {chosen.length ? (
+          <b>{tablesText({ tableId: chosen.join(",") }).replace(/^m/, "M")} · elegida</b>
+        ) : proposal?.ok ? (
           <b>
-            {mesasTexto({ mesaId: propuesta.data.mesaId }).replace(/^m/, "M")}
-            {inicial && propuesta.data.mesaId !== inicial.mesaId ? " · cambia" : ""}
-            {propuesta.data.compartida ? " · compartida" : ""}
+            {tablesText({ tableId: proposal.data.tableId }).replace(/^m/, "M")}
+            {initial && proposal.data.tableId !== initial.tableId ? " · cambia" : ""}
+            {proposal.data.shared ? " · compartida" : ""}
           </b>
-        ) : propuesta && propuesta.error === "dia_cerrado" ? (
+        ) : proposal && proposal.error === "dia_cerrado" ? (
           <b className="pn-texto-alerta">día cerrado</b>
         ) : (
           <b className="pn-texto-alerta">sin mesa libre</b>
         )}
-        <button type="button" className="pn-link-boton" aria-expanded={verSelector} onClick={() => (verSelector ? (setSelector(false), setElegidas([])) : setSelector(true))}>
-          {verSelector ? "Usar la propuesta" : "Cambiar"}
+        <button type="button" className="pn-link-boton" aria-expanded={showSelector} onClick={() => (showSelector ? (setSelector(false), setChosen([])) : setSelector(true))}>
+          {showSelector ? "Usar la propuesta" : "Cambiar"}
         </button>
       </div>
-      {propuesta && !propuesta.ok && !mensaje ? (
+      {proposal && !proposal.ok && !message ? (
         <p className="pn-aviso" role="status">
-          {propuesta.error === "dia_cerrado" ? DIA_CERRADO : textoError(propuesta.error, propuesta.detalle, props.modo === "nueva" ? "nueva" : "editar")}
+          {proposal.error === "dia_cerrado" ? DAY_CLOSED : errorText(proposal.error, proposal.detail, props.mode === "nueva" ? "nueva" : "editar")}
         </p>
       ) : null}
-      {verSelector && hora ? <SelectorMesas fecha={fecha} hora={hora} personas={p} snap={snap} elegidas={elegidas} onCambiar={setElegidas} idLeyenda={`${idf}-mesa-leyenda`} /> : null}
+      {showSelector && time ? <TablePicker date={date} time={time} partySize={p} snap={snap} chosen={chosen} onChange={setChosen} legendId={`${idf}-mesa-leyenda`} /> : null}
 
       <div className="pn-campo">
-        <label htmlFor={`${idf}-nombre`}>Nombre</label>
-        <input id={`${idf}-nombre`} name="nombre" autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} {...aria("nombre")} />
-        {errorDe("nombre")}
+        <label htmlFor={`${idf}-name`}>Nombre</label>
+        <input id={`${idf}-name`} name="name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...aria("name")} />
+        {errorFor("name")}
       </div>
       <div className="pn-campo">
-        <label htmlFor={`${idf}-telefono`}>Teléfono</label>
-        <input id={`${idf}-telefono`} name="telefono" type="tel" inputMode="tel" autoComplete="off" value={telefono} onChange={(e) => setTelefono(e.target.value)} {...aria("telefono", `${idf}-tel-ayuda`)} />
+        <label htmlFor={`${idf}-phone`}>Teléfono</label>
+        <input id={`${idf}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} {...aria("phone", `${idf}-tel-ayuda`)} />
         <p className="pn-ayuda" id={`${idf}-tel-ayuda`}>
           Con código de país si no es de Argentina, por ejemplo +44 7911 123456.
         </p>
-        {errorDe("telefono")}
+        {errorFor("phone")}
       </div>
       <div className="pn-campo">
         <label htmlFor={`${idf}-email`}>Mail</label>
         <input id={`${idf}-email`} name="email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} {...aria("email")} />
-        {errorDe("email")}
+        {errorFor("email")}
       </div>
-      {props.modo === "nueva" ? (
+      {props.mode === "nueva" ? (
         <fieldset className="pn-campo pn-idiomas">
           <legend>Idioma de la reserva</legend>
           <div>
-            {IDIOMAS.map((i) => (
+            {LOCALES.map((i) => (
               <label key={i} className="pn-opcion">
-                <input type="radio" name="idioma" value={i} checked={idioma === i} onChange={() => setIdioma(i)} />
-                <span>{IDIOMA_OPCION[i]}</span>
+                <input type="radio" name="locale" value={i} checked={locale === i} onChange={() => setLocale(i)} />
+                <span>{LOCALE_OPTION[i]}</span>
               </label>
             ))}
           </div>
         </fieldset>
       ) : null}
       <div className="pn-campo">
-        <label htmlFor={`${idf}-nota`}>
+        <label htmlFor={`${idf}-note`}>
           Nota <span className="pn-opcional">(opcional)</span>
         </label>
-        <textarea id={`${idf}-nota`} name="nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} lang={idioma} {...aria("nota")} />
-        {errorDe("nota")}
+        <textarea id={`${idf}-note`} name="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} lang={locale} {...aria("note")} />
+        {errorFor("note")}
       </div>
 
-      {mensaje ? (
-        <p className="pn-mensaje" role="alert" tabIndex={-1} ref={mensajeRef}>
-          {mensaje.texto}
+      {message ? (
+        <p className="pn-mensaje" role="alert" tabIndex={-1} ref={messageRef}>
+          {message.text}
         </p>
       ) : null}
       <div className="pn-fila-botones">
-        <button type="submit" className="pn-boton pn-boton-principal" aria-disabled={enviando || undefined}>
-          {enviando ? "Guardando…" : props.modo === "nueva" ? "Guardar reserva" : "Guardar cambios"}
+        <button type="submit" className="pn-boton pn-boton-principal" aria-disabled={sending || undefined}>
+          {sending ? "Guardando…" : props.mode === "nueva" ? "Guardar reserva" : "Guardar cambios"}
         </button>
-        {elegidas.length > 0 || (mensaje?.forzable && props.modo === "editar") ? (
-          <button type="button" className="pn-boton pn-boton-claro" aria-disabled={enviando || undefined} onClick={() => void enviar(true)}>
-            Forzar{elegidas.length ? ` ${mesasTexto({ mesaId: elegidas.join(",") })}` : ""}
+        {chosen.length > 0 || (message?.forceable && props.mode === "editar") ? (
+          <button type="button" className="pn-boton pn-boton-claro" aria-disabled={sending || undefined} onClick={() => void send(true)}>
+            Forzar{chosen.length ? ` ${tablesText({ tableId: chosen.join(",") })}` : ""}
           </button>
         ) : null}
-        {props.modo === "editar" ? (
-          <button type="button" className="pn-boton pn-boton-claro" onClick={props.onVolver}>
+        {props.mode === "editar" ? (
+          <button type="button" className="pn-boton pn-boton-claro" onClick={props.onBack}>
             Volver
           </button>
         ) : null}
       </div>
-      {propuesta?.ok && !elegidas.length && hora ? <p className="pn-ayuda">Propuesta para {p} a las {horaCorta(hora)}: la confirma el servidor al guardar.</p> : null}
+      {proposal?.ok && !chosen.length && time ? <p className="pn-ayuda">Propuesta para {p} a las {shortTime(time)}: la confirma el servidor al guardar.</p> : null}
     </form>
   );
 }

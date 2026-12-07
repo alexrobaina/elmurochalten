@@ -1,6 +1,6 @@
-import { Sitio } from "@/components/Site";
-import { cargarSitio } from "@/lib/site-data";
+import { Site } from "@/components/Site";
+import { loadSite } from "@/lib/site-data";
 
 export default async function Page() {
-  return <Sitio idioma="fr" datos={await cargarSitio("fr")} />;
+  return <Site locale="fr" data={await loadSite("fr")} />;
 }

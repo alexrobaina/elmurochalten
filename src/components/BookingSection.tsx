@@ -1,27 +1,27 @@
-import { dictionaries, type ClaveTexto, type T } from "@/content/dictionaries";
-import { linkMapa, site } from "@/content/site";
-import { reservar } from "@/app/actions";
+import { dictionaries, type TextKey, type T } from "@/content/dictionaries";
+import { mapLink, site } from "@/content/site";
+import { book } from "@/app/actions";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
-import type { DatosSitio } from "@/lib/site-data";
-import { enfasis } from "@/lib/emphasis";
-import { LOCALE, type Idioma } from "@/lib/i18n";
-import { WidgetReserva, type TextosWidget } from "./BookingWidget";
+import type { SiteData } from "@/lib/site-data";
+import { emphasis } from "@/lib/emphasis";
+import { INTL_LOCALE, type Locale } from "@/lib/i18n";
+import { BookingWidget, type WidgetTexts } from "./BookingWidget";
 
-export function Reservas({ idioma, t, datos }: { idioma: Idioma; t: T; datos: DatosSitio }) {
-  const { config } = datos;
+export function BookingSection({ locale, t, data }: { locale: Locale; t: T; data: SiteData }) {
+  const { config } = data;
   // Al widget le llegan solo sus textos, ya en el idioma de la página y con las cifras de Config puestas.
   const vars = { max: config.max_personas_reserva, tolerancia_min: config.tolerancia_min };
-  const textos = Object.fromEntries(
-    Object.keys(dictionaries[idioma])
+  const texts = Object.fromEntries(
+    Object.keys(dictionaries[locale])
       .filter((k) => /^(w|e|t|wa)\./.test(k))
-      .map((k) => [k, t(k as ClaveTexto, vars)]),
-  ) as TextosWidget;
+      .map((k) => [k, t(k as TextKey, vars)]),
+  ) as WidgetTexts;
   return (
     <section className="reserve" id="reservar">
       <div className="wrap res-grid">
         <div>
           <span className="kicker">{t("r.k")}</span>
-          <h2 className="res-title">{enfasis(t("r.t"))}</h2>
+          <h2 className="res-title">{emphasis(t("r.t"))}</h2>
           <p className="res-lede">{t("r.p")}</p>
           <div className="res-list">
             <div>
@@ -40,11 +40,11 @@ export function Reservas({ idioma, t, datos }: { idioma: Idioma; t: T; datos: Da
         </div>
         <div className="res-col">
           <div className="widget" id="widget">
-            {datos.reservasDisponibles && datos.ventana ? (
-              <WidgetReserva
-                idioma={idioma}
-                locale={LOCALE[idioma]}
-                ventana={datos.ventana}
+            {data.bookingsEnabled && data.availability ? (
+              <BookingWidget
+                locale={locale}
+                intlLocale={INTL_LOCALE[locale]}
+                availability={data.availability}
                 config={{
                   max_personas_reserva: config.max_personas_reserva,
                   dias_reserva_max: config.dias_reserva_max,
@@ -52,10 +52,10 @@ export function Reservas({ idioma, t, datos }: { idioma: Idioma; t: T; datos: Da
                   tolerancia_min: config.tolerancia_min,
                 }}
                 whatsapp={config.whatsapp}
-                mapa={linkMapa}
-                direccion={`${site.nombre}, ${site.direccion.calle}, ${site.direccion.localidad}`}
-                textos={textos}
-                accion={reservar}
+                map={mapLink}
+                address={`${site.name}, ${site.address.street}, ${site.address.locality}`}
+                texts={texts}
+                action={book}
               />
             ) : (
               // Sin Horarios, Mesas o Config no se puede armar el widget: la salida es WhatsApp (AD-18).

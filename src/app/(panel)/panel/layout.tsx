@@ -3,8 +3,8 @@
 // cookies() va dentro de <Suspense>).
 import "./panel.css";
 import type { Metadata, Viewport } from "next";
-import { PanelCliente } from "@/components/panel/PanelClient";
-import { fuentes } from "@/lib/fonts";
+import { PanelClient } from "@/components/panel/PanelClient";
+import { sources } from "@/lib/fonts";
 
 export const metadata: Metadata = {
   title: { default: "Panel · El Muro", template: "%s · Panel · El Muro" },
@@ -16,9 +16,9 @@ export const viewport: Viewport = { themeColor: "#2E1E15", width: "device-width"
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={fuentes}>
+    <html lang="es" className={sources}>
       <body className="pn-body" suppressHydrationWarning>
-        <PanelCliente>{children}</PanelCliente>
+        <PanelClient>{children}</PanelClient>
       </body>
     </html>
   );

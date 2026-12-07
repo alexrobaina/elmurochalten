@@ -3,40 +3,40 @@
 // ejemplo y sin cliente OAuth, el login es simulado.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { firmarTemporal, nuevoIntento, redirectUri, urlAutorizacion, vueltaSegura, DURACION_TEMPORAL_MS } from "@/features/panel/session";
-import { env, esLocalSinHost } from "@/lib/env";
+import { signLoginState, newLoginAttempt, redirectUri, authorizationUrl, safeReturnTo, LOGIN_STATE_DURATION_MS } from "@/features/panel/session";
+import { env, isLocalDevMachine } from "@/lib/env";
 import { log } from "@/lib/log";
-import { crearSesion, loginSimulado, MAIL_SIMULADO, nombresCookie, opcionesCookie, revisarAcceso, secretoPanel } from "@/lib/panel/session";
+import { createSession, simulatedLogin, SIMULATED_EMAIL, cookieNames, cookieOptions, checkAccess, panelSecret } from "@/lib/panel/session";
 import { SITE_URL } from "@/lib/site-url";
 
-const ir = (request: NextRequest, ruta: string) => NextResponse.redirect(new URL(ruta, request.nextUrl.origin), 303);
+const go = (request: NextRequest, path: string) => NextResponse.redirect(new URL(path, request.nextUrl.origin), 303);
 
 export async function GET(request: NextRequest) {
   // La cookie temporal es `__Host-`: solo vuelve al mismo host. Si el login empezó en otro (www y sin www), se
   // empieza de nuevo en el dominio configurado, que es adonde Google manda el callback.
-  if (!esLocalSinHost(env())) {
-    const canonico = new URL(SITE_URL).origin;
-    if (request.nextUrl.origin !== canonico) return NextResponse.redirect(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, canonico), 307);
+  if (!isLocalDevMachine(env())) {
+    const canonical = new URL(SITE_URL).origin;
+    if (request.nextUrl.origin !== canonical) return NextResponse.redirect(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, canonical), 307);
   }
-  const vuelta = vueltaSegura(request.nextUrl.searchParams.get("vuelta"));
+  const returnTo = safeReturnTo(request.nextUrl.searchParams.get("vuelta"));
 
-  if (loginSimulado()) {
-    const pedido = (request.nextUrl.searchParams.get("email") ?? "").trim().toLowerCase();
-    const email = /^[^\s@]+@[^\s@]+$/.test(pedido) ? pedido : MAIL_SIMULADO;
-    const acceso = await revisarAcceso(email);
-    if (acceso === "sin_acceso") return ir(request, "/panel/entrar?error=acceso");
-    if (acceso === "config_caida") return ir(request, "/panel/entrar?error=config");
-    await crearSesion(email);
-    return ir(request, vuelta);
+  if (simulatedLogin()) {
+    const requestedEmail = (request.nextUrl.searchParams.get("email") ?? "").trim().toLowerCase();
+    const email = /^[^\s@]+@[^\s@]+$/.test(requestedEmail) ? requestedEmail : SIMULATED_EMAIL;
+    const access = await checkAccess(email);
+    if (access === "sin_acceso") return go(request, "/panel/entrar?error=acceso");
+    if (access === "config_caida") return go(request, "/panel/entrar?error=config");
+    await createSession(email);
+    return go(request, returnTo);
   }
 
   const e = env();
   if (!e.GOOGLE_OAUTH_CLIENT_ID) {
-    log({ evento: "panel_sin_oauth" });
-    return ir(request, "/panel/entrar?error=google");
+    log({ event: "panel_sin_oauth" });
+    return go(request, "/panel/entrar?error=google");
   }
-  const intento = nuevoIntento(vuelta, Date.now());
-  (await cookies()).set(nombresCookie().temporal, firmarTemporal(intento, secretoPanel()), opcionesCookie(DURACION_TEMPORAL_MS / 1000));
+  const attempt = newLoginAttempt(returnTo, Date.now());
+  (await cookies()).set(cookieNames().loginState, signLoginState(attempt, panelSecret()), cookieOptions(LOGIN_STATE_DURATION_MS / 1000));
   // redirect_uri sale del dominio configurado (NEXT_PUBLIC_SITE_URL), nunca del Host del pedido.
-  return NextResponse.redirect(urlAutorizacion({ clientId: e.GOOGLE_OAUTH_CLIENT_ID, redirectUri: redirectUri(SITE_URL), state: intento.state, challenge: intento.challenge }), 303);
+  return NextResponse.redirect(authorizationUrl({ clientId: e.GOOGLE_OAUTH_CLIENT_ID, redirectUri: redirectUri(SITE_URL), state: attempt.state, challenge: attempt.challenge }), 303);
 }

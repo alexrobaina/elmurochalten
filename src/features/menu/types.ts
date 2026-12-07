@@ -1,33 +1,33 @@
-import type { Textos } from "@/lib/i18n";
+import type { LocalizedText } from "@/lib/i18n";
 
 // Hojas Secciones y Carta (ver arquitectura, modelo de datos). Las editan personas; la app solo lee (AD-2).
-export type Seccion = { id: string; orden: number; nombre: Textos; visible: boolean };
+export type MenuSection = { id: string; order: number; name: LocalizedText; visible: boolean };
 
-export type Plato = {
+export type Dish = {
   id: string;
-  seccionId: string;
-  orden: number;
-  nombre: Textos;
-  descripcion?: Textos;
+  sectionId: string;
+  order: number;
+  name: LocalizedText;
+  description?: LocalizedText;
   /** Entero en pesos. */
-  precio: number;
+  price: number;
   /** Clave del manifiesto src/content/images.ts. */
-  foto?: string;
+  photo?: string;
   veggie: boolean;
   visible: boolean;
 };
 
-export type CartaCruda = { secciones: Seccion[]; platos: Plato[] };
+export type RawMenu = { sections: MenuSection[]; dishes: Dish[] };
 
 /** Plato listo para mostrar en un idioma. */
-export type PlatoVista = {
+export type DishView = {
   id: string;
-  nombre: string;
+  name: string;
   /** Debajo del nombre: la descripción, o el nombre en los otros idiomas. */
-  bajada: string;
-  precio: number;
-  foto?: string;
+  subtitle: string;
+  price: number;
+  photo?: string;
   veggie: boolean;
 };
 
-export type SeccionVista = { id: string; nombre: string; veggie: boolean; platos: PlatoVista[] };
+export type MenuSectionView = { id: string; name: string; veggie: boolean; dishes: DishView[] };

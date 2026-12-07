@@ -7,39 +7,39 @@
 // Uso suelto: node scripts/draft-guard.mjs   (sobre el último build)
 import fs from "node:fs";
 import path from "node:path";
-import { modoGuarda, referenciasDelManifiesto, revisarPaginas } from "./draft-guard-lib.mjs";
+import { guardMode, manifestReferencePhotos, checkPages } from "./draft-guard-lib.mjs";
 
 const DIR = path.resolve(".next/server/app");
-const PAGINAS = { "/": "index.html", "/en": "en.html", "/fr": "fr.html" };
+const PAGES = { "/": "index.html", "/en": "en.html", "/fr": "fr.html" };
 
-const paginas = {};
-for (const [ruta, archivo] of Object.entries(PAGINAS)) {
-  const f = path.join(DIR, archivo);
+const pages = {};
+for (const [path, file] of Object.entries(PAGES)) {
+  const f = path.join(DIR, file);
   if (!fs.existsSync(f)) {
     console.error(`✗ Guarda: falta ${path.relative(process.cwd(), f)}. ¿Corriste next build?`);
     process.exit(1);
   }
-  paginas[ruta] = fs.readFileSync(f, "utf8");
+  pages[path] = fs.readFileSync(f, "utf8");
 }
 
-const enPaginas = revisarPaginas(paginas);
-const enManifiesto = referenciasDelManifiesto(fs.readFileSync(path.resolve("src/content/images.ts"), "utf8"));
-const fotos = [...new Set([...enPaginas.fotos, ...enManifiesto])].sort();
-const { textos } = enPaginas;
-const { estricta, permitido } = modoGuarda(process.env);
+const inPages = checkPages(pages);
+const inManifest = manifestReferencePhotos(fs.readFileSync(path.resolve("src/content/images.ts"), "utf8"));
+const photos = [...new Set([...inPages.photos, ...inManifest])].sort();
+const { texts } = inPages;
+const { strict, allowed } = guardMode(process.env);
 
-if (!fotos.length && !textos.length) {
+if (!photos.length && !texts.length) {
   console.log("✓ Guarda de borradores: sin fotos de referencia ni textos de borrador.");
   process.exit(0);
 }
 
-const lineas = [];
-if (fotos.length) lineas.push(`Fotos de referencia (${fotos.length}, en las páginas o en src/content/images.ts): ${fotos.join(", ")}`);
-if (textos.length) lineas.push(`Textos de borrador (${textos.length}):\n  - ${textos.join("\n  - ")}`);
-const detalle = lineas.join("\n");
+const lines = [];
+if (photos.length) lines.push(`Fotos de referencia (${photos.length}, en las páginas o en src/content/images.ts): ${photos.join(", ")}`);
+if (texts.length) lines.push(`Textos de borrador (${texts.length}):\n  - ${texts.join("\n  - ")}`);
+const detail = lines.join("\n");
 
-if (estricta && !permitido) {
-  console.error(`✗ Guarda de borradores: el build de producción no puede publicar borradores (AD-11).\n${detalle}\nReemplazalos, o usá ALLOW_DRAFT=1 solo en un preview.`);
+if (strict && !allowed) {
+  console.error(`✗ Guarda de borradores: el build de producción no puede publicar borradores (AD-11).\n${detail}\nReemplazalos, o usá ALLOW_DRAFT=1 solo en un preview.`);
   process.exit(1);
 }
-console.warn(`⚠ Guarda de borradores (${permitido ? "ALLOW_DRAFT=1" : "build local"}): quedan borradores.\n${detalle}`);
+console.warn(`⚠ Guarda de borradores (${allowed ? "ALLOW_DRAFT=1" : "build local"}): quedan borradores.\n${detail}`);

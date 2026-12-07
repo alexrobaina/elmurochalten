@@ -7,47 +7,47 @@ import { useEffect } from "react";
 type Gsap = typeof import("gsap").gsap;
 type ST = typeof import("gsap/ScrollTrigger").ScrollTrigger;
 
-export function Movimiento({ verLabel }: { verLabel: string }) {
+export function Motion({ viewLabel }: { viewLabel: string }) {
   useEffect(() => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (reduce || saveData) return;
 
-    let limpiar: (() => void) | undefined;
-    let cancelado = false;
-    const arrancar = async () => {
+    let clear: (() => void) | undefined;
+    let cancelled = false;
+    const start = async () => {
       const [{ gsap }, { ScrollTrigger }, { default: Lenis }] = await Promise.all([
         import("gsap"),
         import("gsap/ScrollTrigger"),
         import("lenis"),
       ]);
-      if (cancelado) return;
-      limpiar = montar(gsap, ScrollTrigger, Lenis, verLabel);
+      if (cancelled) return;
+      clear = mount(gsap, ScrollTrigger, Lenis, viewLabel);
     };
     // Después de la carga y en un momento libre: el contenido manda.
     const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const programar = () => (ric ? ric(() => void arrancar(), { timeout: 1200 }) : setTimeout(() => void arrancar(), 200));
-    if (document.readyState === "complete") programar();
-    else addEventListener("load", programar, { once: true });
+    const schedule = () => (ric ? ric(() => void start(), { timeout: 1200 }) : setTimeout(() => void start(), 200));
+    if (document.readyState === "complete") schedule();
+    else addEventListener("load", schedule, { once: true });
     return () => {
-      cancelado = true;
-      removeEventListener("load", programar);
-      limpiar?.();
+      cancelled = true;
+      removeEventListener("load", schedule);
+      clear?.();
     };
-  }, [verLabel]);
+  }, [viewLabel]);
   return null;
 }
 
-function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel: string) {
+function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel: string) {
   G.registerPlugin(ST);
   const root = document.documentElement;
   const fine = matchMedia("(pointer: fine)").matches;
   const $ = <E extends Element = HTMLElement>(s: string) => document.querySelector<E>(s);
   const $$ = <E extends Element = HTMLElement>(s: string) => Array.from(document.querySelectorAll<E>(s));
-  const quitar: (() => void)[] = [];
+  const remove: (() => void)[] = [];
   const on = <K extends keyof WindowEventMap>(el: Window | Document | Element, ev: K | string, fn: (e: never) => void, o?: AddEventListenerOptions) => {
     el.addEventListener(ev, fn as EventListener, o);
-    quitar.push(() => el.removeEventListener(ev, fn as EventListener));
+    remove.push(() => el.removeEventListener(ev, fn as EventListener));
   };
 
   root.classList.add("motion");
@@ -62,7 +62,7 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
     const tick = (time: number) => lenis?.raf(time * 1000);
     G.ticker.add(tick);
     G.ticker.lagSmoothing(0);
-    quitar.push(() => G.ticker.remove(tick));
+    remove.push(() => G.ticker.remove(tick));
     on(document, "click", (e: MouseEvent) => {
       const a = (e.target as Element).closest('a[href^="#"]');
       if (!a) return;
@@ -99,7 +99,7 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
     // Un día: horizontal en escritorio, con el sol que cruza.
     mm.add("(min-width: 901px)", () => {
       const track = $("#dayTrack")!;
-      const dia = $("#dia")!;
+      const day = $("#dia")!;
       const prog = $("#dayProgress")!;
       const bar = $("#dayProgress i")!;
       prog.style.display = "block";
@@ -117,7 +117,7 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
             const p = self.progress;
             G.set(bar, { scaleX: p });
             // En la cena (último panel, madera oscura) el título y la línea de horas pasan a claro.
-            dia.classList.toggle("is-night", p > 0.84);
+            day.classList.toggle("is-night", p > 0.84);
           },
         },
       });
@@ -127,7 +127,7 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
       });
       return () => {
         prog.style.display = "none";
-        dia.classList.remove("is-night");
+        day.classList.remove("is-night");
       };
     });
     mm.add("(max-width: 900px)", () => {
@@ -175,7 +175,7 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
     const label = document.createElement("span");
     cursor.append(label);
     document.body.append(cursor);
-    quitar.push(() => cursor.remove());
+    remove.push(() => cursor.remove());
     const cx = G.quickTo(cursor, "x", { duration: 0.25, ease: "power3" });
     const cy = G.quickTo(cursor, "y", { duration: 0.25, ease: "power3" });
     const peek = $("#peek");
@@ -184,37 +184,37 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
     const px = peek ? G.quickTo(peek, "x", { duration: 0.6, ease: "power3" }) : null;
     const py = peek ? G.quickTo(peek, "y", { duration: 0.6, ease: "power3" }) : null;
     if (peek) G.set(peek, { scale: 0.85 });
-    let oculto = false;
-    const ocultarCursor = (h: boolean) => { oculto = h; G.to(cursor, { scale: h ? 0 : 1, duration: 0.3 }); };
+    let hidden = false;
+    const hideCursor = (h: boolean) => { hidden = h; G.to(cursor, { scale: h ? 0 : 1, duration: 0.3 }); };
     on(window, "mousemove", (e: MouseEvent) => { cx(e.clientX); cy(e.clientY); px?.(e.clientX); py?.(e.clientY); }, { passive: true });
     on(document, "mouseover", (e: MouseEvent) => {
       const el = (e.target as Element).closest<HTMLElement>("[data-cursor], .pmedia, .feature");
-      if (el && !oculto) { cursor.classList.add("big"); label.textContent = el.dataset.cursor || verLabel; }
+      if (el && !hidden) { cursor.classList.add("big"); label.textContent = el.dataset.cursor || viewLabel; }
       else cursor.classList.remove("big");
     });
     // Vista previa de la carta: aparece al mover el mouse sobre un plato y se va al scrollear.
     // En pantallas angostas los platos ocupan todo el ancho y el puntero siempre queda encima de uno:
     // ahí no hay vista previa y se ven las miniaturas, como en el teléfono.
-    let platoActual: HTMLElement | null = null;
-    const mostrarPlato = (d: HTMLElement | null) => {
-      if (d === platoActual || !peek || !peekImg) return;
-      platoActual = d;
+    let currentDish: HTMLElement | null = null;
+    const showDish = (d: HTMLElement | null) => {
+      if (d === currentDish || !peek || !peekImg) return;
+      currentDish = d;
       if (!d) {
         G.to(peek, { autoAlpha: 0, scale: 0.85, duration: 0.35, ease: "power2.out", overwrite: "auto" });
-        ocultarCursor(false);
+        hideCursor(false);
         return;
       }
       const src = d.dataset.img!;
       if (peekImg.getAttribute("src") !== src) peekImg.setAttribute("src", src);
-      if (peekRef) peekRef.hidden = d.dataset.origen !== "referencia";
+      if (peekRef) peekRef.hidden = d.dataset.origin !== "reference";
       G.to(peek, { autoAlpha: 1, scale: 1, rotate: Math.random() * 6 - 3, duration: 0.5, ease: "power3.out", overwrite: "auto" });
-      ocultarCursor(true);
+      hideCursor(true);
     };
     on(document, "mousemove", (e: MouseEvent) => {
       const d = innerWidth > 900 ? (e.target as Element).closest<HTMLElement>(".dish.has-photo") : null;
-      mostrarPlato(d);
+      showDish(d);
     }, { passive: true });
-    on(window, "scroll", () => mostrarPlato(null), { passive: true });
+    on(window, "scroll", () => showDish(null), { passive: true });
     $$(".btn").forEach((b) => {
       on(b, "mousemove", (e: MouseEvent) => { const r = b.getBoundingClientRect(); G.to(b, { x: (e.clientX - r.left - r.width / 2) * 0.25, y: (e.clientY - r.top - r.height / 2) * 0.35, duration: 0.6, ease: "power3" }); });
       on(b, "mouseleave", () => { G.to(b, { x: 0, y: 0, duration: 0.8, ease: "elastic.out(1, .4)" }); });
@@ -222,17 +222,17 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
   }
 
   // Las fotos lazy cambian alturas: recalcular al cargar.
-  let espera: ReturnType<typeof setTimeout> | undefined;
-  const refrescar = () => {
-    clearTimeout(espera);
-    espera = setTimeout(() => ST.refresh(), 150);
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const refresh = () => {
+    clearTimeout(wait);
+    wait = setTimeout(() => ST.refresh(), 150);
   };
-  $$<HTMLImageElement>("img[loading=lazy]").forEach((img) => { if (!img.complete) on(img, "load", refrescar, { once: true }); });
+  $$<HTMLImageElement>("img[loading=lazy]").forEach((img) => { if (!img.complete) on(img, "load", refresh, { once: true }); });
   ST.refresh();
 
   return () => {
-    clearTimeout(espera);
-    quitar.forEach((f) => f());
+    clearTimeout(wait);
+    remove.forEach((f) => f());
     mm.revert();
     ctx.revert();
     ST.getAll().forEach((t) => t.kill());

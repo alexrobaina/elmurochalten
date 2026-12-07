@@ -1,24 +1,24 @@
 // Cupo por inventario de mesas (AD-4) y ventana del widget (AD-15). Funciones puras, sin E/S: las usan la
-// página (vía servidor), crearReserva y, más adelante, el panel. No hay otra implementación.
-import { diaSemana, instante, rangoFechas } from "@/lib/dates";
-import { falla, ok, type Resultado } from "@/lib/result";
+// página (vía servidor), createBooking y, más adelante, el panel. No hay otra implementación.
+import { weekday, instant, dateRange } from "@/lib/dates";
+import { fail, ok, type Result } from "@/lib/result";
 import {
-  esPasada,
-  estadoDelDia,
-  horasDelDia,
-  ventanaReserva,
-  type ConfigReservas,
-  type DiaVentana,
-  type Horario,
-  type HoraVentana,
-  type VentanaPersonas,
-  type VentanaPorPersonas,
+  isPast,
+  dayStatus,
+  arrivalTimes,
+  bookingWindow,
+  type BookingConfig,
+  type AvailabilityDay,
+  type Schedule,
+  type AvailabilitySlot,
+  type PartyAvailability,
+  type AvailabilityByPartySize,
 } from "./contract";
-import type { Bloqueo, Canal, Mesa, Reserva, Snapshot } from "./types";
+import type { Closure, Channel, Table, Booking, Snapshot } from "./types";
 
 /** Ids de mesa de una reserva ("5,7" → ["5", "7"]). */
-export const mesasDe = (r: Pick<Reserva, "mesaId">): string[] =>
-  r.mesaId
+export const tableIdsOf = (r: Pick<Booking, "tableId">): string[] =>
+  r.tableId
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -28,109 +28,109 @@ export const mesasDe = (r: Pick<Reserva, "mesaId">): string[] =>
  * al instante de `h`. Sin `liberada_en` ocupa toda la fecha, también los horarios anteriores a su hora.
  * `cancelada` y `no_vino` nunca ocupan.
  */
-export function ocupa(reserva: Reserva, fecha: string, h: string): boolean {
-  if (reserva.estado !== "confirmada" || reserva.fecha !== fecha) return false;
-  if (!reserva.liberadaEn) return true;
-  const liberada = Date.parse(reserva.liberadaEn);
-  if (Number.isNaN(liberada)) return true;
-  return liberada > instante(fecha, h).getTime();
+export function occupies(booking: Booking, date: string, h: string): boolean {
+  if (booking.status !== "confirmada" || booking.date !== date) return false;
+  if (!booking.releasedAt) return true;
+  const released = Date.parse(booking.releasedAt);
+  if (Number.isNaN(released)) return true;
+  return released > instant(date, h).getTime();
 }
 
 /** Mesa propia: `max_personas` si nadie la ocupa en `h`, si no 0. Compartida: lo que queda. */
-export function lugaresLibres(mesa: Mesa, fecha: string, h: string, reservas: Reserva[]): number {
-  const enLaMesa = reservas.filter((r) => mesasDe(r).includes(mesa.id) && ocupa(r, fecha, h));
-  if (!mesa.compartida) return enLaMesa.length ? 0 : mesa.maxPersonas;
-  return Math.max(0, mesa.maxPersonas - enLaMesa.reduce((s, r) => s + r.personas, 0));
+export function freeSeats(table: Table, date: string, h: string, bookings: Booking[]): number {
+  const atTable = bookings.filter((r) => tableIdsOf(r).includes(table.id) && occupies(r, date, h));
+  if (!table.shared) return atTable.length ? 0 : table.maxPartySize;
+  return Math.max(0, table.maxPartySize - atTable.reduce((s, r) => s + r.partySize, 0));
 }
 
 /**
  * Hasta qué hora una mesa queda libre para quien llega sin reservar (tablero del panel): la hora de la primera
  * reserva confirmada sin liberar de esa fecha. null: libre toda la noche.
  */
-export function libreHasta(mesa: Mesa, fecha: string, reservas: Reserva[]): string | null {
-  const horas = reservas
-    .filter((r) => r.estado === "confirmada" && r.fecha === fecha && !r.liberadaEn && mesasDe(r).includes(mesa.id))
-    .map((r) => r.hora)
+export function freeUntil(table: Table, date: string, bookings: Booking[]): string | null {
+  const times = bookings
+    .filter((r) => r.status === "confirmada" && r.date === date && !r.releasedAt && tableIdsOf(r).includes(table.id))
+    .map((r) => r.time)
     .sort();
-  return horas[0] ?? null;
+  return times[0] ?? null;
 }
 
 /** Un bloqueo `activo` cubre `h` si desde ≤ fecha ≤ hasta y, con horas, hora_desde ≤ h < hora_hasta (AD-19). */
-export function bloqueoCubre(b: Bloqueo, fecha: string, h?: string): boolean {
-  if (b.estado !== "activo" || fecha < b.desde || fecha > b.hasta) return false;
-  if (!b.horaDesde && !b.horaHasta) return true;
+export function closureCovers(b: Closure, date: string, h?: string): boolean {
+  if (b.status !== "activo" || date < b.from || date > b.to) return false;
+  if (!b.fromTime && !b.toTime) return true;
   if (h === undefined) return false;
-  return (!b.horaDesde || b.horaDesde <= h) && (!b.horaHasta || h < b.horaHasta);
+  return (!b.fromTime || b.fromTime <= h) && (!b.toTime || h < b.toTime);
 }
 
-export const bloqueada = (bloqueos: Bloqueo[], fecha: string, h: string) => bloqueos.some((b) => bloqueoCubre(b, fecha, h));
+export const isClosed = (closures: Closure[], date: string, h: string) => closures.some((b) => closureCovers(b, date, h));
 
-const admite = (m: Mesa, p: number, canal: Canal) => m.activo && (canal !== "web" || m.web) && m.minPersonas <= p && p <= m.maxPersonas;
+const fits = (m: Table, p: number, channel: Channel) => m.active && (channel !== "web" || m.web) && m.minPartySize <= p && p <= m.maxPartySize;
 
 /** ¿Alguna mesa activa (web, si el canal es web) admite `p` personas? Si no, es `grupo_grande`. */
-export const algunaMesaAdmite = (p: number, canal: Canal, mesas: Mesa[]) => mesas.some((m) => admite(m, p, canal));
+export const anyTableFits = (p: number, channel: Channel, tables: Table[]) => tables.some((m) => fits(m, p, channel));
 
-export type ErrorAsignacion = "sin_cupo" | "grupo_grande";
+export type AssignmentError = "sin_cupo" | "grupo_grande";
 
 /**
  * Mesa para `p` personas en (fecha, h). Primero las propias, por `max − min`, `max` y `orden`, todo ascendente;
  * si no hay, la compartida con menos lugares libres que alcance, y a igualdad por `orden`.
  * Ningún bloqueo activo puede cubrir la fecha y hora.
  */
-export function asignarMesa(p: number, fecha: string, h: string, canal: Canal, snapshot: Snapshot): Resultado<Mesa, ErrorAsignacion> {
-  const { mesas, reservas, bloqueos } = snapshot;
-  if (!algunaMesaAdmite(p, canal, mesas)) return falla("grupo_grande");
-  if (bloqueada(bloqueos, fecha, h)) return falla("sin_cupo");
-  const candidatas = mesas.filter((m) => admite(m, p, canal)).map((m) => ({ m, libres: lugaresLibres(m, fecha, h, reservas) }));
-  const propias = candidatas
-    .filter(({ m, libres }) => !m.compartida && libres >= p)
+export function assignTable(p: number, date: string, h: string, channel: Channel, snapshot: Snapshot): Result<Table, AssignmentError> {
+  const { tables, bookings, closures } = snapshot;
+  if (!anyTableFits(p, channel, tables)) return fail("grupo_grande");
+  if (isClosed(closures, date, h)) return fail("sin_cupo");
+  const candidates = tables.filter((m) => fits(m, p, channel)).map((m) => ({ m, free: freeSeats(m, date, h, bookings) }));
+  const own = candidates
+    .filter(({ m, free }) => !m.shared && free >= p)
     .sort(
       (a, b) =>
-        a.m.maxPersonas - a.m.minPersonas - (b.m.maxPersonas - b.m.minPersonas) || a.m.maxPersonas - b.m.maxPersonas || a.m.orden - b.m.orden,
+        a.m.maxPartySize - a.m.minPartySize - (b.m.maxPartySize - b.m.minPartySize) || a.m.maxPartySize - b.m.maxPartySize || a.m.order - b.m.order,
     );
-  if (propias.length) return ok(propias[0].m);
-  const compartidas = candidatas.filter(({ m, libres }) => m.compartida && libres >= p).sort((a, b) => a.libres - b.libres || a.m.orden - b.m.orden);
-  if (compartidas.length) return ok(compartidas[0].m);
-  return falla("sin_cupo");
+  if (own.length) return ok(own[0].m);
+  const shared = candidates.filter(({ m, free }) => m.shared && free >= p).sort((a, b) => a.free - b.free || a.m.order - b.m.order);
+  if (shared.length) return ok(shared[0].m);
+  return fail("sin_cupo");
 }
 
-export type ContextoVentana = { horarios: Horario[]; config: ConfigReservas; ahora: Date; snapshot: Snapshot };
+export type AvailabilityContext = { schedules: Schedule[]; config: BookingConfig; now: Date; snapshot: Snapshot };
 
 /**
- * consultarVentana(personas): por cada día de la ventana, su estado y el de cada horario. Corre solo en el
+ * queryAvailability(personas): por cada día de la ventana, su estado y el de cada horario. Corre solo en el
  * servidor. Como una reserva ocupa su mesa toda la fecha, las horas de un día solo difieren por bloqueos por
  * hora, la anticipación o Horarios. `foto` es la clave de la foto de la mesa compartida que se asignaría.
  */
-export function consultarVentana(personas: number, { horarios, config, ahora, snapshot }: ContextoVentana): VentanaPersonas {
-  const grupoGrande = !algunaMesaAdmite(personas, "web", snapshot.mesas);
-  const { desde, hasta } = ventanaReserva(ahora, config);
-  const dias: DiaVentana[] = [];
-  for (const fecha of rangoFechas(desde, hasta)) {
-    let foto: string | undefined;
-    const horas = horasDelDia(horarios, diaSemana(fecha)).map((hora): HoraVentana => {
-      if (bloqueada(snapshot.bloqueos, fecha, hora)) return { hora, estado: "bloqueada", compartida: false };
-      if (esPasada(fecha, hora, ahora, config)) return { hora, estado: "pasada", compartida: false };
-      const m = asignarMesa(personas, fecha, hora, "web", snapshot);
-      if (!m.ok) return { hora, estado: "completo", compartida: false };
-      if (!m.data.compartida) return { hora, estado: "libre", compartida: false };
-      foto ??= m.data.foto;
-      return { hora, estado: "compartida", compartida: true };
+export function queryAvailability(partySize: number, { schedules, config, now, snapshot }: AvailabilityContext): PartyAvailability {
+  const largeGroup = !anyTableFits(partySize, "web", snapshot.tables);
+  const { from, to } = bookingWindow(now, config);
+  const days: AvailabilityDay[] = [];
+  for (const date of dateRange(from, to)) {
+    let photo: string | undefined;
+    const times = arrivalTimes(schedules, weekday(date)).map((time): AvailabilitySlot => {
+      if (isClosed(snapshot.closures, date, time)) return { time, status: "bloqueada", shared: false };
+      if (isPast(date, time, now, config)) return { time, status: "pasada", shared: false };
+      const m = assignTable(partySize, date, time, "web", snapshot);
+      if (!m.ok) return { time, status: "completo", shared: false };
+      if (!m.data.shared) return { time, status: "libre", shared: false };
+      photo ??= m.data.photo;
+      return { time, status: "compartida", shared: true };
     });
-    const estado = estadoDelDia(horas);
-    if (estado === null) continue;
-    dias.push(foto ? { fecha, estado, horas, foto } : { fecha, estado, horas });
+    const status = dayStatus(times);
+    if (status === null) continue;
+    days.push(photo ? { date, status, times, photo } : { date, status, times });
   }
-  return { grupoGrande, dias };
+  return { largeGroup, days };
 }
 
 /**
  * La ventana de 1 a `max_personas_reserva` personas que la página manda al widget, sin pasar de la mesa web
  * activa más grande: para más personas ninguna mesa admite y el widget ya ofrece WhatsApp (grupo_grande).
  */
-export function ventanaPorPersonas(ctx: ContextoVentana): VentanaPorPersonas {
-  const mayor = Math.max(0, ...ctx.snapshot.mesas.filter((m) => m.activo && m.web).map((m) => m.maxPersonas));
-  const tope = Math.min(ctx.config.max_personas_reserva, mayor);
-  const salida: VentanaPorPersonas = {};
-  for (let p = 1; p <= tope; p++) salida[p] = consultarVentana(p, ctx);
-  return salida;
+export function availabilityByPartySize(ctx: AvailabilityContext): AvailabilityByPartySize {
+  const largest = Math.max(0, ...ctx.snapshot.tables.filter((m) => m.active && m.web).map((m) => m.maxPartySize));
+  const cap = Math.min(ctx.config.max_personas_reserva, largest);
+  const output: AvailabilityByPartySize = {};
+  for (let p = 1; p <= cap; p++) output[p] = queryAvailability(p, ctx);
+  return output;
 }

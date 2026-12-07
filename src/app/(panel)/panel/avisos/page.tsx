@@ -2,50 +2,50 @@
 // cancelaciones.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Avisos } from "@/components/panel/Notices";
-import { BarraPanel } from "@/components/panel/PanelBar";
-import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Header";
-import { SincronizarRecientes } from "@/components/panel/PanelClient";
-import { hayAvisos } from "@/features/bookings/board";
-import { cargarPanel } from "@/lib/panel/data";
-import { requerirSesion } from "@/lib/panel/session";
-import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/view";
+import { Notices } from "@/components/panel/Notices";
+import { PanelBar } from "@/components/panel/PanelBar";
+import { ReadBanner, Loading, Header } from "@/components/panel/Header";
+import { SyncRecent } from "@/components/panel/PanelClient";
+import { hasNotices } from "@/features/bookings/board";
+import { loadPanel } from "@/lib/panel/data";
+import { requireSession } from "@/lib/panel/session";
+import { noticesOf, contextOf, recentOf } from "@/lib/panel/view";
 
 export const metadata: Metadata = { title: "Avisos" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<Cargando titulo="Avisos" />}>
-      <Contenido />
+    <Suspense fallback={<Loading title="Avisos" />}>
+      <Content />
     </Suspense>
   );
 }
 
-async function Contenido() {
-  const { configCaida } = await requerirSesion("/panel/avisos");
-  const lectura = configCaida ? ({ ok: false } as const) : await cargarPanel();
-  if (!lectura.ok) {
+async function Content() {
+  const { configDown } = await requireSession("/panel/avisos");
+  const read = configDown ? ({ ok: false } as const) : await loadPanel();
+  if (!read.ok) {
     return (
       <div className="pn-app" id="pn-app">
-        <BandaLectura />
+        <ReadBanner />
         <main className="pn-main">
-          <Encabezado titulo="Avisos" />
+          <Header title="Avisos" />
         </main>
-        <BarraPanel actual="avisos" hayAvisos={false} />
+        <PanelBar current="avisos" hasNotices={false} />
       </div>
     );
   }
-  const d = lectura.datos;
-  const avisos = avisosDe(d);
-  const contexto = contextoDe(d);
+  const d = read.data;
+  const notices = noticesOf(d);
+  const context = contextOf(d);
   return (
     <div className="pn-app" id="pn-app">
       <main className="pn-main">
-        <Encabezado titulo="Avisos" />
-        <Avisos avisos={avisos} contexto={contexto} />
+        <Header title="Avisos" />
+        <Notices notices={notices} context={context} />
       </main>
-      <BarraPanel actual="avisos" hayAvisos={hayAvisos(avisos)} />
-      <SincronizarRecientes items={recientesDe(d)} hoy={contexto.hoy} />
+      <PanelBar current="avisos" hasNotices={hasNotices(notices)} />
+      <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );
 }

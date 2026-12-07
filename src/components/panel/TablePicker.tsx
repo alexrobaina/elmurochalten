@@ -3,55 +3,55 @@
 // las HH", calculados con las funciones de cupo de la web (tables.ts) y los datos de la página. Se puede elegir
 // una o varias; "Forzar" permite una mesa ocupada o varias juntas (la reserva queda forzada). Lo que decide es
 // el servidor, bajo el candado.
-import { libreHasta, lugaresLibres } from "@/features/bookings/tables";
-import { capacidad, capacidadLarga, horaCorta } from "@/features/bookings/board";
+import { freeUntil, freeSeats } from "@/features/bookings/tables";
+import { capacity, capacityLong, shortTime } from "@/features/bookings/board";
 import type { Snapshot } from "@/features/bookings/types";
 
-export function estadoMesa(m: Snapshot["mesas"][number], fecha: string, hora: string, personas: number, snap: Snapshot): { texto: string; sirve: boolean } {
-  const libres = lugaresLibres(m, fecha, hora, snap.reservas);
-  const confirmadas = snap.reservas.filter((r) => r.estado === "confirmada");
-  if (m.compartida) return { texto: `${libres} de ${m.maxPersonas} lugares libres`, sirve: libres >= personas && personas <= m.maxPersonas };
-  if (!libres) return { texto: `ocupada a las ${horaCorta(hora)}`, sirve: false };
-  const hasta = libreHasta(m, fecha, confirmadas);
-  const texto = hasta && hasta > hora ? `libre hasta las ${horaCorta(hasta)}` : "libre";
-  return { texto: personas < m.minPersonas || personas > m.maxPersonas ? `${texto} · no es para ${personas}` : texto, sirve: personas >= m.minPersonas && personas <= m.maxPersonas };
+export function tableStatus(m: Snapshot["tables"][number], date: string, time: string, partySize: number, snap: Snapshot): { text: string; serves: boolean } {
+  const free = freeSeats(m, date, time, snap.bookings);
+  const confirmed = snap.bookings.filter((r) => r.status === "confirmada");
+  if (m.shared) return { text: `${free} de ${m.maxPartySize} lugares libres`, serves: free >= partySize && partySize <= m.maxPartySize };
+  if (!free) return { text: `ocupada a las ${shortTime(time)}`, serves: false };
+  const to = freeUntil(m, date, confirmed);
+  const text = to && to > time ? `libre hasta las ${shortTime(to)}` : "libre";
+  return { text: partySize < m.minPartySize || partySize > m.maxPartySize ? `${text} · no es para ${partySize}` : text, serves: partySize >= m.minPartySize && partySize <= m.maxPartySize };
 }
 
-export function SelectorMesas({
-  fecha,
-  hora,
-  personas,
+export function TablePicker({
+  date,
+  time,
+  partySize,
   snap,
-  elegidas,
-  onCambiar,
-  idLeyenda,
+  chosen,
+  onChange,
+  legendId,
 }: {
-  fecha: string;
-  hora: string;
-  personas: number;
+  date: string;
+  time: string;
+  partySize: number;
   snap: Snapshot;
-  elegidas: string[];
-  onCambiar: (ids: string[]) => void;
-  idLeyenda: string;
+  chosen: string[];
+  onChange: (ids: string[]) => void;
+  legendId: string;
 }) {
-  const mesas = snap.mesas.filter((m) => m.activo).sort((a, b) => a.orden - b.orden);
-  const alternar = (id: string) => onCambiar(elegidas.includes(id) ? elegidas.filter((x) => x !== id) : [...elegidas, id]);
+  const tables = snap.tables.filter((m) => m.active).sort((a, b) => a.order - b.order);
+  const toggle = (id: string) => onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
-    <ul className="pn-mesas" role="group" aria-labelledby={idLeyenda}>
-      {mesas.map((m) => {
-        const e = estadoMesa(m, fecha, hora, personas, snap);
-        const elegida = elegidas.includes(m.id);
+    <ul className="pn-mesas" role="group" aria-labelledby={legendId}>
+      {tables.map((m) => {
+        const e = tableStatus(m, date, time, partySize, snap);
+        const isChosen = chosen.includes(m.id);
         return (
           <li key={m.id}>
-            <button type="button" className="pn-mesa" data-sirve={e.sirve || undefined} aria-pressed={elegida} onClick={() => alternar(m.id)}>
+            <button type="button" className="pn-mesa" data-sirve={e.serves || undefined} aria-pressed={isChosen} onClick={() => toggle(m.id)}>
               <span className="pn-mesa-nombre">
                 Mesa {m.id}
-                <span className="sr-only">, {capacidadLarga(m)}</span>
-                <small aria-hidden="true">{capacidad(m)}</small>
+                <span className="sr-only">, {capacityLong(m)}</span>
+                <small aria-hidden="true">{capacity(m)}</small>
               </span>
               <span className="pn-mesa-estado">
-                {e.texto}
-                {elegida ? <b className="pn-mesa-elegida"> · elegida</b> : null}
+                {e.text}
+                {isChosen ? <b className="pn-mesa-elegida"> · elegida</b> : null}
               </span>
             </button>
           </li>

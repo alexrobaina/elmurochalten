@@ -5,61 +5,61 @@
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import {
-  abrirDia,
-  anularBloqueo,
-  cambiarEstado,
-  cerrarDia,
-  crearBloqueo,
-  crearReservaPanel,
-  liberarMesa,
-  marcarLlegada,
-  modificarReserva,
-  resolverAviso,
-  type BloqueoNuevo,
-  type CambiosPanel,
-  type CodigoPanel,
-  type DetallePanel,
-  type EleccionMesa,
-  type EstadoPanel,
-  type ResultadoPanel,
+  openDay,
+  revokeClosure,
+  changeStatus,
+  closeDay,
+  createClosure,
+  createPanelBooking,
+  releaseTable,
+  markArrival,
+  changeBooking,
+  resolveNotice,
+  type NewClosure,
+  type PanelChanges,
+  type PanelErrorCode,
+  type PanelErrorDetail,
+  type TableChoice,
+  type PanelStatus,
+  type PanelResult,
 } from "@/features/bookings/panel";
-import type { DepsReservas } from "@/features/bookings/service";
-import { normalizarTelefono } from "@/features/bookings/validation";
-import { esFecha, esHora } from "@/lib/dates";
-import { IDIOMAS } from "@/lib/i18n";
+import type { BookingDeps } from "@/features/bookings/service";
+import { normalizePhone } from "@/features/bookings/validation";
+import { isDate, isTime } from "@/lib/dates";
+import { LOCALES } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import { depsPanel } from "@/lib/panel/data";
-import { sesionAccion } from "@/lib/panel/session";
+import { actionSession } from "@/lib/panel/session";
 import { TAGS } from "@/lib/tags";
 
-export type CodigoAccion = CodigoPanel | "sesion_vencida";
-export type RespuestaPanel<T> = { ok: true; data: T } | { ok: false; error: CodigoAccion; detalle?: DetallePanel };
+export type ActionErrorCode = PanelErrorCode | "sesion_vencida";
+export type PanelResponse<T> = { ok: true; data: T } | { ok: false; error: ActionErrorCode; detail?: PanelErrorDetail };
 
 /** Lo que cambió se ve en la próxima carga (AD-10). Fuera de Next (tests) no hace nada. */
-function vencer(tags: string[]) {
+function expireTags(tags: string[]) {
   for (const t of tags) {
     try {
       updateTag(t);
     } catch (error) {
-      log({ evento: "update_tag_fallido", error });
+      log({ event: "update_tag_fallido", error });
     }
   }
 }
 
-async function conSesion<T>(fn: (email: string, deps: DepsReservas) => Promise<ResultadoPanel<T>>): Promise<RespuestaPanel<T>> {
-  const s = await sesionAccion();
+async function withSession<T>(fn: (email: string, deps: BookingDeps) => Promise<PanelResult<T>>): Promise<PanelResponse<T>> {
+  const s = await actionSession();
   // Sesión vencida: la acción no se aplica. Config caída: banda de error, nunca "sin acceso".
-  if (s.estado === "sin_sesion" || s.estado === "sin_acceso") return { ok: false, error: "sesion_vencida" };
-  if (s.estado === "config_caida") return { ok: false, error: "servicio_no_disponible" };
+  if (s.status === "sin_sesion" || s.status === "sin_acceso") return { ok: false, error: "sesion_vencida" };
+  if (s.status === "config_caida") return { ok: false, error: "servicio_no_disponible" };
   const deps = await depsPanel();
   if (!deps) return { ok: false, error: "servicio_no_disponible" };
   const r = await fn(s.email, deps);
-  if (r.ok) vencer([TAGS.reservas, TAGS.bloqueos]);
+  if (r.ok) expireTags([TAGS.bookings, TAGS.closures]);
   return r;
 }
 
-const textoLimpio = (max: number) => z.string().trim().min(1).max(max);
-const opcional = (max: number) =>
+const cleanText = (max: number) => z.string().trim().min(1).max(max);
+const optional = (max: number) =>
   z
     .string()
     .trim()
@@ -67,122 +67,122 @@ const opcional = (max: number) =>
     .optional()
     .transform((v) => v ?? "");
 
-const reservaSchema = z.object({
-  fecha: z.string().refine(esFecha),
-  hora: z.string().refine(esHora),
-  personas: z.coerce.number().int().min(1).max(200),
-  nombre: textoLimpio(80),
+const bookingSchema = z.object({
+  date: z.string().refine(isDate),
+  time: z.string().refine(isTime),
+  partySize: z.coerce.number().int().min(1).max(200),
+  name: cleanText(80),
   // El equipo carga números de todo el mundo: con + y código de país, o argentinos sin él.
-  telefono: z.string().transform((v, ctx) => normalizarTelefono(v, "es") ?? (ctx.addIssue({ code: "custom", message: "telefono" }), z.NEVER)),
+  phone: z.string().transform((v, ctx) => normalizePhone(v, "es") ?? (ctx.addIssue({ code: "custom", message: "phone" }), z.NEVER)),
   email: z.string().trim().pipe(z.email().max(120)),
-  nota: opcional(500),
+  note: optional(500),
 });
 
-const eleccionSchema = z.object({
-  mesaIds: z.array(z.string().trim().min(1).max(64)).max(12).optional(),
-  forzar: z.boolean().optional(),
+const tableChoiceSchema = z.object({
+  tableIds: z.array(z.string().trim().min(1).max(64)).max(12).optional(),
+  force: z.boolean().optional(),
 });
 
-function invalidos(error: z.ZodError) {
-  return { ok: false as const, error: "datos_invalidos" as const, detalle: { campos: [...new Set(error.issues.map((i) => String(i.path[0])))] } };
+function invalidRows(error: z.ZodError) {
+  return { ok: false as const, error: "datos_invalidos" as const, detail: { fields: [...new Set(error.issues.map((i) => String(i.path[0])))] } };
 }
 
-const INVALIDOS = { ok: false as const, error: "datos_invalidos" as const };
+const INVALID = { ok: false as const, error: "datos_invalidos" as const };
 /** Las acciones reciben lo que mande el navegador: ids de texto cortos, booleanos de verdad, motivo de texto. */
-const esId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
-const motivoValido = (v: unknown): v is string | undefined => v === undefined || v === null || (typeof v === "string" && v.length <= 120);
+const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
+const validReason = (v: unknown): v is string | undefined => v === undefined || v === null || (typeof v === "string" && v.length <= 120);
 
-export type DatosReserva = { fecha: string; hora: string; personas: number | string; nombre: string; telefono: string; email: string; nota?: string };
+export type BookingData = { date: string; time: string; partySize: number | string; name: string; phone: string; email: string; note?: string };
 
 /** Nueva: la `clave` (ULID del formulario) hace que un doble toque sea una sola reserva y un solo mail. */
-export async function accionNueva(datos: DatosReserva & { clave: string; idioma: string } & EleccionMesa) {
-  const v = reservaSchema
-    .extend({ clave: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/), idioma: z.enum(IDIOMAS) })
-    .merge(eleccionSchema)
-    .safeParse(datos);
-  if (!v.success) return invalidos(v.error);
-  return conSesion((_, deps) => crearReservaPanel({ ...v.data, nota: v.data.nota || undefined }, deps));
+export async function newBookingAction(data: BookingData & { requestId: string; locale: string } & TableChoice) {
+  const v = bookingSchema
+    .extend({ requestId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/), locale: z.enum(LOCALES) })
+    .merge(tableChoiceSchema)
+    .safeParse(data);
+  if (!v.success) return invalidRows(v.error);
+  return withSession((_, deps) => createPanelBooking({ ...v.data, note: v.data.note || undefined }, deps));
 }
 
 /** Editar (sin idioma) y Cambiar mesa. */
-export async function accionEditar(id: string, datos: Partial<DatosReserva> & EleccionMesa) {
-  if (!esId(id)) return INVALIDOS;
-  const v = reservaSchema.partial().merge(eleccionSchema).safeParse(datos);
-  if (!v.success) return invalidos(v.error);
-  const cambios: CambiosPanel = v.data;
-  return conSesion((_, deps) => modificarReserva(id, cambios, deps));
+export async function editAction(id: string, data: Partial<BookingData> & TableChoice) {
+  if (!isId(id)) return INVALID;
+  const v = bookingSchema.partial().merge(tableChoiceSchema).safeParse(data);
+  if (!v.success) return invalidRows(v.error);
+  const changes: PanelChanges = v.data;
+  return withSession((_, deps) => changeBooking(id, changes, deps));
 }
 
-export async function accionEstado(id: string, estado: EstadoPanel, eleccion: EleccionMesa = {}) {
-  if (!esId(id) || !["confirmada", "cancelada", "no_vino"].includes(estado)) return { ok: false as const, error: "datos_invalidos" as const };
-  const e = eleccionSchema.safeParse(eleccion);
-  if (!e.success) return invalidos(e.error);
-  return conSesion((_, deps) => cambiarEstado(id, estado, e.data, deps));
+export async function statusAction(id: string, status: PanelStatus, choice: TableChoice = {}) {
+  if (!isId(id) || !["confirmada", "cancelada", "no_vino"].includes(status)) return { ok: false as const, error: "datos_invalidos" as const };
+  const e = tableChoiceSchema.safeParse(choice);
+  if (!e.success) return invalidRows(e.error);
+  return withSession((_, deps) => changeStatus(id, status, e.data, deps));
 }
 
-export async function accionLlegada(id: string, deshacer: boolean) {
-  if (!esId(id) || typeof deshacer !== "boolean") return INVALIDOS;
-  return conSesion((_, deps) => marcarLlegada(id, { deshacer }, deps));
+export async function arrivalAction(id: string, undo: boolean) {
+  if (!isId(id) || typeof undo !== "boolean") return INVALID;
+  return withSession((_, deps) => markArrival(id, { undo }, deps));
 }
 
-export async function accionLiberar(id: string, deshacer: boolean) {
-  if (!esId(id) || typeof deshacer !== "boolean") return INVALIDOS;
-  return conSesion((_, deps) => liberarMesa(id, { deshacer }, deps));
+export async function releaseAction(id: string, undo: boolean) {
+  if (!isId(id) || typeof undo !== "boolean") return INVALID;
+  return withSession((_, deps) => releaseTable(id, { undo }, deps));
 }
 
-export async function accionYaAvise(id: string) {
-  if (!esId(id)) return INVALIDOS;
-  return conSesion((_, deps) => resolverAviso(id, deps));
+export async function alreadyNotifiedAction(id: string) {
+  if (!isId(id)) return INVALID;
+  return withSession((_, deps) => resolveNotice(id, deps));
 }
 
-export async function accionCerrarDia(fecha: string, motivo?: string) {
-  if (typeof fecha !== "string" || !esFecha(fecha) || !motivoValido(motivo)) return INVALIDOS;
-  return conSesion((email, deps) => cerrarDia(fecha, motivo || undefined, email, deps));
+export async function closeDayAction(date: string, reason?: string) {
+  if (typeof date !== "string" || !isDate(date) || !validReason(reason)) return INVALID;
+  return withSession((email, deps) => closeDay(date, reason || undefined, email, deps));
 }
 
-export async function accionAbrirDia(fecha: string) {
-  if (typeof fecha !== "string" || !esFecha(fecha)) return INVALIDOS;
-  return conSesion((email, deps) => abrirDia(fecha, email, deps));
+export async function openDayAction(date: string) {
+  if (typeof date !== "string" || !isDate(date)) return INVALID;
+  return withSession((email, deps) => openDay(date, email, deps));
 }
 
-export async function accionCerrar(entrada: BloqueoNuevo) {
-  if (!entrada || typeof entrada !== "object" || !motivoValido(entrada.motivo)) return INVALIDOS;
-  const texto = (v: unknown) => (typeof v === "string" && v.length <= 10 ? v : undefined);
-  const b: BloqueoNuevo = {
-    desde: texto(entrada.desde) ?? "",
-    hasta: texto(entrada.hasta) ?? "",
-    horaDesde: texto(entrada.horaDesde),
-    horaHasta: texto(entrada.horaHasta),
-    motivo: entrada.motivo || undefined,
+export async function closeAction(input: NewClosure) {
+  if (!input || typeof input !== "object" || !validReason(input.reason)) return INVALID;
+  const text = (v: unknown) => (typeof v === "string" && v.length <= 10 ? v : undefined);
+  const b: NewClosure = {
+    from: text(input.from) ?? "",
+    to: text(input.to) ?? "",
+    fromTime: text(input.fromTime),
+    toTime: text(input.toTime),
+    reason: input.reason || undefined,
   };
-  return conSesion((email, deps) => crearBloqueo(b, email, deps));
+  return withSession((email, deps) => createClosure(b, email, deps));
 }
 
-export async function accionAbrirHoras(id: string) {
-  if (!esId(id)) return INVALIDOS;
-  return conSesion((_, deps) => anularBloqueo(id, deps));
+export async function openTimesAction(id: string) {
+  if (!isId(id)) return INVALID;
+  return withSession((_, deps) => revokeClosure(id, deps));
 }
 
 /** "Actualizar datos": vence todas las hojas y vuelve a leer. */
-export async function accionActualizar(): Promise<RespuestaPanel<{ hora: string }>> {
-  const s = await sesionAccion();
-  if (s.estado === "sin_sesion" || s.estado === "sin_acceso") return { ok: false, error: "sesion_vencida" };
-  vencer(Object.values(TAGS));
+export async function reloadDataAction(): Promise<PanelResponse<{ time: string }>> {
+  const s = await actionSession();
+  if (s.status === "sin_sesion" || s.status === "sin_acceso") return { ok: false, error: "sesion_vencida" };
+  expireTags(Object.values(TAGS));
   try {
     refresh();
   } catch {}
-  return { ok: true, data: { hora: new Date().toISOString() } };
+  return { ok: true, data: { time: new Date().toISOString() } };
 }
 
 /**
  * El refresco de cada 60 s y al volver a la pestaña. Pasa por una acción (y no por router.refresh) para renovar
  * la cookie de sesión si le quedan menos de 15 días: las páginas no pueden escribir cookies.
  */
-export async function accionRefrescar(): Promise<{ ok: boolean; sesion: boolean }> {
-  const s = await sesionAccion();
-  if (s.estado === "sin_sesion" || s.estado === "sin_acceso") return { ok: false, sesion: false };
+export async function refreshAction(): Promise<{ ok: boolean; session: boolean }> {
+  const s = await actionSession();
+  if (s.status === "sin_sesion" || s.status === "sin_acceso") return { ok: false, session: false };
   try {
     refresh();
   } catch {}
-  return { ok: true, sesion: true };
+  return { ok: true, session: true };
 }

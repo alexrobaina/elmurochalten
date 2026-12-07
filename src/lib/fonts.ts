@@ -37,4 +37,4 @@ export const hand = Caveat({
   preload: false,
 });
 
-export const fuentes = `${display.variable} ${body.variable} ${smallCaps.variable} ${hand.variable}`;
+export const sources = `${display.variable} ${body.variable} ${smallCaps.variable} ${hand.variable}`;

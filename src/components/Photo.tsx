@@ -1,38 +1,38 @@
-import { imagen, urlImagen, urlPorDefecto, type ClaveImagen } from "@/content/images";
-import { traductor } from "@/content/dictionaries";
-import type { Idioma } from "@/lib/i18n";
+import { image, imageUrl, defaultImageUrl, type ImageKey } from "@/content/images";
+import { translator } from "@/content/dictionaries";
+import type { Locale } from "@/lib/i18n";
 
 type Props = {
-  clave: ClaveImagen;
-  idioma: Idioma;
+  photoKey: ImageKey;
+  locale: Locale;
   sizes: string;
   className?: string;
   id?: string;
   /** Texto alternativo propio (por ejemplo, el nombre del plato). "" para fotos decorativas. */
   alt?: string;
-  prioridad?: boolean;
+  priority?: boolean;
 };
 
 /** <picture> con AVIF y WebP en varios anchos (AD-17). Marca el origen para la guarda de build (AD-11). */
-export function Foto({ clave, idioma, sizes, className, id, alt, prioridad }: Props) {
-  const img = imagen(clave);
-  const v = img.variantes;
-  const anchos = v?.widths ?? [];
-  const srcSet = (f: "avif" | "webp") => anchos.map((w) => `${urlImagen(clave, w, f)} ${w}w`).join(", ");
-  const fallback = urlPorDefecto(clave);
+export function Photo({ photoKey, locale, sizes, className, id, alt, priority }: Props) {
+  const img = image(photoKey);
+  const v = img.variants;
+  const widths = v?.widths ?? [];
+  const srcSet = (f: "avif" | "webp") => widths.map((w) => `${imageUrl(photoKey, w, f)} ${w}w`).join(", ");
+  const fallback = defaultImageUrl(photoKey);
   return (
-    <picture data-foto={clave} data-origen={img.origen}>
-      {anchos.length > 0 && <source type="image/avif" srcSet={srcSet("avif")} sizes={sizes} />}
-      {anchos.length > 0 && <source type="image/webp" srcSet={srcSet("webp")} sizes={sizes} />}
+    <picture data-photo={photoKey} data-origin={img.origin}>
+      {widths.length > 0 && <source type="image/avif" srcSet={srcSet("avif")} sizes={sizes} />}
+      {widths.length > 0 && <source type="image/webp" srcSet={srcSet("webp")} sizes={sizes} />}
       <img
         id={id}
         className={className}
         src={fallback}
-        alt={alt ?? img.alt[idioma]}
+        alt={alt ?? img.alt[locale]}
         width={v?.width}
         height={v?.height}
-        loading={prioridad ? "eager" : "lazy"}
-        fetchPriority={prioridad ? "high" : undefined}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         decoding="async"
       />
     </picture>
@@ -40,9 +40,9 @@ export function Foto({ clave, idioma, sizes, className, id, alt, prioridad }: Pr
 }
 
 /** Marca "Foto de referencia" para las fotos de stock (AD-11), o el crédito de Lenga. */
-export function MarcaFoto({ clave, idioma, style }: { clave: ClaveImagen; idioma: Idioma; style?: React.CSSProperties }) {
-  const img = imagen(clave);
-  if (img.origen === "referencia") return <span className="ref" style={style}>{traductor(idioma)("ref")}</span>;
-  if (img.credito) return <span className="ref" style={style}>{img.credito}</span>;
+export function PhotoMark({ photoKey, locale, style }: { photoKey: ImageKey; locale: Locale; style?: React.CSSProperties }) {
+  const img = image(photoKey);
+  if (img.origin === "reference") return <span className="ref" style={style}>{translator(locale)("ref")}</span>;
+  if (img.credit) return <span className="ref" style={style}>{img.credit}</span>;
   return null;
 }

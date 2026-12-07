@@ -1,8 +1,8 @@
-import { NoEncontrada } from "@/components/NotFoundView";
-import { metadataNoEncontrada } from "@/lib/metadata";
+import { NotFoundView } from "@/components/NotFoundView";
+import { notFoundMetadata } from "@/lib/metadata";
 
-export const metadata = metadataNoEncontrada("fr");
+export const metadata = notFoundMetadata("fr");
 
 export default function NotFound() {
-  return <NoEncontrada idioma="fr" />;
+  return <NotFoundView locale="fr" />;
 }

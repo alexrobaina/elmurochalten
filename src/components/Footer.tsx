@@ -1,23 +1,23 @@
 import type { T } from "@/content/dictionaries";
-import { linkMapa, site, temporadas } from "@/content/site";
+import { mapLink, site, seasons } from "@/content/site";
 import type { Config } from "@/features/config/types";
-import type { Idioma } from "@/lib/i18n";
-import { Idiomas } from "./LanguageSwitcher";
+import type { Locale } from "@/lib/i18n";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
-export function Pie({ idioma, t, config, conReferencias }: { idioma: Idioma; t: T; config: Config; conReferencias: boolean }) {
-  const horario = config[`horario_atencion_${idioma}`] || config.horario_atencion_es;
-  const mapa = linkMapa;
+export function Footer({ locale, t, config, withReferencePhotos }: { locale: Locale; t: T; config: Config; withReferencePhotos: boolean }) {
+  const schedule = config[`horario_atencion_${locale}`] || config.horario_atencion_es;
+  const map = mapLink;
   return (
     <footer className="foot">
       <div className="wrap foot-grid">
         <div>
           <small>{t("ft.d")}</small>
           <p>
-            {site.direccion.calle}
+            {site.address.street}
             <br />
-            {site.direccion.localidad}, {site.direccion.provincia}
+            {site.address.locality}, {site.address.province}
             <br />
-            <a href={mapa} target="_blank" rel="noopener">
+            <a href={map} target="_blank" rel="noopener">
               {t("ft.mapa")}
             </a>
           </p>
@@ -25,9 +25,9 @@ export function Pie({ idioma, t, config, conReferencias }: { idioma: Idioma; t: 
         <div>
           <small>{t("ft.h")}</small>
           <p>
-            {horario && (
+            {schedule && (
               <>
-                <span style={{ whiteSpace: "pre-line" }}>{horario}</span>
+                <span style={{ whiteSpace: "pre-line" }}>{schedule}</span>
                 <br />
               </>
             )}
@@ -60,7 +60,7 @@ export function Pie({ idioma, t, config, conReferencias }: { idioma: Idioma; t: 
         )}
         <div>
           <small>{t("ft.i")}</small>
-          <Idiomas idioma={idioma} etiqueta={t("lang.aria")} />
+          <LanguageSwitcher locale={locale} label={t("lang.aria")} />
         </div>
       </div>
       <div className="foot-word" id="footWord" aria-hidden="true">
@@ -74,9 +74,9 @@ export function Pie({ idioma, t, config, conReferencias }: { idioma: Idioma; t: 
         </em>
       </div>
       <div className="wrap foot-bottom">
-        <span>{t("ft.thanks", { n: temporadas })}</span>
+        <span>{t("ft.thanks", { n: seasons })}</span>
         <span>
-          {conReferencias ? t("ft.creditsRef") : t("ft.credits")} {t("ft.web")}
+          {withReferencePhotos ? t("ft.creditsRef") : t("ft.credits")} {t("ft.web")}
         </span>
       </div>
     </footer>

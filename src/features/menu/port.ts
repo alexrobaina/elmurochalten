@@ -1,6 +1,6 @@
-import type { Resultado } from "@/lib/result";
-import type { CartaCruda } from "./types";
+import type { Result } from "@/lib/result";
+import type { RawMenu } from "./types";
 
-export interface CartaRepo {
-  leerCarta(): Promise<Resultado<CartaCruda, "servicio_no_disponible">>;
+export interface MenuRepo {
+  readMenu(): Promise<Result<RawMenu, "servicio_no_disponible">>;
 }

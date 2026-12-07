@@ -1,81 +1,81 @@
 "use client";
 // Avisos (EXPERIENCE.md): secciones fijas, en orden; las vacías no se muestran. Todo es derivado: lo único que
-// se escribe es "Ya le avisé" (resolverAviso). Arriba, "Activar sonido" y "Actualizar datos".
+// se escribe es "Ya le avisé" (resolveNotice). Arriba, "Activar sonido" y "Actualizar datos".
 import { useState } from "react";
-import { accionActualizar, accionYaAvise } from "@/app/(panel)/panel/actions";
-import { horaDe, personasTexto, type Avisos as DatosAvisos } from "@/features/bookings/board";
-import type { Reserva } from "@/features/bookings/types";
-import { linkWhatsappCliente, type EventoWhatsapp } from "@/features/bookings/whatsapp";
+import { reloadDataAction, alreadyNotifiedAction } from "@/app/(panel)/panel/actions";
+import { timeOf, partySizeText, type NoticeSections } from "@/features/bookings/board";
+import type { Booking } from "@/features/bookings/types";
+import { customerWhatsappLink, type WhatsappEvent } from "@/features/bookings/whatsapp";
 import { usePanel } from "./PanelClient";
-import { IDIOMA_NOMBRE, diaRelativo } from "./texts";
-import type { ContextoPanel } from "./types";
+import { LOCALE_NAME, relativeDay } from "./texts";
+import type { PanelContext } from "./types";
 
-const EVENTO_MAIL: Record<string, string> = { confirmacion: "confirmación", modificacion: "cambio", cancelacion: "cancelación", recordatorio: "recordatorio" };
-const PLANTILLA: Record<string, EventoWhatsapp> = { confirmacion: "confirmacion", modificacion: "modificacion", cancelacion: "cancelacion", recordatorio: "recordatorio" };
+const MAIL_EVENT: Record<string, string> = { confirmation: "confirmación", change: "cambio", cancellation: "cancelación", reminder: "recordatorio" };
+const TEMPLATE: Record<string, WhatsappEvent> = { confirmation: "confirmacion", change: "modificacion", cancellation: "cancelacion", reminder: "recordatorio" };
 
-function Wa({ r, evento, tolerancia }: { r: Reserva; evento: EventoWhatsapp; tolerancia: number }) {
+function Wa({ r, event, grace }: { r: Booking; event: WhatsappEvent; grace: number }) {
   return (
-    <a className="pn-boton pn-boton-claro pn-boton-chico" href={linkWhatsappCliente(evento, r, tolerancia)} target="_blank" rel="noreferrer">
-      Escribir por WhatsApp<span className="sr-only"> a {r.nombre}, en {IDIOMA_NOMBRE[r.idioma]} (se abre en WhatsApp)</span>
+    <a className="pn-boton pn-boton-claro pn-boton-chico" href={customerWhatsappLink(event, r, grace)} target="_blank" rel="noreferrer">
+      Escribir por WhatsApp<span className="sr-only"> a {r.name}, en {LOCALE_NAME[r.locale]} (se abre en WhatsApp)</span>
     </a>
   );
 }
 
-export function Avisos({ avisos, contexto }: { avisos: DatosAvisos; contexto: ContextoPanel }) {
-  const { sonido, cambiarSonido, ejecutar, avisar } = usePanel();
-  const [estado, setEstado] = useState<"" | "actualizando" | string>("");
-  const [resueltos, setResueltos] = useState<string[]>([]);
-  const hoy = contexto.hoy;
-  const cuando = (r: Reserva) => `${diaRelativo(r.fecha, hoy)} ${r.hora}`;
-  const mails = avisos.mails.filter((r) => !resueltos.includes(r.id));
-  const vacio = !mails.length && !avisos.cerradas.length && !avisos.revisar.length && !avisos.problemas.length && !avisos.nuevas.length && !avisos.cancelaciones.length;
+export function Notices({ notices, context }: { notices: NoticeSections; context: PanelContext }) {
+  const { sound, changeSound, execute, notify } = usePanel();
+  const [status, setStatus] = useState<"" | "actualizando" | string>("");
+  const [resolved, setResolved] = useState<string[]>([]);
+  const today = context.today;
+  const when = (r: Booking) => `${relativeDay(r.date, today)} ${r.time}`;
+  const emails = notices.emails.filter((r) => !resolved.includes(r.id));
+  const isEmpty = !emails.length && !notices.closed.length && !notices.review.length && !notices.problems.length && !notices.newBookings.length && !notices.cancellations.length;
 
-  async function actualizar() {
-    setEstado("actualizando");
-    const r = await ejecutar(accionActualizar());
-    setEstado(r.ok ? `Datos al día · ${horaDe(r.data.hora)}` : "");
+  async function update() {
+    setStatus("actualizando");
+    const r = await execute(reloadDataAction());
+    setStatus(r.ok ? `Datos al día · ${timeOf(r.data.time)}` : "");
   }
 
-  async function yaAvise(r: Reserva) {
-    const res = await ejecutar(accionYaAvise(r.id));
+  async function alreadyNotified(r: Booking) {
+    const res = await execute(alreadyNotifiedAction(r.id));
     if (res.ok) {
-      setResueltos((x) => [...x, r.id]);
-      avisar({ texto: `${r.nombre}: aviso resuelto` });
+      setResolved((x) => [...x, r.id]);
+      notify({ text: `${r.name}: aviso resuelto` });
     }
   }
 
   return (
     <>
       <div className="pn-fila-botones pn-avisos-controles">
-        <button type="button" className="pn-boton pn-boton-claro" aria-pressed={sonido} onClick={() => cambiarSonido(!sonido)}>
+        <button type="button" className="pn-boton pn-boton-claro" aria-pressed={sound} onClick={() => changeSound(!sound)}>
           Sonido
         </button>
         <span className="pn-estado-datos" aria-hidden="true">
-          {sonido ? "activado" : "apagado"}
+          {sound ? "activado" : "apagado"}
         </span>
-        <button type="button" className="pn-boton pn-boton-claro" aria-disabled={estado === "actualizando" || undefined} onClick={() => estado !== "actualizando" && void actualizar()}>
-          {estado === "actualizando" ? "Actualizando…" : "Actualizar datos"}
+        <button type="button" className="pn-boton pn-boton-claro" aria-disabled={status === "actualizando" || undefined} onClick={() => status !== "actualizando" && void update()}>
+          {status === "actualizando" ? "Actualizando…" : "Actualizar datos"}
         </button>
         <span className="pn-estado-datos" role="status">
-          {estado && estado !== "actualizando" ? estado : ""}
+          {status && status !== "actualizando" ? status : ""}
         </span>
       </div>
 
-      {vacio ? <p className="pn-vacio pn-todo-bien">Todo en orden.</p> : null}
+      {isEmpty ? <p className="pn-vacio pn-todo-bien">Todo en orden.</p> : null}
 
-      {mails.length ? (
+      {emails.length ? (
         <section className="pn-seccion" aria-labelledby="av-mails">
           <h2 id="av-mails">Mails que fallaron</h2>
           <ul>
-            {mails.map((r) => (
+            {emails.map((r) => (
               <li key={r.id} className="pn-aviso-fila">
                 <p>
-                  No le llegó el mail a {r.nombre} ({EVENTO_MAIL[r.avisoError ?? ""] ?? r.avisoError}) · {cuando(r)}
+                  No le llegó el mail a {r.name} ({MAIL_EVENT[r.noticeError ?? ""] ?? r.noticeError}) · {when(r)}
                 </p>
                 <div className="pn-fila-botones">
-                  <Wa r={r} evento={PLANTILLA[r.avisoError ?? ""] ?? "confirmacion"} tolerancia={contexto.tolerancia} />
-                  <button type="button" className="pn-boton pn-boton-claro pn-boton-chico" onClick={() => void yaAvise(r)}>
-                    Ya le avisé<span className="sr-only"> a {r.nombre}</span>
+                  <Wa r={r} event={TEMPLATE[r.noticeError ?? ""] ?? "confirmacion"} grace={context.grace} />
+                  <button type="button" className="pn-boton pn-boton-claro pn-boton-chico" onClick={() => void alreadyNotified(r)}>
+                    Ya le avisé<span className="sr-only"> a {r.name}</span>
                   </button>
                 </div>
               </li>
@@ -84,20 +84,20 @@ export function Avisos({ avisos, contexto }: { avisos: DatosAvisos; contexto: Co
         </section>
       ) : null}
 
-      {avisos.cerradas.length ? (
+      {notices.closed.length ? (
         <section className="pn-seccion" aria-labelledby="av-cerradas">
           <h2 id="av-cerradas">Reservas en días u horarios cerrados</h2>
           <p className="pn-ayuda">No reciben recordatorio. Salen de la lista cuando las cancelás.</p>
           <ul>
-            {avisos.cerradas.map((r) => (
+            {notices.closed.map((r) => (
               <li key={r.id} className="pn-aviso-fila">
                 <p>
-                  {r.nombre} · {personasTexto(r.personas)} · {cuando(r)}
+                  {r.name} · {partySizeText(r.partySize)} · {when(r)}
                 </p>
                 <div className="pn-fila-botones">
-                  <Wa r={r} evento="cerrado" tolerancia={contexto.tolerancia} />
-                  <a className="pn-boton pn-boton-claro pn-boton-chico" href={`/panel?dia=${r.fecha}`}>
-                    Ver el día<span className="sr-only"> de {r.nombre}</span>
+                  <Wa r={r} event="cerrado" grace={context.grace} />
+                  <a className="pn-boton pn-boton-claro pn-boton-chico" href={`/panel?dia=${r.date}`}>
+                    Ver el día<span className="sr-only"> de {r.name}</span>
                   </a>
                 </div>
               </li>
@@ -106,18 +106,18 @@ export function Avisos({ avisos, contexto }: { avisos: DatosAvisos; contexto: Co
         </section>
       ) : null}
 
-      {avisos.revisar.length ? (
+      {notices.review.length ? (
         <section className="pn-seccion" aria-labelledby="av-revisar">
           <h2 id="av-revisar">Reservas para revisar</h2>
           <ul>
-            {avisos.revisar.map((i) => (
-              <li key={i.reserva.id} className="pn-aviso-fila">
+            {notices.review.map((i) => (
+              <li key={i.booking.id} className="pn-aviso-fila">
                 <p>
-                  {i.reserva.nombre} · {cuando(i.reserva)} · <span className="pn-texto-alerta">{i.conflicto}</span>
+                  {i.booking.name} · {when(i.booking)} · <span className="pn-texto-alerta">{i.conflict}</span>
                 </p>
                 <div className="pn-fila-botones">
-                  <a className="pn-boton pn-boton-claro pn-boton-chico" href={`/panel?dia=${i.reserva.fecha}`}>
-                    Ver el día<span className="sr-only"> de {i.reserva.nombre}</span>
+                  <a className="pn-boton pn-boton-claro pn-boton-chico" href={`/panel?dia=${i.booking.date}`}>
+                    Ver el día<span className="sr-only"> de {i.booking.name}</span>
                   </a>
                 </div>
               </li>
@@ -126,29 +126,29 @@ export function Avisos({ avisos, contexto }: { avisos: DatosAvisos; contexto: Co
         </section>
       ) : null}
 
-      {avisos.problemas.length ? (
+      {notices.problems.length ? (
         <section className="pn-seccion" aria-labelledby="av-filas">
           <h2 id="av-filas">Filas con problemas</h2>
           <p className="pn-ayuda">Se corrigen en la planilla. Mientras tanto, esas filas no se usan.</p>
           <ul>
-            {avisos.problemas.map((p) => (
-              <li key={p.clave} className="pn-aviso-fila">
-                <p>{p.texto}</p>
+            {notices.problems.map((p) => (
+              <li key={p.key} className="pn-aviso-fila">
+                <p>{p.text}</p>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
 
-      {avisos.nuevas.length ? (
+      {notices.newBookings.length ? (
         <section className="pn-seccion" aria-labelledby="av-nuevas">
           <h2 id="av-nuevas">Reservas nuevas · últimas 24 h</h2>
           <ul>
-            {avisos.nuevas.map((r) => (
+            {notices.newBookings.map((r) => (
               <li key={r.id} className="pn-aviso-fila pn-aviso-simple">
                 <p>
-                  <b>{r.nombre}</b> · {personasTexto(r.personas)} · {cuando(r)} · {r.origen === "web" ? "web" : "panel"}
-                  {r.estado !== "confirmada" ? ` · ${r.estado === "cancelada" ? "cancelada" : "no vino"}` : ""}
+                  <b>{r.name}</b> · {partySizeText(r.partySize)} · {when(r)} · {r.source === "web" ? "web" : "panel"}
+                  {r.status !== "confirmada" ? ` · ${r.status === "cancelada" ? "cancelada" : "no vino"}` : ""}
                 </p>
               </li>
             ))}
@@ -156,14 +156,14 @@ export function Avisos({ avisos, contexto }: { avisos: DatosAvisos; contexto: Co
         </section>
       ) : null}
 
-      {avisos.cancelaciones.length ? (
+      {notices.cancellations.length ? (
         <section className="pn-seccion" aria-labelledby="av-canceladas">
           <h2 id="av-canceladas">Cancelaciones · últimas 24 h</h2>
           <ul>
-            {avisos.cancelaciones.map((r) => (
+            {notices.cancellations.map((r) => (
               <li key={r.id} className="pn-aviso-fila pn-aviso-simple">
                 <p>
-                  <b>{r.nombre}</b> · {cuando(r)}
+                  <b>{r.name}</b> · {when(r)}
                 </p>
               </li>
             ))}

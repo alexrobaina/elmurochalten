@@ -1,54 +1,54 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import { log } from "@/lib/log";
-import { CLAVES_CONFIG, CONFIG_POR_DEFECTO, type ClaveConfig, type Config, type FilaConfig } from "./types";
+import { CONFIG_KEYS, DEFAULT_CONFIG, type ConfigKey, type Config, type ConfigRow } from "./types";
 import type { ConfigRepo } from "./port";
 
-const ENTEROS = ["max_personas_reserva", "tolerancia_min", "dias_reserva_max", "minutos_anticipacion_min"] as const;
-const LIMITES: Record<(typeof ENTEROS)[number], [number, number]> = {
+const INTEGERS = ["max_personas_reserva", "tolerancia_min", "dias_reserva_max", "minutos_anticipacion_min"] as const;
+const LIMITS: Record<(typeof INTEGERS)[number], [number, number]> = {
   max_personas_reserva: [1, 100],
   tolerancia_min: [0, 240],
   dias_reserva_max: [1, 365],
   minutos_anticipacion_min: [0, 60 * 24 * 7],
 };
 
-const esClave = (c: string): c is ClaveConfig => (CLAVES_CONFIG as readonly string[]).includes(c);
+const isKey = (c: string): c is ConfigKey => (CONFIG_KEYS as readonly string[]).includes(c);
 
 /** Arma la Config desde las filas de la hoja; lo que falta o es inválido toma el valor por defecto. */
-export function armarConfig(filas: FilaConfig[]): Config {
-  const config: Config = { ...CONFIG_POR_DEFECTO, panel_emails: [] };
-  for (const { clave, valor } of filas) {
-    const v = valor.trim();
-    if (!esClave(clave)) {
-      log({ evento: "config_clave_desconocida", clave });
+export function buildConfig(rows: ConfigRow[]): Config {
+  const config: Config = { ...DEFAULT_CONFIG, panel_emails: [] };
+  for (const { clave: key, valor: value } of rows) {
+    const v = value.trim();
+    if (!isKey(key)) {
+      log({ event: "config_clave_desconocida", key });
       continue;
     }
     if (v === "") continue;
-    if ((ENTEROS as readonly string[]).includes(clave)) {
-      const k = clave as (typeof ENTEROS)[number];
+    if ((INTEGERS as readonly string[]).includes(key)) {
+      const k = key as (typeof INTEGERS)[number];
       const n = Number(v);
-      const [min, max] = LIMITES[k];
+      const [min, max] = LIMITS[k];
       if (Number.isInteger(n) && n >= min && n <= max) config[k] = n;
-      else log({ evento: "config_valor_invalido", clave });
+      else log({ event: "config_valor_invalido", key });
       continue;
     }
-    switch (clave) {
+    switch (key) {
       case "whatsapp": {
         // E.164 sin el "+" (lo que pide wa.me), con Argentina como país por defecto.
         const n = parsePhoneNumberFromString(v, "AR");
         if (n?.isValid()) config.whatsapp = n.number.slice(1);
-        else log({ evento: "config_valor_invalido", clave });
+        else log({ event: "config_valor_invalido", key });
         break;
       }
       case "instagram": {
         // Acepta "@usuario", "usuario" o la URL del perfil (con o sin https:// y www.).
-        const usuario = v
+        const user = v
           .replace(/^https?:\/\//i, "")
           .replace(/^www\./i, "")
           .replace(/^instagram\.com\//i, "")
           .replace(/^@/, "")
           .replace(/[/?#].*$/, "");
-        if (/^[\w.]{1,30}$/.test(usuario)) config.instagram = `https://instagram.com/${usuario}`;
-        else log({ evento: "config_valor_invalido", clave });
+        if (/^[\w.]{1,30}$/.test(user)) config.instagram = `https://instagram.com/${user}`;
+        else log({ event: "config_valor_invalido", key });
         break;
       }
       case "panel_emails":
@@ -56,15 +56,15 @@ export function armarConfig(filas: FilaConfig[]): Config {
         config.panel_emails = v.toLowerCase().split(/[\s,;]+/).filter(Boolean);
         break;
       default:
-        config[clave as "mail_restaurante"] = v;
+        config[key as "mail_restaurante"] = v;
     }
   }
   return config;
 }
 
 /** Config con valores por defecto aunque la planilla no responda. */
-export async function getConfig(repo: ConfigRepo): Promise<{ config: Config; disponible: boolean }> {
-  const r = await repo.leerConfig();
-  if (!r.ok) return { config: { ...CONFIG_POR_DEFECTO }, disponible: false };
-  return { config: armarConfig(r.data), disponible: true };
+export async function getConfig(repo: ConfigRepo): Promise<{ config: Config; available: boolean }> {
+  const r = await repo.readConfig();
+  if (!r.ok) return { config: { ...DEFAULT_CONFIG }, available: false };
+  return { config: buildConfig(r.data), available: true };
 }

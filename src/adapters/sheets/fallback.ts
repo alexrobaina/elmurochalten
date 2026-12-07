@@ -5,24 +5,24 @@
 //    el error sigue de largo para que Next conserve la última versión generada de la página.
 import { log } from "@/lib/log";
 
-const ultimos = new Map<string, unknown>();
+const last = new Map<string, unknown>();
 
-export async function conRespaldo<T>(leer: () => Promise<T | null>, clave: string): Promise<T | null> {
+export async function withFallback<T>(read: () => Promise<T | null>, key: string): Promise<T | null> {
   try {
-    const valor = await leer();
-    if (valor === null) return (ultimos.get(clave) as T | undefined) ?? null;
-    ultimos.set(clave, valor);
-    return valor;
+    const value = await read();
+    if (value === null) return (last.get(key) as T | undefined) ?? null;
+    last.set(key, value);
+    return value;
   } catch (error) {
-    log({ evento: "sheets_lectura_fallida", clave, error });
-    if (ultimos.has(clave)) return ultimos.get(clave) as T;
+    log({ event: "sheets_lectura_fallida", key, error });
+    if (last.has(key)) return last.get(key) as T;
     throw error;
   }
 }
 
-export function olvidarRespaldos() {
-  ultimos.clear();
+export function forgetFallbacks() {
+  last.clear();
 }
 
 /** Marca que pone next.config.ts durante `next build`. */
-export const esFaseBuild = () => process.env.EL_MURO_FASE_BUILD === "1" || process.env.NEXT_PHASE === "phase-production-build";
+export const isBuildPhase = () => process.env.EL_MURO_FASE_BUILD === "1" || process.env.NEXT_PHASE === "phase-production-build";

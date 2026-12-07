@@ -1,5 +1,5 @@
 // Registro de configuración (AD-16): las únicas claves válidas de la hoja Config.
-export const CLAVES_CONFIG = [
+export const CONFIG_KEYS = [
   "max_personas_reserva",
   "tolerancia_min",
   "dias_reserva_max",
@@ -14,9 +14,9 @@ export const CLAVES_CONFIG = [
   "panel_emails",
 ] as const;
 
-export type ClaveConfig = (typeof CLAVES_CONFIG)[number];
+export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
-export type FilaConfig = { clave: string; valor: string };
+export type ConfigRow = { clave: string; valor: string };
 
 export type Config = {
   /** Más personas → WhatsApp. Coincide con la mesa web más grande (AD-4). */
@@ -37,7 +37,7 @@ export type Config = {
   panel_emails: string[];
 };
 
-export const CONFIG_POR_DEFECTO: Config = {
+export const DEFAULT_CONFIG: Config = {
   max_personas_reserva: 4,
   tolerancia_min: 15,
   dias_reserva_max: 30,

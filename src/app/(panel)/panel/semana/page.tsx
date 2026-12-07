@@ -1,50 +1,50 @@
 // Panel · Semana (AD-19, Flujo 5): abrir y cerrar días, cerrar varios días y cerrar unas horas.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BarraPanel } from "@/components/panel/PanelBar";
-import { BandaLectura, Cargando, Encabezado } from "@/components/panel/Header";
-import { SincronizarRecientes } from "@/components/panel/PanelClient";
-import { Semana } from "@/components/panel/Week";
-import { armarSemana, hayAvisos } from "@/features/bookings/board";
-import { cargarPanel } from "@/lib/panel/data";
-import { requerirSesion } from "@/lib/panel/session";
-import { avisosDe, contextoDe, recientesDe } from "@/lib/panel/view";
+import { PanelBar } from "@/components/panel/PanelBar";
+import { ReadBanner, Loading, Header } from "@/components/panel/Header";
+import { SyncRecent } from "@/components/panel/PanelClient";
+import { Week } from "@/components/panel/Week";
+import { buildWeek, hasNotices } from "@/features/bookings/board";
+import { loadPanel } from "@/lib/panel/data";
+import { requireSession } from "@/lib/panel/session";
+import { noticesOf, contextOf, recentOf } from "@/lib/panel/view";
 
 export const metadata: Metadata = { title: "Semana" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<Cargando titulo="Semana" />}>
-      <Contenido />
+    <Suspense fallback={<Loading title="Semana" />}>
+      <Content />
     </Suspense>
   );
 }
 
-async function Contenido() {
-  const { configCaida } = await requerirSesion("/panel/semana");
-  const lectura = configCaida ? ({ ok: false } as const) : await cargarPanel();
-  if (!lectura.ok) {
+async function Content() {
+  const { configDown } = await requireSession("/panel/semana");
+  const read = configDown ? ({ ok: false } as const) : await loadPanel();
+  if (!read.ok) {
     return (
       <div className="pn-app" id="pn-app">
-        <BandaLectura />
+        <ReadBanner />
         <main className="pn-main">
-          <Encabezado titulo="Semana" />
+          <Header title="Semana" />
         </main>
-        <BarraPanel actual="semana" hayAvisos={false} />
+        <PanelBar current="semana" hasNotices={false} />
       </div>
     );
   }
-  const d = lectura.datos;
-  const contexto = contextoDe(d);
+  const d = read.data;
+  const context = contextOf(d);
   return (
     <div className="pn-app" id="pn-app">
       <main className="pn-main">
-        <Encabezado titulo="Semana" />
+        <Header title="Semana" />
         <p className="pn-texto pn-bajada">Los próximos {d.config.dias_reserva_max} días. La web lo ve en su próxima carga.</p>
-        <Semana dias={armarSemana(d.horarios, d.snapshot, d.config, d.ahora)} contexto={contexto} />
+        <Week days={buildWeek(d.schedules, d.snapshot, d.config, d.now)} context={context} />
       </main>
-      <BarraPanel actual="semana" hayAvisos={hayAvisos(avisosDe(d))} />
-      <SincronizarRecientes items={recientesDe(d)} hoy={contexto.hoy} />
+      <PanelBar current="semana" hasNotices={hasNotices(noticesOf(d))} />
+      <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );
 }

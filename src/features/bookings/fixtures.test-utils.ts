@@ -1,38 +1,38 @@
 // Datos de prueba de reservas: las mesas, horarios y config de spreadsheet.json (datos de lanzamiento).
-import planilla from "@/adapters/local/spreadsheet.json";
-import { parsearConfig, parsearHorarios, parsearMesas, type Valores } from "@/adapters/sheets/parsers";
-import { armarConfig } from "@/features/config/service";
-import type { Bloqueo, Mesa, Reserva } from "./types";
+import spreadsheet from "@/adapters/local/spreadsheet.json";
+import { parseConfig, parseSchedules, parseTables, type SheetValues } from "@/adapters/sheets/parsers";
+import { buildConfig } from "@/features/config/service";
+import type { Closure, Table, Booking } from "./types";
 
-const hojas = planilla as unknown as Record<string, Valores>;
-export const MESAS = parsearMesas(hojas.Mesas).filas;
-export const HORARIOS = parsearHorarios(hojas.Horarios).filas;
-export const CONFIG = armarConfig(parsearConfig(hojas.Config).filas);
+const sheets = spreadsheet as unknown as Record<string, SheetValues>;
+export const TABLES = parseTables(sheets.Mesas).rows;
+export const SCHEDULES = parseSchedules(sheets.Horarios).rows;
+export const CONFIG = buildConfig(parseConfig(sheets.Config).rows);
 
 /** Una mesa larga compartida de 8 lugares, que admite de 1 a 4 por reserva web. */
-export const COMPARTIDA: Mesa = { id: "9", nombre: "Mesa larga", orden: 9, minPersonas: 1, maxPersonas: 8, compartida: true, web: true, activo: true, foto: "salon" };
+export const SHARED: Table = { id: "9", name: "Mesa larga", order: 9, minPartySize: 1, maxPartySize: 8, shared: true, web: true, active: true, photo: "salon" };
 
 let n = 0;
-export function reserva(p: Partial<Reserva> = {}): Reserva {
+export function booking(p: Partial<Booking> = {}): Booking {
   n += 1;
   return {
     id: `R${String(n).padStart(25, "0")}`,
-    fecha: "2026-11-27",
-    hora: "20:00",
-    personas: 2,
-    nombre: "Dupont",
-    telefono: "+33612345678",
+    date: "2026-11-27",
+    time: "20:00",
+    partySize: 2,
+    name: "Dupont",
+    phone: "+33612345678",
     email: "dupont@example.com",
-    idioma: "fr",
-    mesaId: "1",
-    compartida: false,
-    forzada: false,
-    estado: "confirmada",
-    origen: "web",
-    creadoEn: "2026-11-25T12:00:00.000Z",
-    actualizadoEn: "2026-11-25T12:00:00.000Z",
+    locale: "fr",
+    tableId: "1",
+    shared: false,
+    forced: false,
+    status: "confirmada",
+    source: "web",
+    createdAt: "2026-11-25T12:00:00.000Z",
+    updatedAt: "2026-11-25T12:00:00.000Z",
     ...p,
   };
 }
 
-export const bloqueo = (b: Partial<Bloqueo>): Bloqueo => ({ id: "B1", desde: "2026-11-27", hasta: "2026-11-27", estado: "activo", ...b });
+export const closure = (b: Partial<Closure>): Closure => ({ id: "B1", from: "2026-11-27", to: "2026-11-27", status: "activo", ...b });

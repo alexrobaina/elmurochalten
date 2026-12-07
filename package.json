@@ -16,8 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "images": "node scripts/optimize-images.mjs",
-    "peso": "node scripts/check-weight.mjs",
-    "planilla": "node scripts/sheet-template/generate.mjs"
+    "weight": "node scripts/check-weight.mjs",
+    "sheet-template": "node scripts/sheet-template/generate.mjs"
   },
   "dependencies": {
     "@upstash/redis": "1.41.1",
