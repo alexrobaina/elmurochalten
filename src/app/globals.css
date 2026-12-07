@@ -111,7 +111,7 @@ html.has-cursor .cursor { display: flex; }
 .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 70; padding-top: env(safe-area-inset-top, 0px); transition: transform .6s var(--ease), background .4s; }
 .nav.hide { transform: translateY(-110%); }
 .nav { color: var(--cream); }
-.nav.solid { color: var(--ink); background: rgba(247,240,230,.86); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+.nav.solid { color: var(--ink); background: rgba(247,240,230,.96); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
 .nav-in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding-block: 18px; }
 .brand { text-decoration: none; display: inline-flex; align-items: center; gap: 12px; justify-self: start; }
 .brand svg { width: 30px; height: auto; }
@@ -544,9 +544,23 @@ html.has-cursor .dish.has-photo { cursor: none; }
   .foot-grid { grid-template-columns: minmax(0, 1fr); }
   .hero-row { grid-template-columns: minmax(0, 1fr); }
   .hero-row .hide-xs { display: none; }
-  .dish .dp { font-size: 20px; }
-  .dish .thumb { width: 64px; height: 48px; }
-  .dish .thumb img { width: 64px; height: 48px; }
+  /* Menu on phones: round thumbnail on the left, name and price on the same line,
+     and the translation below at full width (it used to sit in a ~150 px column and take 3–5 lines). */
+  .cgroup h3 { gap: 10px; }
+  .dish { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 14px 0; }
+  .dish .thumb, html.peek-on .dish .thumb { grid-row: 1 / span 2; width: 52px; height: 52px; border-radius: 50%; margin-top: 2px; }
+  .dish .thumb img { width: 52px; height: 52px; }
+  .dish .dn { grid-column: 2; font-size: 20px; line-height: 1.2; }
+  .dish .dp { grid-row: 1; grid-column: 3; font-size: 18px; line-height: 1.35; }
+  .dish .ds { grid-column: 2 / -1; font-size: 14px; line-height: 1.4; }
+  .dish:hover .dn { transform: none; }
+  /* Sections with no photos at all drop the empty thumbnail column so the text lines up with the heading.
+     Sections with at least one photo keep it, so every dish in a section stays aligned. */
+  .cgroup:not(:has(.has-photo)) .dish { grid-template-columns: minmax(0, 1fr) auto; }
+  .cgroup:not(:has(.has-photo)) .dish .thumb { display: none; }
+  .cgroup:not(:has(.has-photo)) .dish .dn { grid-column: 1; }
+  .cgroup:not(:has(.has-photo)) .dish .dp { grid-column: 2; }
+  .cgroup:not(:has(.has-photo)) .dish .ds { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-badge svg { animation: none; }
