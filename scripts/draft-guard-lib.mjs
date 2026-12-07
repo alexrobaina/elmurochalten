@@ -1,4 +1,6 @@
 // Draft guard logic (AD-11), kept separate so it can be tested.
+import fs from "node:fs";
+import path from "node:path";
 
 /** Visible text of an HTML document: no <script>, <style>, comments or tags. */
 export function visibleText(html) {
@@ -49,6 +51,34 @@ export function draftTexts(html) {
 export function guardMode(env) {
   const strict = env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview" || env.GUARDA_BORRADORES === "estricta";
   return { strict, allowed: env.ALLOW_DRAFT === "1" };
+}
+
+/**
+ * Finds a generated page's HTML. `next build` writes it to .next/server/app/<file>, but other build setups
+ * (Vercel's Next.js builder) may place it elsewhere under .next, or not write it at all. Returns null if absent.
+ */
+export function findPageFile(nextDir, file) {
+  const direct = path.join(nextDir, "server", "app", file);
+  if (fs.existsSync(direct)) return direct;
+  const stack = [nextDir];
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (e.name !== "cache" && e.name !== "dev" && e.name !== "node_modules") stack.push(full);
+      } else if (e.name === file && full.includes(`${path.sep}app${path.sep}`)) {
+        return full;
+      }
+    }
+  }
+  return null;
 }
 
 export function checkPages(pages) {

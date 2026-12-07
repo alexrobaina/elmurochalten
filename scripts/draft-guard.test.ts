@@ -4,7 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Photo } from "@/components/Photo";
 import { images } from "@/content/images";
-import { guardMode, manifestReferencePhotos, checkPages } from "./draft-guard-lib.mjs";
+import os from "node:os";
+import path from "node:path";
+import { guardMode, manifestReferencePhotos, checkPages, findPageFile } from "./draft-guard-lib.mjs";
 
 const html = `<html><body><picture data-photo="goulash" data-origin="reference"><img></picture>
 <picture data-photo="salon" data-origin="el-muro"><img></picture><p>[texto a escribir]</p>
@@ -46,5 +48,21 @@ describe("guard on the manifest", () => {
 
   it("lists nothing when there are no reference photos", () => {
     expect(manifestReferencePhotos(`export const images = {\n  salon: {\n    origin: "el-muro",\n  },\n};`)).toEqual([]);
+  });
+});
+
+describe("findPageFile", () => {
+  it("finds the page in .next/server/app, elsewhere under an app folder, or returns null", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-"));
+    fs.mkdirSync(path.join(root, "server", "app"), { recursive: true });
+    fs.writeFileSync(path.join(root, "server", "app", "index.html"), "<p>home</p>");
+    fs.mkdirSync(path.join(root, "output", "app"), { recursive: true });
+    fs.writeFileSync(path.join(root, "output", "app", "en.html"), "<p>en</p>");
+    fs.mkdirSync(path.join(root, "cache", "app"), { recursive: true });
+    fs.writeFileSync(path.join(root, "cache", "app", "fr.html"), "<p>stale</p>");
+    expect(findPageFile(root, "index.html")).toBe(path.join(root, "server", "app", "index.html"));
+    expect(findPageFile(root, "en.html")).toBe(path.join(root, "output", "app", "en.html"));
+    expect(findPageFile(root, "fr.html")).toBeNull();
+    fs.rmSync(root, { recursive: true, force: true });
   });
 });
