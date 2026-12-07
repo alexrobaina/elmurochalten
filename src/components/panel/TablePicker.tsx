@@ -1,8 +1,8 @@
 "use client";
-// Selector de mesas (Nueva, Editar, Cambiar mesa): cada mesa con sus lugares libres a esa hora y su "libre hasta
-// las HH", calculados con las funciones de cupo de la web (tables.ts) y los datos de la página. Se puede elegir
-// una o varias; "Forzar" permite una mesa ocupada o varias juntas (la reserva queda forzada). Lo que decide es
-// el servidor, bajo el candado.
+// Table picker (Nueva, Editar, Cambiar mesa): each table with its free seats at that time and its "libre hasta
+// las HH", computed with the site's availability functions (tables.ts) and the page data. You can pick one
+// or several; "Forzar" allows a taken table or several together (the booking becomes forced). The server
+// decides, under the lock.
 import { freeUntil, freeSeats } from "@/features/bookings/tables";
 import { capacity, capacityLong, shortTime } from "@/features/bookings/board";
 import type { Snapshot } from "@/features/bookings/types";

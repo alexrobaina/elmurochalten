@@ -1,8 +1,8 @@
 "use client";
-// Hoja de acciones: diálogo modal que sube desde abajo (EXPERIENCE.md, Hoja de acciones). El foco va al título y
-// queda atrapado adentro; se cierra con "Cerrar", Escape o tocando el fondo, y el foco vuelve al elemento que la
-// abrió (por un id estable, porque el refresco puede haber vuelto a dibujar la pantalla). Un solo nivel: las
-// vistas internas (Cambiar mesa, Editar, Cancelar) reemplazan el contenido.
+// Action sheet: modal dialog that slides up from the bottom (EXPERIENCE.md, Hoja de acciones). Focus goes to the
+// title and stays trapped inside; it closes with "Cerrar", Escape or a tap on the backdrop, and focus returns to
+// the element that opened it (by a stable id, since the refresh may have redrawn the screen). One level only: the
+// inner views (Cambiar mesa, Editar, Cancelar) replace the content.
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { usePanel } from "./PanelClient";
@@ -20,9 +20,9 @@ export function Sheet({
   title: string;
   subtitle?: React.ReactNode;
   onClose: () => void;
-  /** id del elemento que recibe el foco al cerrar. */
+  /** id of the element that gets focus on close. */
   backTo?: string;
-  /** Al cambiar de vista, el foco vuelve al título. */
+  /** On view change, focus returns to the title. */
   view?: string;
   children: React.ReactNode;
 }) {

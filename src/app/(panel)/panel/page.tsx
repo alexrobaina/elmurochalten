@@ -1,4 +1,4 @@
-// Panel · Hoy (EXPERIENCE.md, Flujo 3): tablero de mesas del día, lista y hoja de acciones.
+// Panel · Hoy (Today, EXPERIENCE.md, Flow 3): the day's table board, list and action sheet.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PanelBar } from "@/components/panel/PanelBar";
@@ -26,8 +26,8 @@ export default function Page({ searchParams }: Props) {
 
 async function Today({ searchParams }: Props) {
   const { dia: day } = await searchParams;
-  const requestedEmail = typeof day === "string" && isDate(day) ? day : null;
-  const { configDown } = await requireSession(requestedEmail ? `/panel?dia=${requestedEmail}` : "/panel");
+  const requestedDate = typeof day === "string" && isDate(day) ? day : null;
+  const { configDown } = await requireSession(requestedDate ? `/panel?dia=${requestedDate}` : "/panel");
   const read = configDown ? ({ ok: false } as const) : await loadPanel();
   if (!read.ok) {
     return (
@@ -42,7 +42,7 @@ async function Today({ searchParams }: Props) {
   }
   const d = read.data;
   const today = chaltenDate(d.now);
-  const date = requestedEmail ?? today;
+  const date = requestedDate ?? today;
   const yesterday = addDays(today, -1);
   const tomorrow = addDays(today, 1);
   const current = date === today ? "today" : date === yesterday ? "yesterday" : date === tomorrow ? "tomorrow" : "other";

@@ -1,7 +1,7 @@
 "use client";
-// Movimiento del boceto (GSAP + ScrollTrigger + Lenis), cargado después del contenido (AD-17).
-// Con prefers-reduced-motion o Save-Data no se carga nada y el sitio queda quieto.
-// Activa html.motion (un día en horizontal), html.peek-on (vista previa de la carta) y html.has-cursor.
+// The sketch's motion (GSAP + ScrollTrigger + Lenis), loaded after the content (AD-17).
+// With prefers-reduced-motion or Save-Data nothing loads and the site stays still.
+// Enables html.motion (horizontal day), html.peek-on (menu preview) and html.has-cursor.
 import { useEffect } from "react";
 
 type Gsap = typeof import("gsap").gsap;
@@ -24,7 +24,7 @@ export function Motion({ viewLabel }: { viewLabel: string }) {
       if (cancelled) return;
       clear = mount(gsap, ScrollTrigger, Lenis, viewLabel);
     };
-    // Después de la carga y en un momento libre: el contenido manda.
+    // After load and at an idle moment: content comes first.
     const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     const schedule = () => (ric ? ric(() => void start(), { timeout: 1200 }) : setTimeout(() => void start(), 200));
     if (document.readyState === "complete") schedule();
@@ -54,7 +54,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
   const ctx = G.context(() => {});
   const mm = G.matchMedia();
 
-  // Scroll suave (solo con mouse o trackpad).
+  // Smooth scroll (mouse or trackpad only).
   let lenis: InstanceType<typeof Lenis> | null = null;
   if (fine) {
     lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.95 });
@@ -72,7 +72,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
         e.preventDefault();
         lenis?.scrollTo(el as HTMLElement, { offset: 0, duration: 1.6 });
         history.replaceState(null, "", id.length > 1 ? id : location.pathname);
-        // El foco va al destino, como en un salto normal (link "saltar al contenido", navegación con teclado).
+        // Focus moves to the target, as in a normal jump ("skip to content" link, keyboard navigation).
         if (el instanceof HTMLElement && el !== document.body) {
           if (el.tabIndex < 0 && !el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
           el.focus({ preventScroll: true });
@@ -82,7 +82,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
   }
 
   ctx.add(() => {
-    // Portada: el cuadro se encoge en una tarjeta redondeada.
+    // Hero: the frame shrinks into a rounded card.
     G.fromTo("#heroFrame", { clipPath: "inset(0% 0% 0% 0% round 0px)" }, { clipPath: "inset(7% 4% 0% 4% round 36px)", ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: true } });
     G.to("#heroImg", { yPercent: 14, scale: 1.08, ease: "none", scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: true } });
     G.to(".hero-content", { yPercent: -30, autoAlpha: 0, ease: "none", scrollTrigger: { trigger: "#hero", start: "30% top", end: "bottom top", scrub: true } });
@@ -93,10 +93,10 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
       if (hero) on(hero, "mousemove", (e: MouseEvent) => { mx((e.clientX / innerWidth - 0.5) * -26); my((e.clientY / innerHeight - 0.5) * -18); });
     }
 
-    // La casa: el arco del logo se dibuja una sola vez al llegar a la sección.
+    // House: the logo's arch draws itself once on reaching the section.
     G.fromTo("#story .house-arch path", { strokeDashoffset: 200 }, { strokeDashoffset: 0, duration: 1.6, ease: "power2.inOut", stagger: 0.15, scrollTrigger: { trigger: "#story", start: "top 70%" } });
 
-    // Un día: horizontal en escritorio, con el sol que cruza.
+    // Day: horizontal on desktop, with the sun crossing.
     mm.add("(min-width: 901px)", () => {
       const track = $("#dayTrack")!;
       const day = $("#dia")!;
@@ -116,7 +116,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
           onUpdate: (self) => {
             const p = self.progress;
             G.set(bar, { scaleX: p });
-            // En la cena (último panel, madera oscura) el título y la línea de horas pasan a claro.
+            // At dinner (last panel, dark wood) the title and the hours line turn light.
             day.classList.toggle("is-night", p > 0.84);
           },
         },
@@ -136,17 +136,17 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
       });
     });
 
-    // Carta.
+    // Menu.
     G.from(".menu-top h2", { yPercent: 40, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: ".menu", start: "top 75%" } });
     ST.batch(".dish", { start: "top 92%", once: true, onEnter: (els) => { G.from(els, { y: 30, autoAlpha: 0, stagger: 0.05, duration: 0.9, ease: "expo.out", overwrite: true }); } });
 
-    // Plato de la casa.
+    // Signature dish.
     if ($("#feature")) {
       G.fromTo("#featureImg", { scale: 1.3 }, { scale: 1, ease: "none", scrollTrigger: { trigger: "#feature", start: "top bottom", end: "bottom top", scrub: true } });
       G.from("#featureTitle", { yPercent: 50, autoAlpha: 0, duration: 1.5, ease: "expo.out", scrollTrigger: { trigger: "#feature", start: "top 45%" } });
     }
 
-    // El lugar: las postales entran de a una, una sola vez (el carrusel se mueve solo con la mano).
+    // Place: the postcards come in one at a time, once (the carousel only moves by hand).
     G.from(".postal", { x: 60, autoAlpha: 0, stagger: 0.09, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".carousel", start: "top 78%" } });
     G.from(".place-head > *",{ y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".place-head", start: "top 80%" } });
     $$(".countup").forEach((el) => {
@@ -154,19 +154,19 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
       G.to(o, { v: Number(el.dataset.to), duration: 1.8, ease: "power2.out", scrollTrigger: { trigger: el, start: "top 85%" }, onUpdate: () => { el.textContent = String(Math.round(o.v)); } });
     });
 
-    // Montaña.
-    // Dónde estamos: la foto se mueve apenas dentro del marco y las tablas del cartel se acomodan con un vaivén.
+    // Mountain.
+    // Where we are: the photo drifts slightly inside its frame and the sign's boards settle with a sway.
     G.fromTo("#mountainImg", { yPercent: -4 }, { yPercent: 4, ease: "none", scrollTrigger: { trigger: "#mountain", start: "top bottom", end: "bottom top", scrub: true } });
     G.from(".plank", { rotate: (k: number) => (k === 0 ? -16 : 14), autoAlpha: 0, stagger: 0.18, duration: 1.4, ease: "elastic.out(1, .45)", scrollTrigger: { trigger: ".sign", start: "top 85%" } });
     G.from(".where-text > *", { y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".where", start: "top 75%" } });
 
-    // Reservas y pie.
+    // Bookings and footer.
     G.from(".res-title", { yPercent: 30, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: "#reservar", start: "top 70%" } });
     G.from("#widget", { y: 80, autoAlpha: 0, rotate: 2, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: "#reservar", start: "top 60%" } });
     G.from("#footWord .ch", { yPercent: 100, stagger: 0.06, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: "#footWord", start: "top 95%" } });
   });
 
-  // Cursor, vista previa de los platos y botones magnéticos (solo con mouse).
+  // Cursor, dish preview and magnetic buttons (mouse only).
   if (fine) {
     root.classList.add("has-cursor", "peek-on");
     const cursor = document.createElement("div");
@@ -192,9 +192,9 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
       if (el && !hidden) { cursor.classList.add("big"); label.textContent = el.dataset.cursor || viewLabel; }
       else cursor.classList.remove("big");
     });
-    // Vista previa de la carta: aparece al mover el mouse sobre un plato y se va al scrollear.
-    // En pantallas angostas los platos ocupan todo el ancho y el puntero siempre queda encima de uno:
-    // ahí no hay vista previa y se ven las miniaturas, como en el teléfono.
+    // Menu preview: appears when the mouse moves over a dish and goes away on scroll.
+    // On narrow screens the dishes take the full width and the pointer is always over one:
+    // there's no preview there and the thumbnails show, as on the phone.
     let currentDish: HTMLElement | null = null;
     const showDish = (d: HTMLElement | null) => {
       if (d === currentDish || !peek || !peekImg) return;
@@ -221,7 +221,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
     });
   }
 
-  // Las fotos lazy cambian alturas: recalcular al cargar.
+  // Lazy photos change heights: recalculate on load.
   let wait: ReturnType<typeof setTimeout> | undefined;
   const refresh = () => {
     clearTimeout(wait);

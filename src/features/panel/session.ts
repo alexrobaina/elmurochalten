@@ -1,13 +1,13 @@
-// Sesión del panel (AD-8): cookie firmada con HMAC-SHA256, sin base de datos, y login de Google con OIDC
-// (código, `state` y PKCE) con fetch directo a Google. Sin librerías de auth. Funciones sin estado: las rutas
-// leen y escriben las cookies (src/lib/panel/session.ts).
+// Panel session (AD-8): HMAC-SHA256 signed cookie, no database, and Google login with OIDC
+// (code, `state` and PKCE) via direct fetch to Google. No auth libraries. Stateless functions: the routes
+// read and write the cookies (src/lib/panel/session.ts).
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** La sesión dura 30 días y se renueva sola cuando le quedan menos de 15: no se corta en pleno servicio. */
+/** The session lasts 30 days and renews itself when fewer than 15 are left: it never expires mid-service. */
 export const SESSION_DURATION_MS = 30 * DAY_MS;
 export const RENEW_BEFORE_MS = 15 * DAY_MS;
-/** La cookie temporal del login (state, verifier y vuelta) dura 10 minutos. */
+/** The temporary login cookie (state, verifier and return path) lasts 10 minutes. */
 export const LOGIN_STATE_DURATION_MS = 10 * 60 * 1000;
 
 export type Session = { email: string; expires: number };
@@ -38,7 +38,7 @@ function open(cookie: string | undefined, secret: string): Record<string, unknow
 
 export const signSession = (s: Session, secret: string) => sign({ e: s.email, v: s.expires }, secret);
 
-/** La sesión si la firma coincide y no venció; si no, null. */
+/** The session if the signature matches and it has not expired; otherwise null. */
 export function verifySession(cookie: string | undefined, secret: string, now: number): Session | null {
   const v = open(cookie, secret);
   if (!v || typeof v.e !== "string" || typeof v.v !== "number" || v.v <= now) return null;
@@ -47,17 +47,17 @@ export function verifySession(cookie: string | undefined, secret: string, now: n
 
 export const newSession = (email: string, now: number): Session => ({ email: email.trim().toLowerCase(), expires: now + SESSION_DURATION_MS });
 
-/** ¿Le quedan menos de 15 días? Entonces se vuelve a firmar con 30 días más. */
+/** Fewer than 15 days left? Then it is re-signed with 30 more days. */
 export const needsRenewal = (s: Session, now: number) => s.expires - now < RENEW_BEFORE_MS;
 
-/** La lista de acceso: `panel_emails` de Config más `PANEL_EMAILS_ADMIN`, en minúsculas. */
+/** The access list: `panel_emails` from Config plus `PANEL_EMAILS_ADMIN`, lowercased. */
 export const panelAllowlist = (config: string[], admin: string[]) => new Set([...config, ...admin].map((m) => m.trim().toLowerCase()).filter(Boolean));
 
 export const hasAccess = (email: string, list: Set<string>) => list.has(email.trim().toLowerCase());
 
 /**
- * Ruta de vuelta después del login: solo `/panel` o algo que empiece con `/panel/`. Nunca `//`, `/\` ni una URL
- * absoluta (open redirect): cualquier otra cosa vuelve a `/panel`.
+ * Return path after login: only `/panel` or something starting with `/panel/`. Never `//`, `/\` or an absolute
+ * URL (open redirect): anything else goes back to `/panel`.
  */
 export function safeReturnTo(path: unknown): string {
   if (typeof path !== "string" || path.length > 512) return "/panel";
@@ -65,7 +65,7 @@ export function safeReturnTo(path: unknown): string {
   if (path !== "/panel" && !path.startsWith("/panel/") && !path.startsWith("/panel?")) return "/panel";
   if (path.includes("//")) return "/panel";
   try {
-    // Lo que el navegador resolvería: tiene que quedar en el mismo origen y bajo /panel.
+    // What the browser would resolve: it must stay on the same origin and under /panel.
     const u = new URL(path, "https://el-muro.invalid");
     if (u.origin !== "https://el-muro.invalid" || (u.pathname !== "/panel" && !u.pathname.startsWith("/panel/"))) return "/panel";
     return `${u.pathname}${u.search}`;
@@ -74,13 +74,13 @@ export function safeReturnTo(path: unknown): string {
   }
 }
 
-// ── OIDC con Google ──────────────────────────────────────────────────────────────────────────────────────
+// ── OIDC with Google ─────────────────────────────────────────────────────────────────────────────────────
 
 export const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 export const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
 const ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
 
-/** `state` y el par PKCE (S256) de un intento de login. */
+/** `state` and the PKCE (S256) pair for a login attempt. */
 export function newLoginAttempt(returnTo: string, now: number): LoginState & { challenge: string } {
   const verifier = b64(randomBytes(32));
   return {
@@ -100,7 +100,7 @@ export function verifyLoginState(cookie: string | undefined, secret: string, now
   return { state: v.s, verifier: v.c, returnTo: safeReturnTo(v.r), expires: v.v };
 }
 
-/** `redirect_uri` sale siempre del dominio configurado (NEXT_PUBLIC_SITE_URL), nunca del Host del pedido. */
+/** `redirect_uri` always comes from the configured domain (NEXT_PUBLIC_SITE_URL), never from the request Host. */
 export const redirectUri = (base: string) => `${base.replace(/\/+$/, "")}/panel/auth/callback`;
 
 export function authorizationUrl(p: { clientId: string; redirectUri: string; state: string; challenge: string }): string {
@@ -119,7 +119,7 @@ export function authorizationUrl(p: { clientId: string; redirectUri: string; sta
 
 export type ErrorLogin = "google" | "state" | "token" | "email_not_verified";
 
-/** Cambia el código por el id_token en el endpoint de Google (con el client secret y el verifier de PKCE). */
+/** Exchanges the code for the id_token at Google's endpoint (with the client secret and the PKCE verifier). */
 export async function exchangeCode(
   p: { code: string; verifier: string; clientId: string; clientSecret: string; redirectUri: string },
   fetcher: typeof fetch = fetch,
@@ -147,9 +147,9 @@ export async function exchangeCode(
 }
 
 /**
- * Valida el id_token que devolvió el endpoint de token de Google: `aud` (nuestro client id), `iss`, `exp` y
- * `email_verified`. Llega por una conexión TLS directa con Google a cambio del código, así que (OIDC Core 3.1.3.7)
- * TLS valida al emisor y no hace falta verificar la firma con las claves públicas.
+ * Validates the id_token returned by Google's token endpoint: `aud` (our client id), `iss`, `exp` and
+ * `email_verified`. It arrives over a direct TLS connection with Google in exchange for the code, so (OIDC Core 3.1.3.7)
+ * TLS validates the issuer and there is no need to verify the signature with the public keys.
  */
 export function validateIdToken(idToken: string, clientId: string, now: number): { ok: true; email: string } | { ok: false; error: ErrorLogin } {
   const parts = idToken.split(".");

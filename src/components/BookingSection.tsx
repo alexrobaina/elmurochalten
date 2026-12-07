@@ -9,7 +9,7 @@ import { BookingWidget, type WidgetTexts } from "./BookingWidget";
 
 export function BookingSection({ locale, t, data }: { locale: Locale; t: T; data: SiteData }) {
   const { config } = data;
-  // Al widget le llegan solo sus textos, ya en el idioma de la página y con las cifras de Config puestas.
+  // The widget only gets its own texts, already in the page's locale and with the Config numbers filled in.
   const vars = { max: config.max_personas_reserva, tolerancia_min: config.tolerancia_min };
   const texts = Object.fromEntries(
     Object.keys(dictionaries[locale])
@@ -58,7 +58,7 @@ export function BookingSection({ locale, t, data }: { locale: Locale; t: T; data
                 action={book}
               />
             ) : (
-              // Sin Horarios, Mesas o Config no se puede armar el widget: la salida es WhatsApp (AD-18).
+              // Without Horarios, Mesas or Config the widget can't be built: the fallback is WhatsApp (AD-18).
               <div className="ticket ticket-wa" role="status">
                 <h3>{t("t.title")}</h3>
                 <p>{t("e.service_unavailable")}</p>

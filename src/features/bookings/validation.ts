@@ -1,4 +1,4 @@
-// Validación de la entrada del widget (solo servidor: usa zod y libphonenumber).
+// Widget input validation (server only: uses zod and libphonenumber).
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import { z } from "zod";
 import { isDate, isTime } from "@/lib/dates";
@@ -6,8 +6,8 @@ import { isLocale, LOCALES, type Locale } from "@/lib/i18n";
 import type { BookingInput } from "./contract";
 
 /**
- * Normaliza un teléfono a E.164. En español, Argentina es el país por defecto; en inglés y francés el número
- * tiene que traer su código de país (empezar con +), como pide el widget.
+ * Normalizes a phone number to E.164. In Spanish, Argentina is the default country; in English and French the number
+ * must include its country code (start with +), as the widget asks.
  */
 export function normalizePhone(value: string, locale: Locale = "es"): string | null {
   if (locale !== "es" && !value.trim().startsWith("+")) return null;
@@ -15,12 +15,12 @@ export function normalizePhone(value: string, locale: Locale = "es"): string | n
   return n && n.isValid() ? n.number : null;
 }
 
-/** Casilla de un formulario HTML: "1", "on" o "true" tildada; ausente, no. */
+/** HTML form checkbox: "1", "on" or "true" is checked; absent is not. */
 const checkbox = z.preprocess((v) => v === true || v === "1" || v === "on" || v === "true", z.boolean());
 
 const cleanText = (max: number) => z.string().trim().min(1).max(max);
 
-/** Esquema de la entrada; el teléfono se valida según el idioma de la página. */
+/** Input schema; the phone is validated according to the page's locale. */
 export const bookingInputSchema = (locale: Locale) => z.object({
   requestId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, "ULID"),
   date: z.string().refine(isDate, "date"),

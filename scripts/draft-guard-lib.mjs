@@ -1,6 +1,6 @@
-// Lógica de la guarda de borradores (AD-11), separada para poder testearla.
+// Draft guard logic (AD-11), kept separate so it can be tested.
 
-/** Texto visible de un HTML: sin <script>, <style>, comentarios ni etiquetas. */
+/** Visible text of an HTML document: no <script>, <style>, comments or tags. */
 export function visibleText(html) {
   return html
     .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
@@ -13,7 +13,7 @@ export function visibleText(html) {
     .replace(/\s+/g, " ");
 }
 
-/** Fotos de origen "reference" usadas en el HTML (atributos que pone <Foto>). */
+/** Photos with "reference" origin used in the HTML (attributes set by <Photo>). */
 export function referencePhotos(html) {
   const photos = new Set();
   for (const m of html.matchAll(/<picture\b[^>]*>/g)) {
@@ -24,8 +24,8 @@ export function referencePhotos(html) {
 }
 
 /**
- * Fotos con origen "reference" en el manifiesto (src/content/images.ts). Aunque hoy ninguna página las use,
- * la carta de la planilla puede elegirlas después del build (Carta.foto), así que también bloquean producción.
+ * Photos with "reference" origin in the manifest (src/content/images.ts). Even if no page uses them today,
+ * the spreadsheet menu can pick them after the build (Carta.foto), so they also block production.
  */
 export function manifestReferencePhotos(source) {
   const photos = [];
@@ -33,7 +33,7 @@ export function manifestReferencePhotos(source) {
   return photos.sort();
 }
 
-/** Textos de borrador: [entre corchetes], "Demo", "boceto". */
+/** Draft texts: [in brackets], "Demo", "boceto". */
 export function draftTexts(html) {
   const text = visibleText(html);
   const findings = new Set();
@@ -45,7 +45,7 @@ export function draftTexts(html) {
   return [...findings];
 }
 
-/** La guarda bloquea en los deploys de Vercel (producción y preview) o si se pide; ALLOW_DRAFT=1 la deja pasar. */
+/** The guard blocks on Vercel deploys (production and preview) or when asked to; ALLOW_DRAFT=1 lets it pass. */
 export function guardMode(env) {
   const strict = env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview" || env.GUARDA_BORRADORES === "estricta";
   return { strict, allowed: env.ALLOW_DRAFT === "1" };

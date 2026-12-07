@@ -1,7 +1,7 @@
 "use server";
-// Server actions de reservas (AD-15, AD-5). Funcionan sin JS.
-// `reservar`: valida, aplica el honeypot y el límite por IP, y llama a createBooking (candado, planilla, mail).
-// `cancelar`: el POST de la página de la reserva.
+// Booking server actions (AD-15, AD-5). They work without JS.
+// `book`: validates, applies the honeypot and the per-IP limit, and calls createBooking (lock, spreadsheet, mail).
+// `cancel`: the POST from the booking page.
 import { updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { ulid } from "ulid";
@@ -20,11 +20,11 @@ import { withPhotoUrls } from "@/lib/availability";
 
 const FIELDS = ["date", "time", "partySize", "name", "phone", "email", "note", "acceptShared"] as const;
 
-/** Límite de AD-15: 5 intentos por IP cada 10 minutos. */
+/** AD-15 limit: 5 attempts per IP every 10 minutes. */
 const ATTEMPTS_PER_IP = 5;
 const IP_WINDOW_SEC = 600;
 
-/** Lo que cambió en Reservas se ve en la próxima carga (AD-10). Fuera de Next (tests) no hace nada. */
+/** Changes to Reservas show up on the next load (AD-10). Outside Next (tests) it does nothing. */
 function refreshBookings() {
   try {
     updateTag(TAGS.bookings);
@@ -67,7 +67,7 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
   const values = Object.fromEntries(FIELDS.map((k) => [k, read(k).slice(0, 500)]));
   const locale: Locale = isLocale(read("locale")) ? (read("locale") as Locale) : "es";
 
-  // Honeypot: las personas no ven este campo.
+  // Honeypot: people don't see this field.
   if (read("website")) {
     log({ event: "booking_honeypot" });
     return { status: "error", error: "invalid_data" };
@@ -88,7 +88,7 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
   const deps = await loadBookingDeps();
   if (!deps) return viaWhatsapp("service_unavailable", (await readConfig()).whatsapp);
 
-  // Límite por IP (AD-15): devuelve el mismo código que "mucha gente a la vez" (EXPERIENCE.md).
+  // Per-IP limit (AD-15): returns the same code as "many people at once" (EXPERIENCE.md).
   try {
     const attempts = await deps.lock.count(`limite:${deps.environment}:reservas:${await clientIp()}`, IP_WINDOW_SEC);
     if (attempts > ATTEMPTS_PER_IP) {
@@ -99,7 +99,7 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
     log({ event: "booking_limit_unavailable", error });
   }
 
-  // Candado ocupado: un reintento automático con la misma clave; si vuelve a fallar, WhatsApp.
+  // Lock busy: one automatic retry with the same requestId; if it fails again, WhatsApp.
   let r = await createBooking(input, deps);
   if (!r.ok && r.error === "busy_retry") r = await createBooking(input, deps);
 
@@ -142,7 +142,7 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
     case "no_availability":
     case "outside_window":
     case "shared_only":
-      // La caché de la página quedó atrás: se vence, y el widget ya usa la ventana leída bajo el candado.
+      // The page cache fell behind: expire it; the widget already uses the availability read under the lock.
       refreshBookings();
       return {
         status: "error",
@@ -158,7 +158,7 @@ export async function book(_previous: BookingFormState, form: FormData): Promise
 
 export type CancelFormState = { status: "idle" } | { status: "cancelled" } | { status: "error"; error: CancelError };
 
-/** El POST de la página de la reserva: cancela con un toque (AD-5). Con el candado ocupado, un reintento. */
+/** The POST from the booking page: cancels with one tap (AD-5). With the lock busy, one retry. */
 export async function cancel(_previous: CancelFormState, form: FormData): Promise<CancelFormState> {
   const id = String(form.get("id") ?? "");
   const signature = String(form.get("f") ?? "");

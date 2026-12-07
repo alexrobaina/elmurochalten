@@ -1,6 +1,6 @@
-// Ventana del widget (AD-15): queryAvailability de 1 a max_personas_reserva, calculada en el servidor con las
-// lecturas cacheadas. Puede estar hasta 60 s atrasada (AD-10); lo que decide el cupo es la lectura sin caché
-// de createBooking. Cada escritura vence `sheet:bookings` con updateTag y la página se regenera.
+// Widget availability (AD-15): queryAvailability from 1 to max_personas_reserva, computed on the server from the
+// cached reads. It can be up to 60 s stale (AD-10); what decides availability is createBooking's uncached
+// read. Every write expires `sheet:bookings` with updateTag and the page is regenerated.
 import { cacheLife, cacheTag } from "next/cache";
 import { getConfig } from "@/features/config/service";
 import type { AvailabilityByPartySize } from "@/features/bookings/contract";
@@ -10,7 +10,7 @@ import { getRepos, getBookingDeps } from "./container";
 import { log } from "./log";
 import { TAGS } from "./tags";
 
-/** Cambia las claves de foto de la ventana por su URL: al navegador nunca le llegan datos de Mesas. */
+/** Replaces the availability's photo keys with their URL: Mesas data never reaches the browser. */
 export function withPhotoUrls(v: AvailabilityByPartySize): AvailabilityByPartySize {
   return Object.fromEntries(
     Object.entries(v).map(([p, { largeGroup, days }]) => [
@@ -20,7 +20,7 @@ export function withPhotoUrls(v: AvailabilityByPartySize): AvailabilityByPartySi
   );
 }
 
-/** null: la planilla no respondió o faltan servicios; el widget ofrece WhatsApp (AD-18). */
+/** null: the spreadsheet didn't respond or services are missing; the widget offers WhatsApp (AD-18). */
 export async function loadAvailability(): Promise<AvailabilityByPartySize | null> {
   "use cache: remote";
   cacheTag(TAGS.bookings, TAGS.closures, TAGS.tables, TAGS.schedules, TAGS.config);

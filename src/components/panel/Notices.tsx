@@ -1,6 +1,6 @@
 "use client";
-// Avisos (EXPERIENCE.md): secciones fijas, en orden; las vacías no se muestran. Todo es derivado: lo único que
-// se escribe es "Ya le avisé" (resolveNotice). Arriba, "Activar sonido" y "Actualizar datos".
+// Notices (EXPERIENCE.md): fixed sections, in order; empty ones are hidden. Everything is derived: the only write
+// is "Ya le avisé" (resolveNotice). At the top, "Activar sonido" and "Actualizar datos".
 import { useState } from "react";
 import { reloadDataAction, alreadyNotifiedAction } from "@/app/(panel)/panel/actions";
 import { timeOf, partySizeText, type NoticeSections } from "@/features/bookings/board";
@@ -10,8 +10,8 @@ import { usePanel } from "./PanelClient";
 import { LOCALE_NAME, relativeDay } from "./texts";
 import type { PanelContext } from "./types";
 
-const MAIL_EVENT: Record<string, string> = { confirmation: "confirmación", change: "cambio", cancellation: "cancelación", reminder: "recordatorio" };
-const TEMPLATE: Record<string, WhatsappEvent> = { confirmation: "confirmacion", change: "modificacion", cancellation: "cancelacion", reminder: "recordatorio" };
+const MAIL_EVENT: Record<string, string> = { confirmacion: "confirmación", modificacion: "cambio", cancelacion: "cancelación", recordatorio: "recordatorio" };
+const TEMPLATE: Record<string, WhatsappEvent> = { confirmacion: "confirmacion", modificacion: "modificacion", cancelacion: "cancelacion", recordatorio: "recordatorio" };
 
 function Wa({ r, event, grace }: { r: Booking; event: WhatsappEvent; grace: number }) {
   return (

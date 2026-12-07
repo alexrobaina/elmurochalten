@@ -4,10 +4,10 @@ import { emphasis } from "@/lib/emphasis";
 import type { Locale } from "@/lib/i18n";
 import { Photo, PhotoMark } from "./Photo";
 
-// Un día en El Muro: cuatro momentos que se recorren de costado (escritorio) o hacia abajo (celular).
-// Cada panel es una página del día: el color del cielo de esa hora, el texto y una ventana chica con el plato.
-// De 12:00 a 22:30, el horario de El Muro. Detrás de la ventana asoma el sol: alto al mediodía, de costado a la tarde,
-// bajo al atardecer y de noche es la luna.
+// A day at El Muro: four moments you scroll through sideways (desktop) or downwards (phone).
+// Each panel is a page of the day: the sky colour at that hour, the text and a small window with the dish.
+// From 12:00 to 22:30, El Muro's opening hours. Behind the window the sun peeks out: high at noon, to the side in the
+// afternoon, low at sunset, and at night it's the moon.
 const PANELS: { time: string; n: 1 | 2 | 3 | 4; photo: ImageKey }[] = [
   { time: "12:00", n: 1, photo: "goulash" },
   { time: "14:00", n: 2, photo: "cordero-asador" },
@@ -15,7 +15,7 @@ const PANELS: { time: string; n: 1 | 2 | 3 | 4; photo: ImageKey }[] = [
   { time: "21:00", n: 4, photo: "locro" },
 ];
 
-// "12:00" → la hora grande y los minutos chicos, como en un horario impreso.
+// "12:00" → big hour and small minutes, like a printed timetable.
 function HourMark({ time }: { time: string }) {
   const [h, m] = time.split(":");
   return (

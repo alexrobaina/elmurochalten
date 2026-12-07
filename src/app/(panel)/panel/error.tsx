@@ -1,6 +1,6 @@
 "use client";
-// Si algo se rompe al armar una pantalla del panel: la banda de error del panel, nunca la página genérica.
-// "Probá de nuevo" vuelve a pedir la pantalla (retry); si esta versión de Next no lo trae, reset().
+// If something breaks while building a panel screen: the panel's error band, never the generic page.
+// "Probá de nuevo" (Try again) requests the screen again (retry); if this Next version lacks it, reset().
 import Link from "next/link";
 import { Header } from "@/components/panel/Header";
 

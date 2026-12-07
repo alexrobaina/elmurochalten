@@ -1,7 +1,7 @@
 "use client";
-// La hoja de una reserva (EXPERIENCE.md, Hoja de acciones y Deshacer). Encabezado con nombre, personas, hora,
-// mesa, origen, idioma y la nota con su `lang`. Las acciones, en el orden del documento, quedan congeladas
-// mientras la hoja está abierta. Cambiar mesa, Editar y Cancelar reemplazan el contenido, con "Volver".
+// A booking's sheet (EXPERIENCE.md, Hoja de acciones y Deshacer). Header with name, party size, time,
+// table, origin, locale and the note with its `lang`. The actions, in the document's order, stay frozen
+// while the sheet is open. Cambiar mesa, Editar and Cancelar replace the content, with "Volver".
 import { useState } from "react";
 import { editAction, statusAction, releaseAction, arrivalAction } from "@/app/(panel)/panel/actions";
 import type { PanelErrorDetail } from "@/features/bookings/table-choice";
@@ -37,7 +37,7 @@ export function BookingSheet({
   initialView?: SheetView;
   backTo?: string;
   onClose: () => void;
-  /** Vuelve a abrir la hoja de una reserva (desde un toast de deshacer que falló). */
+  /** Reopens a booking's sheet (from an undo toast that failed). */
   open: (item: BookingItem, view: SheetView) => void;
 }) {
   const { execute, notify } = usePanel();
@@ -62,7 +62,7 @@ export function BookingSheet({
     return res.data;
   };
 
-  /** Deshacer desde el toast: si falla, el toast explica y ofrece Cambiar mesa. */
+  /** Undo from the toast: if it fails, the toast explains and offers Cambiar mesa. */
   const undo = (name: string, fn: () => Promise<{ ok: true; data: PanelBookingResult } | { ok: false; error: Parameters<typeof errorText>[0]; detail?: PanelErrorDetail }>, after?: (d: PanelBookingResult) => void) => ({
     label: "Deshacer",
     name: `Deshacer: ${name}`,
@@ -123,7 +123,7 @@ export function BookingSheet({
       return;
     }
     onClose();
-    // Restaurar no manda mail: el toast ofrece el WhatsApp de confirmación.
+    // Restoring sends no mail: the toast offers the confirmation WhatsApp.
     notify({
       text: `${r.name} vuelve a estar confirmada · ${tablesText(d.booking)}`,
       link: { label: "WhatsApp", href: customerWhatsappLink("confirmacion", d.booking, context.grace) },
@@ -136,7 +136,7 @@ export function BookingSheet({
   const edit: Action = { label: "Editar", fn: () => setView("edit") };
   const cancel: Action = { label: "Cancelar reserva", danger: true, fn: () => setView("cancel") };
 
-  // El orden se arma una vez, al abrir: queda congelado mientras la hoja está abierta.
+  // The order is built once, on open: it stays frozen while the sheet is open.
   const [actions] = useState<Action[]>(() => {
     if (r.status === "cancelada") return [{ label: "Restaurar", note: "sin mail", main: true, fn: () => void restore() }, whatsapp];
     if (r.status === "no_vino") return [{ label: "Sí vino", main: true, fn: () => void restore() }, whatsapp];
@@ -151,7 +151,7 @@ export function BookingSheet({
       ];
     const arrivedAt: Action = { label: "Llegaron", fn: () => void arrived() };
     const noShowAt: Action = { label: "No vino", note: `libera la ${tablesText(r)}`, fn: () => void noShow() };
-    // Pasada la tolerancia, No vino sube al primer lugar.
+    // Once the grace period is over, No vino moves to the top.
     return item.grace ? [{ ...noShowAt, main: true }, arrivedAt, ...rest] : [{ ...arrivedAt, main: true }, noShowAt, ...rest];
   });
 
@@ -255,7 +255,7 @@ export function BookingSheet({
   );
 }
 
-/** Cambiar mesa (y elegir mesa al restaurar sin lugar): el selector, con "Elegir" y "Forzar". */
+/** Cambiar mesa (and picking a table when restoring with no room): the picker, with "Elegir" and "Forzar". */
 function TableChoiceField({
   booking: r,
   context,

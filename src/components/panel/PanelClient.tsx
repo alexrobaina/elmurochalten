@@ -1,7 +1,7 @@
 "use client";
-// Lo que comparten todas las pantallas del panel: la banda de error, la cola de toasts (con deshacer), el
-// refresco cada 60 s y al volver a la pestaña, el aviso de reserva nueva y el sonido opcional (Web Audio).
-// Vive en el layout: no lee la sesión (cada página y cada acción la verifican en el servidor).
+// What all panel screens share: the error banner, the toast queue (with undo), the refresh every
+// 60 s and on returning to the tab, the new-booking notice and the optional sound (Web Audio).
+// Lives in the layout: it doesn't read the session (each page and each action verifies it on the server).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { refreshAction, type PanelResponse } from "@/app/(panel)/panel/actions";
 import { ERROR_BANNER, SESSION_BANNER, relativeDay } from "./texts";
@@ -9,11 +9,11 @@ import type { RecentBooking } from "./types";
 
 export type Toast = {
   text: string;
-  /** Botón del toast (Deshacer, Cambiar mesa). `nombre` es su nombre accesible completo. */
+  /** The toast's button (Deshacer, Cambiar mesa). `name` is its full accessible name. */
   action?: { label: string; name: string; fn: () => void };
-  /** Link del toast (WhatsApp). */
+  /** The toast's link (WhatsApp). */
   link?: { label: string; href: string };
-  /** Los de deshacer van primero en la cola. */
+  /** Undo toasts go first in the queue. */
   priority?: boolean;
 };
 type QueuedToast = Toast & { id: number };
@@ -22,9 +22,9 @@ type Banner = { type: "error" | "session"; text: string } | null;
 type Panel = {
   notify: (t: Toast) => void;
   showBanner: (b: Banner) => void;
-  /** Corre una acción: con sesión vencida o planilla caída muestra la banda; los demás errores los maneja quien llama. */
+  /** Runs an action: on expired session or spreadsheet down it shows the banner; the caller handles other errors. */
   execute: <T>(p: Promise<PanelResponse<T>>) => Promise<PanelResponse<T>>;
-  /** Mientras una hoja está abierta, el refresco espera (su contenido no cambia). */
+  /** While a sheet is open, the refresh waits (its content doesn't change). */
   openSheet: (isOpen: boolean) => void;
   sound: boolean;
   changeSound: (v: boolean) => void;
@@ -35,7 +35,7 @@ const Context = createContext<Panel | null>(null);
 
 export function usePanel(): Panel {
   const c = useContext(Context);
-  if (!c) throw new Error("usePanel fuera de PanelCliente");
+  if (!c) throw new Error("usePanel outside PanelClient");
   return c;
 }
 
@@ -60,7 +60,7 @@ const save = (k: string, v: string) => {
 function playSound(ctx: AudioContext | null) {
   if (!ctx) return;
   try {
-    // Dos notas cortas y suaves: se oye en la cocina sin parecer una alarma.
+    // Two short, soft notes: audible in the kitchen without sounding like an alarm.
     for (const [i, f] of [660, 880].entries()) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -88,7 +88,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
   const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
-    // Preferencia guardada en el dispositivo; se lee después de hidratar.
+    // Preference stored on the device; read after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSound(read(SOUND_KEY) === "1");
   }, []);
@@ -112,7 +112,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
         else if (r.ok) setBanner(null);
         return r;
       } catch {
-        // Sin conexión: nada se marca como hecho.
+        // Offline: nothing is marked as done.
         showBanner({ type: "error", text: ERROR_BANNER });
         return { ok: false, error: "service_unavailable" };
       }
@@ -128,7 +128,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
     pending.current = false;
     try {
       const r = await refreshAction();
-      // Sesión vencida: la página lleva a Entrar y, después, vuelve a esta misma pantalla.
+      // Session expired: the page goes to Entrar and then comes back to this same screen.
       if (!r.session) location.reload();
     } catch {}
   }, []);
@@ -159,7 +159,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
     setSound(v);
     save(SOUND_KEY, v ? "1" : "0");
     if (v) {
-      // El navegador solo deja sonar después de un toque: este es el toque.
+      // The browser only allows sound after a tap: this is the tap.
       try {
         audio.current ??= new AudioContext();
         void audio.current.resume();
@@ -180,7 +180,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
         try {
           previous = JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? "null");
         } catch {}
-        // La primera vez que se abre el panel en esta pestaña, lo que ya está no es "nuevo".
+        // The first time the panel opens in this tab, what's already there isn't "new".
         seen.current = new Set(previous ?? items.map((i) => i.id));
       }
       const newItems = items.filter((i) => !seen.current!.has(i.id));
@@ -232,7 +232,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Un toast: 6 s, en pausa mientras tiene el foco o el dedo encima. No roba el foco. */
+/** A toast: 6 s, paused while it has focus or a finger on it. Doesn't steal focus. */
 function ToastView({ toast, onEnd }: { toast: QueuedToast; onEnd: () => void }) {
   const [paused, setPaused] = useState(false);
   const rest = useRef(TOAST_DURATION);
@@ -272,7 +272,7 @@ function ToastView({ toast, onEnd }: { toast: QueuedToast; onEnd: () => void }) 
   );
 }
 
-/** Lo que cada página le cuenta al panel: las reservas creadas en las últimas 24 h (para el aviso de nueva). */
+/** What each page reports to the panel: bookings created in the last 24 h (for the new-booking notice). */
 export function SyncRecent({ items, today }: { items: RecentBooking[]; today: string }) {
   const { recordRecent } = usePanel();
   useEffect(() => recordRecent(items, today), [items, today, recordRecent]);

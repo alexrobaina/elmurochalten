@@ -1,4 +1,4 @@
-// Datos de prueba de reservas: las mesas, horarios y config de spreadsheet.json (datos de lanzamiento).
+// Booking test data: the tables, schedules and config from spreadsheet.json (launch data).
 import spreadsheet from "@/adapters/local/spreadsheet.json";
 import { parseConfig, parseSchedules, parseTables, type SheetValues } from "@/adapters/sheets/parsers";
 import { buildConfig } from "@/features/config/service";
@@ -9,7 +9,7 @@ export const TABLES = parseTables(sheets.Mesas).rows;
 export const SCHEDULES = parseSchedules(sheets.Horarios).rows;
 export const CONFIG = buildConfig(parseConfig(sheets.Config).rows);
 
-/** Una mesa larga compartida de 8 lugares, que admite de 1 a 4 por reserva web. */
+/** A long shared table with 8 seats, taking 1 to 4 per web booking. */
 export const SHARED: Table = { id: "9", name: "Mesa larga", order: 9, minPartySize: 1, maxPartySize: 8, shared: true, web: true, active: true, photo: "salon" };
 
 let n = 0;

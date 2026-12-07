@@ -1,8 +1,8 @@
 "use client";
-// Widget de reservas (AD-15, EXPERIENCE.md · Widget). Personas → día → horario, con el estado de cada día y de
-// cada horario para esas personas. La ventana llega calculada del servidor (queryAvailability de 1 a
-// max_personas_reserva): cambiar las personas no hace otro viaje. El navegador solo vuelve a aplicar lo que
-// depende del reloj (adjustAvailability). Sin JS: un formulario simple que va a la misma server action.
+// Booking widget (AD-15, EXPERIENCE.md · Widget). Party size → day → time, with the status of each day and
+// each time for that party size. Availability comes precomputed from the server (queryAvailability from 1 to
+// max_personas_reserva): changing the party size makes no extra round trip. The browser only reapplies what
+// depends on the clock (adjustAvailability). Without JS: a plain form that posts to the same server action.
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { ulid } from "ulid";
 import type { TextKey } from "@/content/dictionaries";
@@ -28,7 +28,7 @@ type Props = {
   intlLocale: string;
   availability: AvailabilityByPartySize;
   config: BookingConfig;
-  /** Número de WhatsApp de Config (solo dígitos); vacío: wa.me deja elegir el chat. */
+  /** WhatsApp number from Config (digits only); empty: wa.me lets the user pick the chat. */
   whatsapp: string;
   map: string;
   address: string;
@@ -36,8 +36,8 @@ type Props = {
   action: (previous: BookingFormState, form: FormData) => Promise<BookingFormState>;
 };
 
-// "Ahora" solo existe en el navegador: en el servidor el widget sale en su versión sin JS.
-// Se renueva cuando la pestaña vuelve a estar visible, para no ofrecer horarios que ya pasaron.
+// "Now" only exists in the browser: on the server the widget renders its no-JS version.
+// It refreshes when the tab becomes visible again, so times already past aren't offered.
 let clientNow: number | null = null;
 const subscribe = (notify: () => void) => {
   const handleBack = () => {
@@ -86,7 +86,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   const long = (f: string) => fmt(f, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
   const partySizeText = (n: number) => `${n} ${n === 1 ? t["w.p1"] : t["w.pn"]}`;
 
-  // La ventana del servidor; si la acción volvió con una leída bajo el candado, manda esa.
+  // The server's availability; if the action came back with one read under the lock, that one wins.
   const source = (status.status === "error" && status.availability) || availability;
   const now = hasJs ? new Date(nowMs) : null;
   const vOf = (p: number): PartyAvailability => {
@@ -101,7 +101,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   const showShared = Boolean(slot?.shared);
   const photo = day?.photo ?? (status.status === "error" ? status.photo : undefined);
 
-  // Foco después de cada respuesta del servidor (EXPERIENCE.md · State Patterns).
+  // Focus after each server response (EXPERIENCE.md · State Patterns).
   useEffect(() => {
     if (status.status === "confirmed") titleRef.current?.focus();
     if (status.status !== "error") return;
@@ -117,12 +117,12 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
     refError.current?.focus();
   }, [status]);
 
-  // "Hacer otra reserva" lleva el foco al stepper.
+  // "Hacer otra reserva" moves focus to the stepper.
   useEffect(() => {
     if (back) refStepper.current?.querySelector("button")?.focus();
   }, [back]);
 
-  /** La región se vacía y se vuelve a escribir, para que el lector la anuncie aunque repita el texto. */
+  /** The region is cleared and rewritten so the screen reader announces it even if the text repeats. */
   function announce(message: string) {
     setNotice("");
     setTimeout(() => setNotice(message), 40);
@@ -167,7 +167,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
     setErrors((e) => ({ ...e, time: "", acceptShared: "" }));
   }
 
-  // Errores del servidor por campo (invalid_data), con los textos del widget.
+  // Server errors per field (invalid_data), with the widget's texts.
   const serverErrors: Record<string, string> = {};
   if (status.status === "error" && status.error === "invalid_data") {
     for (const c of status.fields ?? []) {
@@ -209,7 +209,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
       e.preventDefault();
       setSummary(buildSummary(fields));
       setReturnTo((n) => n + 1);
-      // El foco va al primer campo con error (el horario no es un campo: se anuncia en el resumen).
+      // Focus goes to the first field with an error (the time isn't a field: it's announced in the summary).
       requestAnimationFrame(() => {
         const first = f.querySelector<HTMLElement>('[aria-invalid="true"]');
         if (first) first.focus();
@@ -222,12 +222,12 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
     if (requestId && !requestId.value) requestId.value = ulid();
   }
 
-  // ── Confirmada: el ticket reemplaza al formulario.
+  // ── Confirmed: the ticket replaces the form.
   if (status.status === "confirmed") {
     return <Ticket booking={status.booking} t={t} intlLocale={intlLocale} whatsapp={whatsapp} map={map} address={address} titleRef={titleRef} anotherBooking={hasJs ? anotherBooking : undefined} />;
   }
 
-  // ── Sin servicio: "Ya casi: mandanos la reserva por WhatsApp".
+  // ── No service: "Ya casi: mandanos la reserva por WhatsApp".
   if (status.status === "error" && status.error === "service_unavailable" && status.booking) {
     const r = status.booking;
     return (
@@ -258,7 +258,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
     );
   }
 
-  // Mensaje general (servidor o resumen de validación) y salida por WhatsApp.
+  // General message (server or validation summary) and WhatsApp fallback.
   let message = summary;
   let waError: string | undefined;
   if (!message && status.status === "error") {
@@ -283,7 +283,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
 
   const checkbox = (
     <div className="w-shared">
-      {/* eslint-disable-next-line @next/next/no-img-element -- la foto ya está optimizada (scripts/optimize-images.mjs) */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the photo is already optimised (scripts/optimize-images.mjs) */}
       {photo ? <img className="w-shared-photo" src={photo} alt={t["w.compartidaAlt"]} width={800} height={600} loading="lazy" decoding="async" /> : null}
       <p id="r-shared-txt">{emphasizeFirstPart(t["w.compartidaTexto"])}</p>
       <label className="w-check" htmlFor="r-shared">
@@ -311,7 +311,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
     </div>
   );
 
-  // ── Pasos con JS.
+  // ── Steps with JS.
   const allClosed = v.days.every((d) => d.status === "closed" || d.status === "not_open");
   const allFull = !allClosed && !firstFree;
   const noOptions = v.largeGroup || allClosed || allFull;
@@ -423,7 +423,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
       </>
     );
   } else {
-    // ── Sin JS: personas, fecha y hora en select. La server action valida todo.
+    // ── Without JS: party size, date and time as selects. The server action validates everything.
     const all = Object.values(source).flatMap((x) => x.days);
     const dates = [...new Set(all.filter((d) => d.status !== "closed" && d.status !== "not_open").map((d) => d.date))].sort();
     const times = [...new Set(all.flatMap((d) => d.times.map((h) => h.time)))].sort();
@@ -459,7 +459,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
             </select>
           </div>
         </div>
-        {/* La casilla es obligatoria: sin JS solo aparece cuando el servidor dijo que solo queda compartida. */}
+        {/* The checkbox is required: without JS it only appears when the server said only a shared table is left. */}
         {onlyShared && checkbox}
         {wa(waGroup, fill(t["w.grupo"], { max }))}
       </div>
@@ -468,7 +468,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
 
   const field = (id: string, name: string, label: string, input: (props: Record<string, unknown>) => ReactNode, help?: string) => {
     const err = error(name);
-    const describe = [help ? `${id}-ayuda` : "", err ? `${id}-err` : ""].filter(Boolean).join(" ") || undefined;
+    const describe = [help ? `${id}-help` : "", err ? `${id}-err` : ""].filter(Boolean).join(" ") || undefined;
     const firstError = !hasJs && !onlyShared && Object.keys(serverErrors)[0] === name;
     return (
       <div className={name === "email" ? "field full" : "field"}>
@@ -538,7 +538,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   );
 }
 
-/** "Mesa compartida: una mesa larga…" → la primera parte en negrita, como en el mockup. */
+/** "Mesa compartida: una mesa larga…" → the first part in bold, as in the mockup. */
 function emphasizeFirstPart(text: string): ReactNode {
   const i = text.indexOf(":");
   if (i < 0) return text;
@@ -577,7 +577,7 @@ function Check() {
 const icsText = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, "\\n");
 const icsDate = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
-/** .ics armado en el navegador: "El Muro · mesa para {n}", 2 h, con la dirección (EXPERIENCE.md). */
+/** .ics built in the browser: "El Muro · mesa para {n}", 2 h, with the address (EXPERIENCE.md). */
 function downloadIcs(r: BookingTicket, title: string, address: string) {
   const start = instant(r.date, r.time);
   const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
@@ -614,11 +614,11 @@ type PropsTicket = {
   map: string;
   address: string;
   titleRef: React.RefObject<HTMLHeadingElement | null>;
-  /** Sin JS no hay calendario ni "otra reserva" (se recarga la página). */
+  /** Without JS there's no calendar or "otra reserva" (the page reloads). */
   anotherBooking?: () => void;
 };
 
-/** El ticket dice lo mismo que el mail de confirmación (AD-6). Nunca el número de mesa. */
+/** The ticket says the same as the confirmation mail (AD-6). Never the table number. */
 function Ticket({ booking: r, t, intlLocale, whatsapp, map, address, titleRef, anotherBooking }: PropsTicket) {
   const long = formatDate(r.date, intlLocale, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
   const today = chaltenDate(new Date());
@@ -644,7 +644,7 @@ function Ticket({ booking: r, t, intlLocale, whatsapp, map, address, titleRef, a
       <p className="t-tol">{t["t.tolerancia"]}</p>
       {r.shared && (
         <div className="t-shared">
-          {/* eslint-disable-next-line @next/next/no-img-element -- la foto ya está optimizada (scripts/optimize-images.mjs) */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- the photo is already optimised (scripts/optimize-images.mjs) */}
           {r.photo ? <img src={r.photo} alt="" width={84} height={63} /> : null}
           <span>{t["t.compartida"]}</span>
         </div>

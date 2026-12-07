@@ -1,5 +1,5 @@
-// Escrituras del panel (AD-3, AD-5, AD-19, AD-20) con el repo local en memoria, candado en memoria y un mailer
-// de prueba. Casos de la matriz del spec "Panel del equipo de El Muro".
+// Panel writes (AD-3, AD-5, AD-19, AD-20) with the in-memory local repo, in-memory lock and a test
+// mailer. Cases from the matrix of the "Panel del equipo de El Muro" spec.
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetLocal, bookingsRepo } from "@/adapters/local";
 import { memoryLock } from "@/adapters/lock/memory";
@@ -25,7 +25,7 @@ import type { BookingsRepo } from "./port";
 import { closure, TABLES, booking } from "./fixtures.test-utils";
 import type { Closure, Booking } from "./types";
 
-// Viernes 27/11/2026, 18:16 en El Chaltén.
+// Friday 27/11/2026, 18:16 in El Chaltén.
 const NOW = new Date("2026-11-27T21:16:00Z");
 const TODAY = "2026-11-27";
 
@@ -65,7 +65,7 @@ const load = (bookings: Booking[], closures: Closure[] = []) =>
 
 async function read() {
   const r = await bookingsRepo.readForWrite();
-  if (!r.ok) throw new Error("sin repo");
+  if (!r.ok) throw new Error("no repo");
   return r.data;
 }
 const row = async (id: string) => (await read()).bookings.find((r) => r.id === id) as Booking;
@@ -86,8 +86,8 @@ const input = (e: Partial<PanelBookingInput> = {}): PanelBookingInput => ({
 
 beforeEach(() => resetLocal());
 
-describe("Llegaron y Mesa liberada", () => {
-  it("Llegaron escribe llego_en y después Mesa liberada escribe liberada_en: la mesa queda libre desde ese instante", async () => {
+describe("Arrived and Released", () => {
+  it("Arrived writes llego_en and then Released writes liberada_en: the table is free from that instant", async () => {
     const r = booking({ date: TODAY, time: "18:00", tableId: "7", name: "García" });
     load([r]);
     const d = deps();
@@ -106,14 +106,14 @@ describe("Llegaron y Mesa liberada", () => {
     expect(d.sent).toHaveLength(0);
   });
 
-  it("liberar sin llego_en: rechazado", async () => {
+  it("releasing without llego_en: rejected", async () => {
     const r = booking({ date: TODAY, time: "18:00" });
     load([r]);
     expect(await releaseTable(r.id, {}, deps())).toEqual({ ok: false, error: "no_arrival" });
     expect((await row(r.id)).releasedAt).toBeUndefined();
   });
 
-  it("Deshacer llegaron vacía llego_en y liberada_en; Volver a ocupar la mesa vacía solo liberada_en", async () => {
+  it("undoing Arrived clears llego_en and liberada_en; 'Volver a ocupar la mesa' clears only liberada_en", async () => {
     const r = booking({ date: TODAY, time: "18:00", arrivedAt: "2026-11-27T21:05:00.000Z", releasedAt: "2026-11-27T22:40:00.000Z" });
     load([r]);
     await releaseTable(r.id, { undo: true }, deps());
@@ -122,14 +122,14 @@ describe("Llegaron y Mesa liberada", () => {
     expect(await row(r.id)).toMatchObject({ arrivedAt: undefined, releasedAt: undefined });
   });
 
-  it("volver a ocupar una mesa que tomó otra reserva la deja en conflicto", async () => {
+  it("re-occupying a table another booking took leaves it in conflict", async () => {
     const r = booking({ date: TODAY, time: "18:00", tableId: "7", arrivedAt: "2026-11-27T21:05:00.000Z", releasedAt: "2026-11-27T22:40:00.000Z" });
     const other = booking({ date: TODAY, time: "20:00", tableId: "7", name: "Okafor" });
     load([r, other]);
     expect(await releaseTable(r.id, { undo: true }, deps())).toMatchObject({ ok: true, data: { conflict: true } });
   });
 
-  it("solo en reservas confirmadas de hoy o de ayer", async () => {
+  it("only on confirmed bookings from today or yesterday", async () => {
     const tomorrow = booking({ date: "2026-11-28" });
     const yesterday = booking({ date: "2026-11-26", time: "20:00" });
     const cancelled = booking({ date: TODAY, status: "cancelada" });
@@ -141,8 +141,8 @@ describe("Llegaron y Mesa liberada", () => {
   });
 });
 
-describe("No vino y Sí vino", () => {
-  it("no_vino libera la mesa; Sí vino revalida la misma mesa si sigue libre", async () => {
+describe("No-show and 'Sí vino'", () => {
+  it("no_vino frees the table; 'Sí vino' rechecks the same table if still free", async () => {
     const r = booking({ date: TODAY, time: "18:00", tableId: "1", name: "Dupont" });
     load([r]);
     const d = deps();
@@ -154,23 +154,23 @@ describe("No vino y Sí vino", () => {
     expect(d.sent).toHaveLength(0);
   });
 
-  it("Sí vino con la mesa tomada por otra: asigna otra (canal panel)", async () => {
+  it("'Sí vino' with the table taken by another: assigns another (panel channel)", async () => {
     const r = booking({ date: TODAY, time: "18:00", tableId: "1", status: "no_vino" });
     load([r, booking({ date: TODAY, time: "20:00", tableId: "1", name: "Otra" })]);
     expect(await changeStatus(r.id, "confirmada", {}, deps())).toMatchObject({ ok: true, data: { booking: { tableId: "7" }, tableChanged: true } });
   });
 
-  it("Sí vino sin ninguna mesa: no_availability con la mesa original, para 'No pudimos deshacer: la mesa 1 ya está ocupada'", async () => {
+  it("'Sí vino' with no table at all: no_availability with the original table, for 'No pudimos deshacer: la mesa 1 ya está ocupada'", async () => {
     const r = booking({ date: TODAY, time: "18:00", tableId: "1", status: "no_vino" });
     const occupy = ["1", "7", "8"].map((m) => booking({ date: TODAY, time: "19:00", tableId: m, name: `M${m}` }));
     load([r, ...occupy]);
     expect(await changeStatus(r.id, "confirmada", {}, deps())).toEqual({ ok: false, error: "no_availability", detail: { partySize: 2, time: "18:00", table: "1" } });
     expect((await row(r.id)).status).toBe("no_vino");
-    // Eligiendo otra mesa y forzando, vuelve.
+    // Choosing another table and forcing, it comes back.
     expect(await changeStatus(r.id, "confirmada", { tableIds: ["2"], force: true }, deps())).toMatchObject({ ok: true, data: { booking: { tableId: "2", forced: true } } });
   });
 
-  it("Restaurar una cancelada no manda mail; cancelar desde el panel avisa cancelacion", async () => {
+  it("restoring a cancelled booking sends no mail; cancelling from the panel sends cancelacion", async () => {
     const r = booking({ date: "2026-11-28", time: "20:00", locale: "es", email: "x@example.com" });
     load([r]);
     const d = deps();
@@ -180,8 +180,8 @@ describe("No vino y Sí vino", () => {
     expect(d.sent).toHaveLength(1);
   });
 
-  it("cancelar una reserva que ya pasó: se cancela, pero sin mail de cancelación", async () => {
-    const past = booking({ date: TODAY, time: "18:00", locale: "es" }); // son las 18:16
+  it("cancelling a past booking: it is cancelled, but with no cancellation mail", async () => {
+    const past = booking({ date: TODAY, time: "18:00", locale: "es" }); // it is 18:16
     const yesterday = booking({ date: "2026-11-26", time: "20:00", tableId: "7" });
     load([past, yesterday]);
     const d = deps();
@@ -191,35 +191,35 @@ describe("No vino y Sí vino", () => {
     expect((await row(past.id)).status).toBe("cancelada");
   });
 
-  it("Sí vino de un grupo en mesas juntas (7,8): conserva las dos mesas si siguen libres", async () => {
+  it("'Sí vino' for a group at joined tables (7,8): keeps both tables if still free", async () => {
     const r = booking({ date: TODAY, time: "19:00", partySize: 4, tableId: "7,8", forced: true, status: "no_vino" });
     load([r]);
     expect(await changeStatus(r.id, "confirmada", {}, deps())).toMatchObject({ ok: true, data: { booking: { tableId: "7,8", forced: true, status: "confirmada" }, tableChanged: false } });
   });
 
-  it("Sí vino en mesas juntas con una ocupada por otra reserva: no las fuerza solo", async () => {
+  it("'Sí vino' at joined tables with one taken by another booking: does not force them on its own", async () => {
     const r = booking({ date: TODAY, time: "19:00", partySize: 4, tableId: "7,8", forced: true, status: "no_vino" });
     load([r, booking({ date: TODAY, time: "20:00", tableId: "8", name: "Camille" }), booking({ date: TODAY, time: "19:00", tableId: "2", partySize: 4 }), booking({ date: TODAY, time: "19:00", tableId: "5", partySize: 4 })]);
     expect(await changeStatus(r.id, "confirmada", {}, deps())).toMatchObject({ ok: false, error: "no_availability" });
   });
 
-  it("transiciones inválidas", async () => {
+  it("invalid transitions", async () => {
     const r = booking({ date: TODAY, status: "cancelada" });
     load([r]);
     expect(await changeStatus(r.id, "no_vino", {}, deps())).toEqual({ ok: false, error: "invalid_transition" });
-    expect(await changeStatus("NOEXISTE", "cancelada", {}, deps())).toEqual({ ok: false, error: "not_found" });
+    expect(await changeStatus("MISSING", "cancelada", {}, deps())).toEqual({ ok: false, error: "not_found" });
   });
 });
 
-describe("Nueva", () => {
-  it("propone la mesa con asignarMesa (canal panel), sin anticipación, y siempre manda el mail de confirmación", async () => {
+describe("New", () => {
+  it("suggests the table with assignTable (panel channel), no lead time, and always sends the confirmation mail", async () => {
     const d = deps();
     const r = await createPanelBooking(input({ partySize: 4, time: "18:00" }), d);
     expect(r).toMatchObject({ ok: true, data: { isNew: true, mailSent: true, booking: { tableId: "2", source: "panel", forced: false } } });
     expect(d.sent[0].subject).toBe("Your table at El Muro: Friday 27 November, 18:00");
   });
 
-  it("6 personas a las 19 sin mesa: no hay; con las mesas 7 y 8 y Forzar se guarda forzada y mesa_id 7,8", async () => {
+  it("6 guests at 19 with no table: none; with tables 7 and 8 and Force it is saved forced with mesa_id 7,8", async () => {
     expect(await createPanelBooking(input({ partySize: 6 }), deps())).toEqual({ ok: false, error: "large_group", detail: { partySize: 6, time: "19:00" } });
     expect(await createPanelBooking(input({ partySize: 6, tableIds: ["7", "8"] }), deps())).toMatchObject({ ok: false, error: "table_taken", detail: { reason: "several" } });
     const r = await createPanelBooking(input({ partySize: 6, tableIds: ["7", "8"], force: true }), deps());
@@ -228,14 +228,14 @@ describe("Nueva", () => {
     expect(f).toMatchObject({ tableId: "7,8", forced: true });
   });
 
-  it("sin cupo para 2: no_availability; una mesa elegida ocupada: table_taken salvo forzar", async () => {
+  it("no availability for 2: no_availability; a chosen table taken: table_taken unless forced", async () => {
     load(["1", "7", "8"].map((m) => booking({ date: TODAY, time: "18:00", tableId: m })));
     expect(await createPanelBooking(input(), deps())).toMatchObject({ ok: false, error: "no_availability" });
     expect(await createPanelBooking(input({ tableIds: ["8"] }), deps())).toEqual({ ok: false, error: "table_taken", detail: { table: "8", time: "19:00", partySize: 2, reason: "taken" } });
     expect(await createPanelBooking(input({ tableIds: ["8"], force: true }), deps())).toMatchObject({ ok: true, data: { booking: { tableId: "8", forced: true } } });
   });
 
-  it("doble toque: la misma clave dos veces es una sola reserva y un solo mail", async () => {
+  it("double tap: the same requestId twice is a single booking and a single mail", async () => {
     const d = deps();
     const e = input();
     const [a, b] = await Promise.all([createPanelBooking(e, d), createPanelBooking(e, d)]);
@@ -244,26 +244,26 @@ describe("Nueva", () => {
     expect(d.sent).toHaveLength(1);
   });
 
-  it("día cerrado: day_closed, sin opción de forzar", async () => {
+  it("closed day: day_closed, with no option to force", async () => {
     load([], [closure({ from: "2026-12-01", to: "2026-12-01" })]);
     expect(await createPanelBooking(input({ date: "2026-12-01" }), deps())).toEqual({ ok: false, error: "day_closed" });
     expect(await createPanelBooking(input({ date: "2026-12-01", tableIds: ["1"], force: true }), deps())).toEqual({ ok: false, error: "day_closed" });
   });
 
-  it("fecha pasada u hora que no está en Horarios: invalid_data", async () => {
+  it("past date or a time not in Horarios: invalid_data", async () => {
     expect(await createPanelBooking(input({ date: "2026-11-26" }), deps())).toEqual({ ok: false, error: "invalid_data", detail: { fields: ["date"] } });
     expect(await createPanelBooking(input({ time: "13:00" }), deps())).toEqual({ ok: false, error: "invalid_data", detail: { fields: ["time"] } });
   });
 
-  it("mail que falla: la reserva queda y se escribe aviso_error", async () => {
+  it("failing mail: the booking stays and aviso_error is written", async () => {
     const r = await createPanelBooking(input(), deps({ failMail: true }));
     expect(r).toMatchObject({ ok: true, data: { mailSent: false } });
     expect((await read()).bookings[0].noticeError).toBe("confirmacion");
   });
 });
 
-describe("Editar y Cambiar mesa", () => {
-  it("Okafor de 3 a 4 en la mesa 6 (para 3) con la mesa 2 ocupada: pasa a la mesa 5 y avisa modificacion", async () => {
+describe("Edit and Change table", () => {
+  it("Okafor from 3 to 4 at table 6 (for 3) with table 2 taken: moves to table 5 and sends modificacion", async () => {
     const okafor = booking({ date: "2026-11-28", time: "19:00", partySize: 3, tableId: "6", name: "Okafor", locale: "en" });
     load([okafor, booking({ date: "2026-11-28", time: "19:00", partySize: 4, tableId: "2", name: "Lee" })]);
     const d = deps();
@@ -273,14 +273,14 @@ describe("Editar y Cambiar mesa", () => {
     expect(await row(okafor.id)).toMatchObject({ tableId: "5", partySize: 4 });
   });
 
-  it("sin ninguna mesa para 4: no_availability y nada cambia", async () => {
+  it("no table at all for 4: no_availability and nothing changes", async () => {
     const okafor = booking({ date: "2026-11-28", time: "19:00", partySize: 3, tableId: "6" });
     load([okafor, booking({ date: "2026-11-28", tableId: "2", partySize: 4 }), booking({ date: "2026-11-28", tableId: "5", partySize: 4 })]);
     expect(await changeBooking(okafor.id, { partySize: 4 }, deps())).toEqual({ ok: false, error: "no_availability", detail: { partySize: 4, time: "19:00", table: "6" } });
     expect((await row(okafor.id)).partySize).toBe(3);
   });
 
-  it("editar solo la hora conserva la mesa (la reserva no se cuenta a sí misma) y avisa modificacion", async () => {
+  it("editing only the time keeps the table (the booking does not count itself) and sends modificacion", async () => {
     const r = booking({ date: "2026-11-28", time: "19:00", partySize: 3, tableId: "6" });
     load([r]);
     const d = deps();
@@ -288,7 +288,7 @@ describe("Editar y Cambiar mesa", () => {
     expect(d.sent).toHaveLength(1);
   });
 
-  it("editar solo el nombre o la nota no avisa ni revalida", async () => {
+  it("editing only the name or note neither notifies nor rechecks", async () => {
     const r = booking({ date: "2026-11-28", note: "ventana" });
     load([r]);
     const d = deps();
@@ -297,20 +297,20 @@ describe("Editar y Cambiar mesa", () => {
     expect(d.sent).toHaveLength(0);
   });
 
-  it("cambiar el día vacía llego_en, liberada_en y recordatorio_enviado", async () => {
+  it("changing the day clears llego_en, liberada_en and recordatorio_enviado", async () => {
     const r = booking({ date: TODAY, time: "18:00", arrivedAt: "2026-11-27T21:05:00.000Z", releasedAt: "2026-11-27T22:00:00.000Z", reminderSentAt: "2026-11-26T13:00:00.000Z" });
     load([r]);
     await changeBooking(r.id, { date: "2026-11-29" }, deps());
     expect(await row(r.id)).toMatchObject({ date: "2026-11-29", arrivedAt: undefined, releasedAt: undefined, reminderSentAt: undefined });
   });
 
-  it("editar hacia un día u horario cerrado: day_closed", async () => {
+  it("editing into a closed day or time: day_closed", async () => {
     const r = booking({ date: "2026-11-28" });
     load([r], [closure({ from: "2026-11-29", to: "2026-11-29", fromTime: "20:00", toTime: "21:00" })]);
     expect(await changeBooking(r.id, { date: "2026-11-29", time: "20:00" }, deps())).toEqual({ ok: false, error: "day_closed" });
   });
 
-  it("Cambiar mesa: valida con lugaresLibres; ocupada → table_taken; con forzar queda forzada; sin mail", async () => {
+  it("Change table: checks with freeSeats; taken → table_taken; with force it is forced; no mail", async () => {
     const r = booking({ date: TODAY, time: "19:00", tableId: "1" });
     load([r, booking({ date: TODAY, time: "19:00", tableId: "8", name: "Camille" })]);
     const d = deps();
@@ -320,7 +320,7 @@ describe("Editar y Cambiar mesa", () => {
     expect(d.sent).toHaveLength(0);
   });
 
-  it("una reserva de un día que ya pasó no se edita ni manda mail", async () => {
+  it("a booking on a past day is not edited and sends no mail", async () => {
     const r = booking({ date: "2026-11-26", time: "20:00" });
     load([r]);
     const d = deps();
@@ -329,21 +329,21 @@ describe("Editar y Cambiar mesa", () => {
     expect(d.sent).toHaveLength(0);
   });
 
-  it("editar la hora de un grupo en mesas juntas (7,8) las conserva, forzada", async () => {
+  it("editing the time of a group at joined tables (7,8) keeps them, forced", async () => {
     const r = booking({ date: "2026-11-28", time: "19:00", partySize: 6, tableId: "7,8", forced: true });
     load([r]);
     expect(await changeBooking(r.id, { time: "20:00", partySize: 5 }, deps())).toMatchObject({ ok: true, data: { booking: { tableId: "7,8", forced: true, time: "20:00", partySize: 5 }, tableChanged: false } });
   });
 
-  it("Editar y Cambiar mesa solo en confirmada", async () => {
+  it("Edit and Change table only on confirmada", async () => {
     const r = booking({ date: TODAY, status: "no_vino" });
     load([r]);
     expect(await changeBooking(r.id, { tableIds: ["7"] }, deps())).toEqual({ ok: false, error: "invalid_transition" });
   });
 });
 
-describe("Días cerrados y bloqueos", () => {
-  it("cerrar un día con 2 confirmadas: crea el bloqueo y devuelve las reservas afectadas; es idempotente", async () => {
+describe("Closed days and closures", () => {
+  it("closing a day with 2 confirmed: creates the closure and returns the affected bookings; idempotent", async () => {
     load([booking({ date: "2026-12-01", time: "19:00" }), booking({ date: "2026-12-01", time: "20:00", tableId: "7" })]);
     const a = await closeDay("2026-12-01", "Franco", "virginia@elmuro.test", deps());
     expect(a).toMatchObject({ ok: true, data: { closures: [{ from: "2026-12-01", to: "2026-12-01", reason: "Franco", status: "activo", createdBy: "virginia@elmuro.test" }] } });
@@ -351,16 +351,16 @@ describe("Días cerrados y bloqueos", () => {
     const b = await closeDay("2026-12-01", undefined, "x", deps());
     expect(b.ok && b.data.closures).toEqual([]);
     expect((await read()).closures).toHaveLength(1);
-    // Las reservas no se cancelan solas.
+    // Bookings are not cancelled automatically.
     expect((await read()).bookings.every((r) => r.status === "confirmada")).toBe(true);
   });
 
-  it("abrir un día dentro de un rango: anula el bloqueo y crea 1–2 y 4–5 en la misma operación", async () => {
-    const range = closure({ id: "B-RANGO", from: "2026-12-01", to: "2026-12-05", reason: "Vacaciones" });
-    const times = closure({ id: "B-HORAS", from: "2026-12-03", to: "2026-12-03", fromTime: "18:00", toTime: "19:00" });
+  it("opening a day inside a range: revokes the closure and creates 1–2 and 4–5 in the same operation", async () => {
+    const range = closure({ id: "B-RANGE", from: "2026-12-01", to: "2026-12-05", reason: "Vacaciones" });
+    const times = closure({ id: "B-HOURS", from: "2026-12-03", to: "2026-12-03", fromTime: "18:00", toTime: "19:00" });
     load([], [range, times]);
     const r = await openDay("2026-12-03", "x", deps());
-    expect(r).toMatchObject({ ok: true, data: { revoked: ["B-RANGO"] } });
+    expect(r).toMatchObject({ ok: true, data: { revoked: ["B-RANGE"] } });
     const active = (await read()).closures.filter((b) => b.status === "activo").map((b) => [b.from, b.to, b.fromTime ?? "", b.reason ?? ""]);
     expect(active).toEqual([
       ["2026-12-03", "2026-12-03", "18:00", ""],
@@ -369,20 +369,20 @@ describe("Días cerrados y bloqueos", () => {
     ]);
   });
 
-  it("abrir un día en el borde del rango crea un solo tramo; abrir uno abierto no hace nada", async () => {
+  it("opening a day at the edge of the range creates a single piece; opening an open one does nothing", async () => {
     load([], [closure({ id: "B1", from: "2026-12-01", to: "2026-12-02" })]);
     expect(await openDay("2026-12-01", "x", deps())).toMatchObject({ ok: true, data: { revoked: ["B1"], closures: [{ from: "2026-12-02", to: "2026-12-02" }] } });
     expect(await openDay("2026-12-01", "x", deps())).toMatchObject({ ok: true, data: { revoked: [], closures: [] } });
   });
 
-  it("abrir día usa una sola escritura (escribirBloqueos) y la cuenta en el presupuesto: sin tiempo, no escribe nada", async () => {
+  it("open day uses a single write (writeClosures) and counts it in the budget: without time, writes nothing", async () => {
     load([], [closure({ id: "B1", from: "2026-12-01", to: "2026-12-05" })]);
     let t = 0;
     const calls: unknown[] = [];
     const slow: BookingsRepo = {
       ...bookingsRepo,
       async readForWrite() {
-        t += 4000; // la lectura tardó 4 s: relectura + escritura ya no entran en el candado de 10 s
+        t += 4000; // the read took 4 s: reread + write no longer fit in the 10 s lock
         return bookingsRepo.readForWrite();
       },
       async writeClosures(c) {
@@ -398,7 +398,7 @@ describe("Días cerrados y bloqueos", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("cerrar unas horas y abrirlas (anularBloqueo)", async () => {
+  it("closing some hours and opening them (revokeClosure)", async () => {
     const r = await createClosure({ from: "2026-12-02", to: "2026-12-02", fromTime: "18:00", toTime: "19:00", reason: "Evento" }, "x", deps());
     expect(r.ok).toBe(true);
     const id = r.ok ? r.data.closures[0].id : "";
@@ -409,8 +409,8 @@ describe("Días cerrados y bloqueos", () => {
   });
 });
 
-describe("planilla caída, candado ocupado y avisos", () => {
-  it("planilla caída: service_unavailable y nada se marca", async () => {
+describe("spreadsheet down, lock busy and notices", () => {
+  it("spreadsheet down: service_unavailable and nothing is marked", async () => {
     const r = booking({ date: TODAY, time: "18:00" });
     load([r]);
     const down: BookingsRepo = { ...bookingsRepo, updateBooking: async () => fail("service_unavailable") };
@@ -420,7 +420,7 @@ describe("planilla caída, candado ocupado y avisos", () => {
     expect(await closeDay("2026-12-01", undefined, "x", deps({ repo: noRead }))).toEqual({ ok: false, error: "service_unavailable" });
   });
 
-  it("candado ocupado: busy_retry", async () => {
+  it("lock busy: busy_retry", async () => {
     const r = booking({ date: TODAY, time: "18:00" });
     load([r]);
     const lock = memoryLock();
@@ -428,14 +428,14 @@ describe("planilla caída, candado ocupado y avisos", () => {
     expect(await markArrival(r.id, {}, deps({ lock, lockWaitMs: 50 }))).toEqual({ ok: false, error: "busy_retry" });
   });
 
-  it("Ya le avisé vacía aviso_error", async () => {
+  it("'Ya le avisé' clears aviso_error", async () => {
     const r = booking({ date: TODAY, noticeError: "confirmacion" });
     load([r]);
     expect((await resolveNotice(r.id, deps())).ok).toBe(true);
     expect((await row(r.id)).noticeError).toBeUndefined();
   });
 
-  it("solo escribe las celdas que cambian (AD-14)", async () => {
+  it("writes only the cells that change (AD-14)", async () => {
     const r = booking({ date: TODAY, time: "18:00" });
     load([r]);
     const changes: unknown[] = [];

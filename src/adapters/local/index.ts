@@ -1,7 +1,7 @@
-// Adaptador local: los mismos puertos con datos de ejemplo, solo para desarrollo y tests (AD-1).
-// Las filas tienen la forma de la planilla y pasan por los mismos parsers que el adaptador de Sheets.
-// Reservas y Bloqueos viven en memoria: se escriben como filas de celdas, igual que en la planilla, y se
-// pierden al reiniciar el servidor. Nunca se toca una planilla real.
+// Local adapter: the same ports with sample data, for development and tests only (AD-1).
+// Rows have the spreadsheet's shape and go through the same parsers as the Sheets adapter.
+// Reservas and Bloqueos live in memory: they're written as rows of cells, just like in the spreadsheet, and
+// are lost when the server restarts. A real spreadsheet is never touched.
 import type { MenuRepo } from "@/features/menu/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
@@ -27,17 +27,17 @@ type SheetName = "Secciones" | "Carta" | "Horarios" | "Mesas" | "Config" | "Rese
 const sheets = spreadsheet as unknown as Record<SheetName, SheetValues>;
 
 const copy = (v: SheetValues): SheetValues => v.map((f) => [...f]);
-// En globalThis: Next puede cargar este módulo más de una vez (una por ruta o por recarga en desarrollo) y
-// todas tienen que ver las mismas reservas.
+// On globalThis: Next can load this module more than once (per route or per reload in development) and
+// all of them must see the same bookings.
 const global = globalThis as typeof globalThis & { __elMuroLocal?: { Reservas: SheetValues; Bloqueos: SheetValues } };
-// Fuera de los tests se siembran reservas y bloqueos de ejemplo relativos a hoy, para recorrer el panel
-// (src/adapters/local/samples.ts). Los tests arrancan con las hojas vacías de spreadsheet.json.
+// Outside tests, sample bookings and closures relative to today are seeded, to walk through the panel
+// (src/adapters/local/samples.ts). Tests start with the empty tabs from spreadsheet.json.
 const memory = (global.__elMuroLocal ??= process.env.VITEST
   ? { Reservas: copy(sheets.Reservas), Bloqueos: copy(sheets.Bloqueos) }
   : panelSamples(sheets.Reservas[0], sheets.Bloqueos[0], new Date()));
 const unavailable = fail("service_unavailable" as const);
 
-/** Vuelve Reservas y Bloqueos al estado de spreadsheet.json, o a las filas dadas (tests). */
+/** Resets Reservas and Bloqueos to the spreadsheet.json state, or to the given rows (tests). */
 export function resetLocal(rows: { Reservas?: SheetValues; Bloqueos?: SheetValues } = {}) {
   memory.Reservas = copy(rows.Reservas ?? sheets.Reservas);
   memory.Bloqueos = copy(rows.Bloqueos ?? sheets.Bloqueos);
@@ -119,7 +119,7 @@ export const bookingsRepo: BookingsRepo = {
     const header = memory.Bloqueos[0];
     const rows = revoke.map((id) => rowOfId(memory.Bloqueos, id));
     if (rows.some((f) => f === null)) return unavailable;
-    // Todo o nada, como el batchUpdate de Sheets.
+    // All or nothing, like Sheets' batchUpdate.
     const statusCol = column(header, "estado");
     for (const f of rows) memory.Bloqueos[(f as number) - 1][statusCol] = "anulado";
     for (const b of add) memory.Bloqueos.push(orderRow(header, closureToCells(b)));

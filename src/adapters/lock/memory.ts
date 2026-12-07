@@ -1,5 +1,5 @@
-// Candado en memoria para DATA_SOURCE=local y tests: el mismo contrato que Upstash (SET NX PX con token,
-// compare-and-delete), dentro de un solo proceso.
+// In-memory lock for DATA_SOURCE=local and tests: the same contract as Upstash (SET NX PX with a token,
+// compare-and-delete), within a single process.
 import { randomUUID } from "node:crypto";
 import type { Lock } from "@/features/bookings/port";
 

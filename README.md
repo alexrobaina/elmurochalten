@@ -1,72 +1,72 @@
 # El Muro · web
 
-Sitio público de El Muro (fonda gourmet en El Chaltén) en español (`/`), inglés (`/en`) y francés (`/fr`), con la carta y la configuración leídas de Google Sheets. Hecho por Lenga Studio.
+Public site for El Muro (a gourmet fonda in El Chaltén) in Spanish (`/`), English (`/en`) and French (`/fr`), with the menu and configuration read from Google Sheets. Built by Lenga Studio.
 
-Arquitectura: `lenga-studio/_bmad-output/planning-artifacts/architecture/architecture-el-muro-2026-11-24/ARCHITECTURE-SPINE.md` (las decisiones AD-n se citan en el código). Diseño: el boceto aprobado en `lenga-studio/08-diseno/clientes/el-muro/boceto/`.
+Architecture: `lenga-studio/_bmad-output/planning-artifacts/architecture/architecture-el-muro-2026-11-24/ARCHITECTURE-SPINE.md` (the AD-n decisions are cited in the code). Design: the approved mockup in `lenga-studio/08-diseno/clientes/el-muro/boceto/`.
 
-## Uso
+## Usage
 
-Requiere Node 24.
+Requires Node 24.
 
 ```bash
 npm install
-cp .env.example .env.local   # DATA_SOURCE=local: datos de ejemplo, sin cuenta de Google
+cp .env.example .env.local   # DATA_SOURCE=local: sample data, no Google account
 npm run dev                  # http://localhost:3000
 ```
 
-| Comando | Qué hace |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | servidor de desarrollo |
-| `npm run build` | genera las fotos que falten, compila y corre la guarda de borradores |
-| `npm run start` | sirve el build |
-| `npm run lint` / `npm run typecheck` / `npm test` | ESLint, TypeScript y Vitest |
-| `npm run images` | fotos de `fotos/` → AVIF + WebP en `public/img` y `src/content/images.generated.json` |
-| `npm run weight` | control de peso de la portada (tope 2 MB, AD-17); correr después del build |
-| `npm run sheet-template` | plantilla de la planilla (ver `docs/planilla.md`) |
+| `npm run dev` | development server |
+| `npm run build` | generates missing photos, builds and runs the draft guard |
+| `npm run start` | serves the build |
+| `npm run lint` / `npm run typecheck` / `npm test` | ESLint, TypeScript and Vitest |
+| `npm run images` | photos in `fotos/` → AVIF + WebP in `public/img` and `src/content/images.generated.json` |
+| `npm run weight` | home page weight check (2 MB cap, AD-17); run after the build |
+| `npm run sheet-template` | spreadsheet template (see `docs/spreadsheet.md`) |
 
-## Estructura
+## Structure
 
 ```text
-src/app/(es) (en)/en (fr)/fr   un layout raíz por idioma, page, not-found y no-encontrada
-src/app/actions.ts            server action del widget de reservas
-src/app/(panel)/panel/         panel del equipo (layout raíz propio, login de Google, acciones); ver docs/panel.md
-src/proxy.ts                   rutas desconocidas → página 404 del idioma
-src/components/                una sección del boceto por archivo; Movimiento.tsx carga GSAP y Lenis tarde
-src/features/{carta,config,reservas}/   dominio: tipos, puertos y servicios (sin SDK externos)
-src/adapters/sheets/           Google Sheets (único que importa googleapis), parsers zod, caché con tags
-src/adapters/local/            los mismos puertos con datos de ejemplo (carta real del PDF)
-src/content/                   diccionario ES/EN/FR, manifiesto de fotos con origen, site.ts
-src/lib/                       container, env, fechas, metadatos, JSON-LD
-scripts/                       fotos, peso, guarda de borradores, plantilla de la planilla
-fotos/                         originales de las fotos
+src/app/(es) (en)/en (fr)/fr   one root layout per locale, page, not-found and no-encontrada
+src/app/actions.ts            server action for the booking widget
+src/app/(panel)/panel/         team panel (its own root layout, Google login, actions); see docs/panel.md
+src/proxy.ts                   unknown routes → the locale's 404 page
+src/components/                one mockup section per file; Motion.tsx loads GSAP and Lenis late
+src/features/{menu,config,bookings,notices,panel}/   domain: types, ports and services (no external SDKs)
+src/adapters/sheets/           Google Sheets (the only one importing googleapis), zod parsers, tagged cache
+src/adapters/local/            the same ports with sample data (real menu from the PDF)
+src/content/                   ES/EN/FR dictionary, photo manifest with origin, site.ts
+src/lib/                       container, env, dates, metadata, JSON-LD
+scripts/                       photos, weight, draft guard, spreadsheet template
+fotos/                         original photos
 ```
 
-## Datos
+## Data
 
-- `DATA_SOURCE=local` usa `src/adapters/local/spreadsheet.json`, que tiene la forma de la planilla y pasa por los mismos parsers.
-- `DATA_SOURCE=sheets` lee la planilla con una service account (`GOOGLE_*` en `.env.example`). Producción usa siempre `sheets` (lo valida `src/lib/env.ts`).
-- Las lecturas se cachean con `'use cache: remote'` y los tags `sheet:menu`, `sheet:sections`, `sheet:schedules` y `sheet:config` (600 s). Si Sheets falla se sigue sirviendo lo último cacheado; si no hay nada (primer build), la página sale sin carta y con aviso.
+- `DATA_SOURCE=local` uses `src/adapters/local/spreadsheet.json`, which has the spreadsheet's shape and goes through the same parsers.
+- `DATA_SOURCE=sheets` reads the spreadsheet with a service account (`GOOGLE_*` in `.env.example`). Production always uses `sheets` (enforced by `src/lib/env.ts`).
+- Reads are cached with `'use cache: remote'` and the tags `sheet:menu`, `sheet:sections`, `sheet:schedules` and `sheet:config` (600 s). If Sheets fails, the last cached data keeps being served; if there is none (first build), the page renders without the menu and with a notice.
 
-## Fotos y borradores (AD-11)
+## Photos and drafts (AD-11)
 
-Cada foto está en `src/content/images.ts` con su origen (`el-muro`, `lenga` o `reference`). Las de `reference` (Unsplash) llevan la marca "Foto de referencia". Después de `next build`, `scripts/draft-guard.mjs` revisa las páginas generadas:
+Each photo is in `src/content/images.ts` with its origin (`el-muro`, `lenga` or `reference`). The `reference` ones (Unsplash) carry the "Foto de referencia" mark. After `next build`, `scripts/draft-guard.mjs` checks the generated pages:
 
-- en los deploys de Vercel (`VERCEL_ENV=production` o `preview`) o con `GUARDA_BORRADORES=estricta`, **falla** si quedan fotos de referencia (en las páginas o en el manifiesto, porque la planilla puede elegirlas después) o textos de borrador (`[…]`, "Demo", "boceto") y lista cuáles;
-- `ALLOW_DRAFT=1` la deja pasar (para previews mientras no esté la sesión de fotos);
-- en builds locales solo avisa.
+- on Vercel deploys (`VERCEL_ENV=production` or `preview`) or with `GUARDA_BORRADORES=estricta`, it **fails** if reference photos (in the pages or in the manifest, since the spreadsheet can pick them later) or draft texts (`[…]`, "Demo", "boceto") remain, and lists them;
+- `ALLOW_DRAFT=1` lets it pass (for previews until the photo shoot happens);
+- in local builds it only warns.
 
-Para revisarla sobre el último build: `GUARDA_BORRADORES=estricta node scripts/draft-guard.mjs`.
+To check the last build: `GUARDA_BORRADORES=estricta node scripts/draft-guard.mjs`.
 
-## Pendientes
+## To do
 
-- **Sesión de fotos real**: reemplazar las 16 fotos de referencia del manifiesto `src/content/images.ts` (platos, fuego, empanadas, cordero), con el mismo nombre en `fotos/` (`npm run images` regenera las variantes más viejas que su original) o con claves nuevas, y cambiar su origen. Hasta entonces el build de producción falla a propósito.
-- **Texto del manifiesto** con Virginia: hoy es la propuesta del boceto, con la nota "[texto a escribir juntos]" (borrador).
-- **Datos de Config**: WhatsApp, Instagram, mail, horario de atención y capacidad del salón. Sin WhatsApp cargado, los links de wa.me dejan elegir el chat.
-- **Coordenadas** de `src/content/site.ts`: aproximadas, verificar.
-- **Reservas** (spec propio): `createBooking` con candado (Upstash), escritura en `Reservas`, mails (Resend), panel, recordatorios, límite de 5 intentos por IP y `/api/salud`. Hoy la server action valida y responde `service_unavailable` con la reserva escrita para WhatsApp.
-- **Cuentas y dominio** (AD-12): Google, Vercel Pro, Resend y Upstash a nombre de El Muro; dominio propio (`NEXT_PUBLIC_SITE_URL`).
-- **Horario real para buscadores**: el JSON-LD no lleva `openingHoursSpecification` hasta tener el horario de El Muro (foodtruck, almuerzo y cena); los horarios de la hoja Horarios son solo de llegada a la cena.
-- **Guarniciones y bebidas**: cargadas en la planilla pero ocultas hasta que El Muro decida.
-- **Analítica y Search Console**: `NEXT_PUBLIC_GSC_VERIFICATION` ya está previsto en los metadatos.
-- **Textos de privacidad** (Ley 25.326) antes de tomar reservas reales.
+- **Real photo shoot**: replace the 16 reference photos in the `src/content/images.ts` manifest (dishes, fire, empanadas, lamb), either with the same name in `fotos/` (`npm run images` regenerates variants older than their original) or with new keys, and change their origin. Until then the production build fails on purpose.
+- **Manifesto text** with Virginia: today it is the mockup's proposal, with the note "[texto a escribir juntos]" (draft).
+- **Config data**: WhatsApp, Instagram, email, opening hours and dining room capacity. With no WhatsApp set, the wa.me links let the guest pick the chat.
+- **Coordinates** in `src/content/site.ts`: approximate, to verify.
+- **Bookings** (own spec): `createBooking` with a lock (Upstash), writing to `Reservas`, emails (Resend), panel, reminders, a 5-attempt limit per IP and `/api/salud`. Today the server action validates and replies `service_unavailable` with the booking written out for WhatsApp.
+- **Accounts and domain** (AD-12): Google, Vercel Pro, Resend and Upstash in El Muro's name; own domain (`NEXT_PUBLIC_SITE_URL`).
+- **Real hours for search engines**: the JSON-LD has no `openingHoursSpecification` until El Muro's hours are known (food truck, lunch and dinner); the times in the Horarios tab are only dinner arrival times.
+- **Sides and drinks**: loaded in the spreadsheet but hidden until El Muro decides.
+- **Analytics and Search Console**: `NEXT_PUBLIC_GSC_VERIFICATION` is already wired into the metadata.
+- **Privacy texts** (Law 25.326) before taking real bookings.
 # elmurochalten

@@ -1,4 +1,4 @@
-// Idiomas del sitio (AD-9): `/` español, `/en` inglés, `/fr` francés.
+// Site locales (AD-9): `/` Spanish, `/en` English, `/fr` French.
 export const LOCALES = ["es", "en", "fr"] as const;
 export type Locale = (typeof LOCALES)[number];
 
@@ -10,7 +10,7 @@ export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 }
 
-/** Textos de la planilla: columnas _es, _en, _fr. Si falta una traducción se muestra la de español. */
+/** Spreadsheet texts: _es, _en, _fr columns. If a translation is missing, the Spanish one is shown. */
 export type LocalizedText = { es: string; en?: string; fr?: string };
 
 export function translate(texts: LocalizedText, locale: Locale): string {

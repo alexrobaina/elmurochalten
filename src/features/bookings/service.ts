@@ -1,6 +1,6 @@
-// Servicio de reservas (AD-3, AD-5, AD-6, AD-15). Las escrituras de la web en Reservas: createBooking,
-// cancelBooking y la marca de `aviso_error`. Todas bajo el candado `lock:<entorno>:reservas` (lock.ts),
-// con lectura sin caché, presupuesto de 8 s y avisos después de soltar el candado. Las del panel, en panel.ts.
+// Booking service (AD-3, AD-5, AD-6, AD-15). The web's writes to Reservas: createBooking,
+// cancelBooking and the `aviso_error` mark. All under the lock `lock:<env>:reservas` (lock.ts),
+// with an uncached read, an 8 s budget and notices after releasing the lock. The panel's are in panel.ts.
 import { buildConfig } from "@/features/config/service";
 import type { Config } from "@/features/config/types";
 import { weekday } from "@/lib/dates";
@@ -15,18 +15,18 @@ import type { Table, Booking, Snapshot } from "./types";
 
 export { lockKey, WRITE_MS, BUDGET_MS, LOCK_TTL_MS, type BookingDeps } from "./lock";
 
-/** Lo que el servidor sabe de una reserva creada; la acción arma el ticket sin el número de mesa. */
+/** What the server knows about a created booking; the action builds the ticket without the table number. */
 export type CreatedBooking = {
   booking: Booking;
   shared: boolean;
-  /** Clave de la foto de la mesa compartida. */
+  /** Photo key of the shared table. */
   photo?: string;
   cancelLink: string;
 };
 
 export type BookingFailure = { ok: false; error: BookingErrorCode; availability?: AvailabilityByPartySize; photo?: string };
 
-/** Un reintento con la misma clave es el mismo pedido: mismo día, hora, personas y mail, y sigue confirmada. */
+/** A retry with the same requestId is the same request: same day, time, party size and email, and still confirmed. */
 const isSameRequest = (r: Booking, e: BookingInput) =>
   r.status === "confirmada" && r.date === e.date && r.time === e.time && r.partySize === e.partySize && r.email.trim().toLowerCase() === e.email.trim().toLowerCase();
 
@@ -36,8 +36,8 @@ function availabilityFor(read: FullRead, config: Config, now: Date): Availabilit
 }
 
 /**
- * createBooking(input) (AD-15). Dentro del candado: lectura sin caché, deduplicación por `clave`, ventana,
- * bloqueos, assignTable y escritura, en 8 s como máximo. El mail sale después de soltar el candado.
+ * createBooking(input) (AD-15). Inside the lock: uncached read, deduplication by `requestId`, window,
+ * closures, assignTable and write, in 8 s at most. The mail goes out after releasing the lock.
  */
 export async function createBooking(input: BookingInput, deps: BookingDeps): Promise<{ ok: true; data: CreatedBooking } | BookingFailure> {
   const now = (deps.now ?? (() => new Date()))();
@@ -57,8 +57,8 @@ export async function createBooking(input: BookingInput, deps: BookingDeps): Pro
         cancelLink: cancelLink(booking, { secret: deps.secret, base: deps.base }),
       });
 
-      // Reintento con la misma clave: si es el mismo pedido, la reserva ya está y se devuelve el mismo ticket
-      // (sin otro mail). Si los datos no coinciden, no se devuelve nada de esa reserva.
+      // Retry with the same requestId: if it is the same request, the booking exists and the same ticket is returned
+      // (no second mail). If the data does not match, nothing about that booking is returned.
       const previous = l.bookings.find((r) => r.id === input.requestId);
       if (previous) {
         if (!isSameRequest(previous, input)) return { ok: false, error: "invalid_data" };
@@ -83,7 +83,7 @@ export async function createBooking(input: BookingInput, deps: BookingDeps): Pro
       const table = assigned.data;
       if (table.shared && !input.acceptShared) return { ok: false, error: "shared_only", photo: table.photo, availability: availabilityFor(l, config, now) };
 
-      // Si la lectura tardó demasiado, el candado podría vencer durante la escritura: se aborta antes (AD-3).
+      // If the read took too long, the lock could expire during the write: abort beforehand (AD-3).
       if (!hasTimeToWrite(deps, start)) {
         log({ event: "booking_budget_exhausted", bookingId: input.requestId });
         return { ok: false, error: "service_unavailable" };
@@ -109,7 +109,7 @@ export async function createBooking(input: BookingInput, deps: BookingDeps): Pro
       };
       const written = await deps.repo.addBooking(booking);
       if (!written.ok) {
-        // La escritura pudo llegar a la planilla aunque la respuesta no (timeout): se relee antes de rendirse.
+        // The write may have reached the spreadsheet even if the response did not (timeout): reread before giving up.
         const reread = await deps.repo.readForWrite().catch(() => fail("service_unavailable" as const));
         const saved = reread.ok ? reread.data.bookings.find((r) => r.id === input.requestId) : undefined;
         if (!saved) return { ok: false, error: "service_unavailable" };
@@ -139,12 +139,12 @@ export async function createBooking(input: BookingInput, deps: BookingDeps): Pro
 
 export type CancelError = "invalid_link" | "already_cancelled" | "past" | "busy_retry" | "service_unavailable";
 
-/** La reserva ya pasó: `no_vino`, o su hora es anterior a ahora. */
+/** The booking is over: `no_vino`, or its time is before now. */
 export const isOver = (r: Booking, now: Date) => r.status === "no_vino" || isPast(r.date, r.time, now, { minutos_anticipacion_min: 0 });
 
 /**
- * cancelBooking (AD-5): `confirmada → cancelada` por el cliente, con el POST de la página de la reserva.
- * Libera la mesa (una cancelada no ocupa) y manda el mail de cancelación después de soltar el candado.
+ * cancelBooking (AD-5): `confirmada → cancelada` by the customer, via the booking page POST.
+ * Frees the table (a cancelled booking does not occupy) and sends the cancellation mail after releasing the lock.
  */
 export async function cancelBooking(id: string, signature: string, deps: BookingDeps): Promise<Result<Booking, CancelError>> {
   if (!isValidSignature(id, signature, deps.secret)) return fail("invalid_link");
@@ -182,13 +182,13 @@ export type BookingView =
   | { status: "error" }
   | { status: "active" | "cancelled" | "past"; booking: Booking; photo?: string };
 
-/** La página de la reserva (GET): solo muestra, nunca cambia nada. */
+/** The booking page (GET): only displays, never changes anything. */
 export async function viewBooking(id: string, signature: string, deps: Pick<BookingDeps, "repo" | "secret" | "now">): Promise<BookingView> {
   if (!isValidSignature(id, signature, deps.secret)) return { status: "invalid" };
   let read: Result<Snapshot, "service_unavailable"> = await deps.repo.readSnapshot().catch(() => fail("service_unavailable" as const));
   if (!read.ok) return { status: "error" };
-  // La firma es válida pero la lectura cacheada puede ser anterior a la reserva (link abierto enseguida):
-  // antes de decir "link inválido" se lee sin caché.
+  // The signature is valid but the cached read may predate the booking (link opened right away):
+  // read uncached before saying "invalid link".
   if (!read.data.bookings.some((r) => r.id === id)) {
     read = await deps.repo.readForWrite().catch(() => fail("service_unavailable" as const));
     if (!read.ok) return { status: "error" };

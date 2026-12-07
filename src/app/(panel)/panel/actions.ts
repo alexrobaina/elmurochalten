@@ -1,7 +1,7 @@
 "use server";
-// Server actions del panel (AD-3, AD-8, AD-10). Cada una verifica la sesión y la lista de mails, llama a una
-// escritura de features/bookings (bajo el candado) y, si escribió, vence `sheet:bookings` y `sheet:closures` con
-// updateTag: el widget de la web y el otro celular ven el cambio en su próxima carga.
+// Panel server actions (AD-3, AD-8, AD-10). Each one checks the session and the mail allowlist, calls a
+// features/bookings write (under the lock) and, if it wrote, expires `sheet:bookings` and `sheet:closures` with
+// updateTag: the site's widget and the other phone see the change on their next load.
 import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import {
@@ -28,14 +28,14 @@ import { normalizePhone } from "@/features/bookings/validation";
 import { isDate, isTime } from "@/lib/dates";
 import { LOCALES } from "@/lib/i18n";
 import { log } from "@/lib/log";
-import { depsPanel } from "@/lib/panel/data";
+import { panelDeps } from "@/lib/panel/data";
 import { actionSession } from "@/lib/panel/session";
 import { TAGS } from "@/lib/tags";
 
 export type ActionErrorCode = PanelErrorCode | "session_expired";
 export type PanelResponse<T> = { ok: true; data: T } | { ok: false; error: ActionErrorCode; detail?: PanelErrorDetail };
 
-/** Lo que cambió se ve en la próxima carga (AD-10). Fuera de Next (tests) no hace nada. */
+/** Changes show up on the next load (AD-10). Outside Next (tests) it does nothing. */
 function expireTags(tags: string[]) {
   for (const t of tags) {
     try {
@@ -48,10 +48,10 @@ function expireTags(tags: string[]) {
 
 async function withSession<T>(fn: (email: string, deps: BookingDeps) => Promise<PanelResult<T>>): Promise<PanelResponse<T>> {
   const s = await actionSession();
-  // Sesión vencida: la acción no se aplica. Config caída: banda de error, nunca "sin acceso".
+  // Expired session: the action is not applied. Config down: error band, never "no access".
   if (s.status === "no_session" || s.status === "no_access") return { ok: false, error: "session_expired" };
   if (s.status === "config_down") return { ok: false, error: "service_unavailable" };
-  const deps = await depsPanel();
+  const deps = await panelDeps();
   if (!deps) return { ok: false, error: "service_unavailable" };
   const r = await fn(s.email, deps);
   if (r.ok) expireTags([TAGS.bookings, TAGS.closures]);
@@ -72,7 +72,7 @@ const bookingSchema = z.object({
   time: z.string().refine(isTime),
   partySize: z.coerce.number().int().min(1).max(200),
   name: cleanText(80),
-  // El equipo carga números de todo el mundo: con + y código de país, o argentinos sin él.
+  // The team enters numbers from all over the world: with + and country code, or Argentine ones without it.
   phone: z.string().transform((v, ctx) => normalizePhone(v, "es") ?? (ctx.addIssue({ code: "custom", message: "phone" }), z.NEVER)),
   email: z.string().trim().pipe(z.email().max(120)),
   note: optional(500),
@@ -88,13 +88,13 @@ function invalidRows(error: z.ZodError) {
 }
 
 const INVALID = { ok: false as const, error: "invalid_data" as const };
-/** Las acciones reciben lo que mande el navegador: ids de texto cortos, booleanos de verdad, motivo de texto. */
+/** Actions get whatever the browser sends: short text ids, real booleans, a text reason. */
 const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
 const validReason = (v: unknown): v is string | undefined => v === undefined || v === null || (typeof v === "string" && v.length <= 120);
 
 export type BookingData = { date: string; time: string; partySize: number | string; name: string; phone: string; email: string; note?: string };
 
-/** Nueva: la `clave` (ULID del formulario) hace que un doble toque sea una sola reserva y un solo mail. */
+/** New: the `requestId` (the form's ULID) makes a double tap a single booking and a single mail. */
 export async function newBookingAction(data: BookingData & { requestId: string; locale: string } & TableChoice) {
   const v = bookingSchema
     .extend({ requestId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/), locale: z.enum(LOCALES) })
@@ -104,7 +104,7 @@ export async function newBookingAction(data: BookingData & { requestId: string; 
   return withSession((_, deps) => createPanelBooking({ ...v.data, note: v.data.note || undefined }, deps));
 }
 
-/** Editar (sin idioma) y Cambiar mesa. */
+/** Edit (without locale) and Change table. */
 export async function editAction(id: string, data: Partial<BookingData> & TableChoice) {
   if (!isId(id)) return INVALID;
   const v = bookingSchema.partial().merge(tableChoiceSchema).safeParse(data);
@@ -163,7 +163,7 @@ export async function openTimesAction(id: string) {
   return withSession((_, deps) => revokeClosure(id, deps));
 }
 
-/** "Actualizar datos": vence todas las hojas y vuelve a leer. */
+/** "Actualizar datos" (Refresh data): expires every sheet and reads again. */
 export async function reloadDataAction(): Promise<PanelResponse<{ time: string }>> {
   const s = await actionSession();
   if (s.status === "no_session" || s.status === "no_access") return { ok: false, error: "session_expired" };
@@ -175,8 +175,8 @@ export async function reloadDataAction(): Promise<PanelResponse<{ time: string }
 }
 
 /**
- * El refresco de cada 60 s y al volver a la pestaña. Pasa por una acción (y no por router.refresh) para renovar
- * la cookie de sesión si le quedan menos de 15 días: las páginas no pueden escribir cookies.
+ * The refresh every 60 s and on returning to the tab. It goes through an action (not router.refresh) to renew
+ * the session cookie when it has less than 15 days left: pages cannot write cookies.
  */
 export async function refreshAction(): Promise<{ ok: boolean; session: boolean }> {
   const s = await actionSession();

@@ -1,4 +1,4 @@
-// Datos de una página del sitio, armados desde los servicios.
+// Data for a site page, built from the services.
 import { buildMenu, featuredDish } from "@/features/menu/service";
 import type { DishView, MenuSectionView } from "@/features/menu/types";
 import { getConfig } from "@/features/config/service";
@@ -9,13 +9,13 @@ import type { Locale } from "./i18n";
 import { loadAvailability } from "./availability";
 
 export type SiteData = {
-  /** null: la planilla no respondió y no hay caché previa (la página sale sin carta y con aviso). */
+  /** null: the spreadsheet didn't respond and there's no previous cache (the page renders without the menu and with a notice). */
   menu: MenuSectionView[] | null;
   featured: (DishView & { description?: string }) | null;
   config: Config;
-  /** queryAvailability de 1 a max_personas_reserva; null sin planilla o sin servicios. */
+  /** queryAvailability from 1 to max_personas_reserva; null without spreadsheet or services. */
   availability: AvailabilityByPartySize | null;
-  /** false: sin Horarios, Mesas, Reservas o Config, el widget ofrece directamente WhatsApp. */
+  /** false: without Horarios, Mesas, Reservas or Config, the widget offers WhatsApp directly. */
   bookingsEnabled: boolean;
 };
 

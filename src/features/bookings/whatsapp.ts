@@ -1,5 +1,5 @@
-// Salida por WhatsApp (AD-15, AD-18): si la reserva online no está disponible, el cliente
-// manda la reserva ya escrita. Sin número cargado en Config, wa.me deja elegir el chat.
+// WhatsApp fallback (AD-15, AD-18): if online booking is unavailable, the customer
+// sends the booking already written out. With no number set in Config, wa.me lets them pick the chat.
 import { localize } from "@/content/dictionaries";
 import { formatDate } from "@/lib/dates";
 import { INTL_LOCALE, type Locale } from "@/lib/i18n";
@@ -13,7 +13,7 @@ export function linkWhatsapp(number: string, message: string): string {
 
 export function bookingMessage(r: BookingSummary, locale: Locale): string {
   const day = formatDate(r.date, INTL_LOCALE[locale], { weekday: "long", day: "numeric", month: "long" });
-  // "Personas: 3": la etiqueta ya dice qué es el número.
+  // "Personas: 3": the label already says what the number is.
   const base = localize(locale, "wa.reserva", { dia: day, hora: r.time, personas: r.partySize, nombre: r.name });
   return r.note ? `${base}\n${localize(locale, "wa.nota", { nota: r.note })}` : base;
 }
@@ -24,7 +24,7 @@ export const bookingWhatsappLink = (number: string, r: BookingSummary, locale: L
 export const groupWhatsappLink = (number: string, max: number, locale: Locale) =>
   linkWhatsapp(number, localize(locale, "wa.grupo", { max }));
 
-/** Plantillas de WhatsApp del panel al cliente (`wa.p.*`), en el idioma de la reserva (AD-6). Solo links wa.me. */
+/** WhatsApp templates from the panel to the customer (`wa.p.*`), in the booking's locale (AD-6). wa.me links only. */
 export type WhatsappEvent = "confirmacion" | "recordatorio" | "cerrado" | "modificacion" | "cancelacion";
 
 type WhatsappData = Pick<Booking, "name" | "date" | "time" | "partySize" | "locale">;
@@ -35,6 +35,6 @@ export function panelMessage(event: WhatsappEvent, r: WhatsappData, graceMin: nu
   return localize(r.locale, `wa.p.${event}`, { nombre: r.name, personas: partySize, dia: day, hora: r.time, tolerancia_min: graceMin });
 }
 
-/** Link wa.me al teléfono del cliente con la plantilla del evento. */
+/** wa.me link to the customer's phone with the event's template. */
 export const customerWhatsappLink = (event: WhatsappEvent, r: WhatsappData & Pick<Booking, "phone">, graceMin: number) =>
   linkWhatsapp(r.phone, panelMessage(event, r, graceMin));

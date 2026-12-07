@@ -1,6 +1,6 @@
-// Composición: la interfaz nunca importa un adaptador directo, los recibe armados desde acá.
-// DATA_SOURCE=local usa datos de ejemplo, candado en memoria y mails al log; producción usa siempre la
-// planilla, Upstash y Resend (AD-1, AD-12).
+// Composition: the UI never imports an adapter directly, it gets them wired from here.
+// DATA_SOURCE=local uses sample data, an in-memory lock and emails to the log; production always uses the
+// spreadsheet, Upstash and Resend (AD-1, AD-12).
 import type { MenuRepo } from "@/features/menu/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
@@ -21,12 +21,12 @@ export function getRepos(): Promise<Repos> {
   })());
 }
 
-/** Secreto solo para DATA_SOURCE=local: los links de cancelación de desarrollo no sirven en otro lado. */
-const LOCAL_SECRET = "solo-desarrollo-local-no-usar-en-produccion";
+/** Secret for DATA_SOURCE=local only: development cancellation links don't work anywhere else. */
+const LOCAL_SECRET = "local-development-only-never-use-in-production";
 
 let bookingDeps: Promise<BookingDeps | null> | undefined;
 
-/** Dependencias del servicio de reservas. null: falta configuración y el widget ofrece WhatsApp (AD-18). */
+/** Booking service dependencies. null: configuration is missing and the widget offers WhatsApp (AD-18). */
 export function getBookingDeps(): Promise<BookingDeps | null> {
   return (bookingDeps ??= (async () => {
     const e = env();
@@ -39,7 +39,7 @@ export function getBookingDeps(): Promise<BookingDeps | null> {
     const base = { repo: bookings, environment: environment(e), base: SITE_URL, mailPhotoUrl };
     if (e.DATA_SOURCE === "local") {
       const [{ memoryLock }, { mailerLog }] = await Promise.all([import("@/adapters/lock/memory"), import("@/adapters/mail/log")]);
-      // Un solo candado por proceso, aunque Next cargue este módulo más de una vez.
+      // A single lock per process, even if Next loads this module more than once.
       const g = globalThis as typeof globalThis & { __elMuroLock?: ReturnType<typeof memoryLock> };
       return { ...base, lock: (g.__elMuroLock ??= memoryLock()), mailer: mailerLog(), secret: e.RESERVAS_SECRET ?? LOCAL_SECRET };
     }

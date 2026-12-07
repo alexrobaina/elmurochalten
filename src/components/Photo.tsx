@@ -8,12 +8,12 @@ type Props = {
   sizes: string;
   className?: string;
   id?: string;
-  /** Texto alternativo propio (por ejemplo, el nombre del plato). "" para fotos decorativas. */
+  /** Custom alt text (for example, the dish name). "" for decorative photos. */
   alt?: string;
   priority?: boolean;
 };
 
-/** <picture> con AVIF y WebP en varios anchos (AD-17). Marca el origen para la guarda de build (AD-11). */
+/** <picture> with AVIF and WebP at several widths (AD-17). Marks the origin for the build draft guard (AD-11). */
 export function Photo({ photoKey, locale, sizes, className, id, alt, priority }: Props) {
   const img = image(photoKey);
   const v = img.variants;
@@ -39,7 +39,7 @@ export function Photo({ photoKey, locale, sizes, className, id, alt, priority }:
   );
 }
 
-/** Marca "Foto de referencia" para las fotos de stock (AD-11), o el crédito de Lenga. */
+/** "Foto de referencia" mark for stock photos (AD-11), or the Lenga credit. */
 export function PhotoMark({ photoKey, locale, style }: { photoKey: ImageKey; locale: Locale; style?: React.CSSProperties }) {
   const img = image(photoKey);
   if (img.origin === "reference") return <span className="ref" style={style}>{translator(locale)("ref")}</span>;

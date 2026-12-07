@@ -1,4 +1,4 @@
-// Logs estructurados { evento, bookingId?, error? }, sin datos personales.
+// Structured logs { event, bookingId?, error? }, with no personal data.
 export type LogEvent = { event: string; bookingId?: string; error?: unknown; [extra: string]: unknown };
 
 function serialize(error: unknown) {

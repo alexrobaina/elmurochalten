@@ -1,17 +1,17 @@
-// Lo que cada página del panel le pasa a sus componentes cliente. Solo datos del equipo (la página verificó la
-// sesión); al sitio público no le llega nada de esto.
+// What each panel page passes to its client components. Team-only data (the page verified the
+// session); none of this reaches the public site.
 import type { Schedule } from "@/features/bookings/contract";
 import type { Closure, Table, Booking, Snapshot } from "@/features/bookings/types";
 
 export type PanelContext = {
   tables: Table[];
-  /** Reservas confirmadas desde ayer: con esto se proponen mesas en Nueva y Editar (lo que decide es el servidor). */
+  /** Confirmed bookings since yesterday: used to propose tables in New and Edit (the server decides). */
   bookings: Booking[];
   closures: Closure[];
   schedules: Schedule[];
   grace: number;
   today: string;
-  /** ISO del reloj del panel en el servidor. */
+  /** ISO timestamp of the panel's clock on the server. */
   now: string;
 };
 
@@ -21,5 +21,5 @@ export const snapshotOf = (c: PanelContext, without?: string): Snapshot => ({
   bookings: without ? c.bookings.filter((r) => r.id !== without) : c.bookings,
 });
 
-/** Para el aviso de reserva nueva: solo lo que dice el toast. */
+/** For the new-booking notice: only what the toast says. */
 export type RecentBooking = { id: string; name: string; partySize: number; date: string; time: string; source: "web" | "panel" };

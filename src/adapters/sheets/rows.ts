@@ -1,20 +1,20 @@
-// Identidad de filas (AD-14): una fila se ubica por `id` y una columna por su encabezado, nunca por posición.
-// Funciones puras que comparten el adaptador de Sheets y el local (que guarda las hojas en memoria con la misma forma).
+// Row identity (AD-14): a row is found by `id` and a column by its header, never by position.
+// Pure functions shared by the Sheets adapter and the local one (which keeps the tabs in memory with the same shape).
 import { SHEETS, type SheetName, type SheetValues } from "./parsers";
 
 type Cell = string | number | boolean;
 
 const normal = (c: unknown) => String(c ?? "").trim().toLowerCase();
 
-/** Columnas del modelo que faltan en el encabezado real (sin ellas no se escribe). */
+/** Model columns missing from the real header (without them nothing is written). */
 export const missingColumns = (sheet: SheetName, header: unknown[]) =>
   SHEETS[sheet].filter((c) => !header.some((e) => normal(e) === c));
 
-/** La fila en el orden real de las columnas de la hoja; las columnas que la app no conoce quedan vacías. */
+/** The row in the sheet's real column order; columns the app doesn't know stay empty. */
 export const orderRow = (header: unknown[], cells: Record<string, Cell>): Cell[] =>
   header.map((e) => cells[normal(e)] ?? "");
 
-/** Número de fila (1 = encabezado, como en la planilla) de la fila con ese id, o null. */
+/** Row number (1 = header, as in the spreadsheet) of the row with that id, or null. */
 export function rowOfId(values: SheetValues, id: string): number | null {
   const col = (values[0] ?? []).findIndex((e) => normal(e) === "id");
   if (col < 0) return null;
@@ -22,5 +22,5 @@ export function rowOfId(values: SheetValues, id: string): number | null {
   return null;
 }
 
-/** Índice (0 = A) de una columna por su encabezado, o -1. */
+/** Index (0 = A) of a column by its header, or -1. */
 export const column = (header: unknown[], name: string) => header.findIndex((e) => normal(e) === name);

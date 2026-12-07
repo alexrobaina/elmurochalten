@@ -17,7 +17,7 @@ import { Hero } from "./Hero";
 import { BookingSection } from "./BookingSection";
 import { Day } from "./Day";
 
-// Fotos fijas de la página (las de la carta se suman desde la planilla).
+// The page's fixed photos (menu photos are added from the spreadsheet).
 const FIXED: ImageKey[] = ["fachada", "salon", "asador-patio", "locro", "goulash", "cordero-asador", "bife", "torre-bn"];
 
 export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
@@ -57,7 +57,7 @@ export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
         <Manifesto locale={locale} t={t} />
         <Day locale={locale} t={t} />
         <Menu locale={locale} t={t} sections={data.menu} />
-        {/* El plato de la casa (SignatureDish) sale de la página el 27/11/2026: no hay foto propia y se va a rehacer. */}
+        {/* The signature dish (SignatureDish) left the page on 27/11/2026: there's no photo of its own and it will be redone. */}
         <Place locale={locale} t={t} />
         <Mountain locale={locale} t={t} />
         <BookingSection locale={locale} t={t} data={data} />

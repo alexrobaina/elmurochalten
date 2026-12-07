@@ -1,5 +1,5 @@
-// Barra del panel (EXPERIENCE.md): Hoy · Semana · Nueva · Avisos, con aria-current en la pantalla actual y un
-// punto en Avisos cuando alguna de las cuatro primeras secciones tiene algo (sin número).
+// Panel bar (EXPERIENCE.md): Hoy · Semana · Nueva · Avisos, with aria-current on the current screen and a
+// dot on Avisos when any of the first four sections has something (no count).
 import Link from "next/link";
 
 const SECTIONS = [

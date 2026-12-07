@@ -9,7 +9,7 @@ const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order;
 
 function subtitle(dish: Dish, locale: Locale): string {
   if (dish.description) return translate(dish.description, locale);
-  // Sin descripción: el nombre en los otros idiomas, como en la carta impresa.
+  // No description: the name in the other locales, as on the printed menu.
   const others = locale === "es" ? LOCALES.filter((i) => i !== "es") : (["es"] as const);
   const names = others.map((i) => (i === "es" ? dish.name.es : dish.name[i]?.trim())).filter(Boolean) as string[];
   const own = translate(dish.name, locale);
@@ -19,7 +19,7 @@ function subtitle(dish: Dish, locale: Locale): string {
 export function dishView(dish: Dish, locale: Locale): DishView {
   let photo: string | undefined;
   if (dish.photo) {
-    // Las fotos de referencia (stock) no van en la carta: un plato sin foto propia sale sin miniatura.
+    // Reference (stock) photos are not used in the menu: a dish without its own photo gets no thumbnail.
     if (isImageKey(dish.photo)) photo = image(dish.photo).origin === "reference" ? undefined : dish.photo;
     else log({ event: "menu_photo_unknown", dish: dish.id, photo: dish.photo });
   }
@@ -33,7 +33,7 @@ export function dishView(dish: Dish, locale: Locale): DishView {
   };
 }
 
-/** Secciones visibles en orden, cada una con sus platos visibles en orden. Las secciones vacías no se muestran. */
+/** Visible sections in order, each with its visible dishes in order. Empty sections are not shown. */
 export function buildMenu(menu: RawMenu, locale: Locale): MenuSectionView[] {
   return menu.sections
     .filter((s) => s.visible)
@@ -56,7 +56,7 @@ export async function getMenu(repo: MenuRepo, locale: Locale): Promise<Result<Me
   return ok(buildMenu(r.data, locale));
 }
 
-/** El plato de la casa (`plato_destacado` de Config), si existe y se ve en la carta: visible y en una sección visible. */
+/** The signature dish (`plato_destacado` in Config), if it exists and shows in the menu: visible and in a visible section. */
 export function featuredDish(menu: RawMenu, id: string, locale: Locale): (DishView & { description?: string }) | null {
   if (!id) return null;
   const p = menu.dishes.find((x) => x.id === id && x.visible);

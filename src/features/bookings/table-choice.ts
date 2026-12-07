@@ -1,11 +1,11 @@
-// Elección de mesa del panel (AD-4, AD-20) y sus códigos de error. Sin E/S ni nada de servidor: la usan las
-// escrituras del panel bajo el candado (panel.ts) y, en el navegador, Nueva y Editar para proponer la mesa con
-// los datos de la página. Lo que decide es la lectura bajo el candado. Toda la lógica de cupo es la de tables.ts.
+// Panel table choice (AD-4, AD-20) and its error codes. No I/O or server code: used by the panel's
+// writes under the lock (panel.ts) and, in the browser, by New and Edit to suggest a table from
+// the page data. The read under the lock is what decides. All availability logic lives in tables.ts.
 import { chaltenDate, addDays } from "@/lib/dates";
 import { assignTable, isClosed, freeSeats } from "./tables";
 import type { Table, Snapshot } from "./types";
 
-/** Códigos de error del panel. La interfaz los traduce (y suma `session_expired`, que decide la acción). */
+/** Panel error codes. The UI translates them (and adds `session_expired`, which the action decides). */
 export const PANEL_ERROR_CODES = [
   "no_availability",
   "large_group",
@@ -21,21 +21,21 @@ export const PANEL_ERROR_CODES = [
 ] as const;
 export type PanelErrorCode = (typeof PANEL_ERROR_CODES)[number];
 
-/** Lo que la interfaz necesita para escribir el error ("La mesa 8 está ocupada a las 19…"). */
+/** What the UI needs to word the error ("La mesa 8 está ocupada a las 19…"). */
 export type PanelErrorDetail = { table?: string; partySize?: number; time?: string; fields?: string[]; reason?: "taken" | "capacity" | "several" };
 export type PanelFailure = { ok: false; error: PanelErrorCode; detail?: PanelErrorDetail };
 export type PanelResult<T> = { ok: true; data: T } | PanelFailure;
 
 export const error = (code: PanelErrorCode, detail?: PanelErrorDetail): PanelFailure => (detail ? { ok: false, error: code, detail } : { ok: false, error: code });
 
-/** Elección de mesa del equipo: una o varias mesas, y forzar (AD-4: queda `forzada`). */
+/** The team's table choice: one or more tables, and force (AD-4: marked `forzada`). */
 export type TableChoice = { tableIds?: string[]; force?: boolean };
 
 /**
- * La mesa de una reserva del panel para `p` personas en (fecha, hora), sobre un snapshot sin esa reserva (la que
- * se edita no se cuenta a sí misma). Un bloqueo activo no se fuerza (`day_closed`). Con mesas elegidas, se
- * validan con `freeSeats` y el rango de la mesa; forzar salta eso y deja `forzada`. Sin elección, se intenta
- * primero la mesa actual (`actual`) y después `assignTable` con canal panel.
+ * The table for a panel booking of `p` guests at (date, time), over a snapshot without that booking (the one
+ * being edited does not count itself). An active closure cannot be forced (`day_closed`). With chosen tables, they
+ * are checked with `freeSeats` and the table's range; forcing skips that and marks it forced. With no choice, it tries
+ * the current table (`current`) first and then `assignTable` with the panel channel.
  */
 export function resolveTable(
   p: number,
@@ -53,7 +53,7 @@ export function resolveTable(
     const chosen = tables as Table[];
     const m = chosen[0];
     const free = freeSeats(m, date, time, snap.bookings);
-    // Mesa vacía que no alcanza: capacidad. Con gente: ocupada. Varias mesas juntas: siempre forzado.
+    // Empty table that is too small: capacity. With people: taken. Several tables joined: always forced.
     const reason =
       chosen.length > 1 ? ("several" as const) : free < p ? (free < m.maxPartySize ? ("taken" as const) : ("capacity" as const)) : p < m.minPartySize ? ("capacity" as const) : null;
     if (reason && !choice.force) return error("table_taken", { table: ids.join(","), time, partySize: p, reason });
@@ -65,7 +65,7 @@ export function resolveTable(
       return { ok: true, data: { tableId: m.id, shared: m.shared, forced: false } };
     }
   }
-  // Mesas juntas ("7,8", forzada): se conservan si siguen activas y ninguna la ocupa otra reserva a esa hora.
+  // Joined tables ("7,8", forced): kept if still active and none is taken by another booking at that time.
   if (current.length > 1) {
     const joined = current.map((id) => snap.tables.find((x) => x.id === id && x.active));
     const free = joined.every((m) => m && freeSeats(m, date, time, snap.bookings) === m.maxPartySize);
@@ -81,7 +81,7 @@ export function resolveTable(
 }
 
 
-/** Llegaron, Mesa liberada y No vino: solo en reservas de hoy o de ayer (el servicio que pasó de medianoche). */
+/** Arrived, Released and No-show: only on today's or yesterday's bookings (a service that ran past midnight). */
 export const isInService = (date: string, now: Date) => {
   const today = chaltenDate(now);
   return date === today || date === addDays(today, -1);

@@ -1,8 +1,8 @@
 "use client";
-// Semana (EXPERIENCE.md, Flujo 5): los próximos días con un interruptor para abrir y cerrar cada uno, "Abrir estas
-// horas" en los días parciales, y los formularios de cerrar varios días y cerrar unas horas. Si lo que se cierra
-// tiene reservas confirmadas, una hoja las lista con su WhatsApp de día cerrado y pide "Cerrar igual". Las
-// reservas no se cancelan solas: pasan a Avisos.
+// Week (EXPERIENCE.md, Flujo 5): the coming days with a switch to open and close each one, "Abrir estas
+// horas" on partial days, and the forms to close several days or a few hours. If what's being closed
+// has confirmed bookings, a sheet lists them with their day-closed WhatsApp and asks "Cerrar igual". The
+// bookings aren't cancelled automatically: they go to Avisos.
 import { useState } from "react";
 import { openDayAction, openTimesAction, closeAction, closeDayAction } from "@/app/(panel)/panel/actions";
 import { arrivalTimes } from "@/features/bookings/contract";
@@ -83,7 +83,7 @@ export function Week({ days, context }: { days: WeekDay[]; context: PanelContext
                 <span className="pn-day-name" id={`${idSwitch(d.date)}-name`}>
                   {name}
                 </span>
-                {/* La palabra abierto / cerrado va junto al interruptor; acá, el motivo y las reservas. */}
+                {/* The word abierto / cerrado goes next to the switch; here, the reason and the bookings. */}
                 {d.status === "not_open" || d.reason || d.bookings.length ? (
                   <span className="pn-day-status">
                     {[d.status === "not_open" ? "no abre en la planilla" : d.reason, d.bookings.length ? `${d.bookings.length} ${d.bookings.length === 1 ? "reserva" : "reservas"}` : ""]
@@ -179,7 +179,7 @@ export function Week({ days, context }: { days: WeekDay[]; context: PanelContext
 const closureTitle = (c: Closure) =>
   c.fromTime ? `Cerrar el ${longDateLowercase(c.from)} de ${c.fromTime} a ${c.toTime}` : c.from === c.to ? `Cerrar el ${longDateLowercase(c.from)}` : `Cerrar del ${longDateLowercase(c.from)} al ${longDateLowercase(c.to)}`;
 
-/** Cerrar varios días (desde, hasta, motivo) o unas horas (día, desde la hora, hasta la hora, motivo). */
+/** Close several days (from, to, reason) or a few hours (day, from time, to time, reason). */
 function ClosureForm({
   type,
   context,
@@ -202,7 +202,7 @@ function ClosureForm({
   const [toTime, setTimeTo] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // "Hasta la hora" es exclusiva (AD-19: hora_desde ≤ h < hora_hasta): se ofrecen las horas siguientes y el cierre.
+  // "Hasta la hora" is exclusive (AD-19: hora_desde ≤ h < hora_hasta): the following times and closing time are offered.
   const hd = times.includes(fromTime) ? fromTime : (times[0] ?? "");
   const toOptions = [...times.filter((h) => h > hd), "23:59"];
   const hh = toOptions.includes(toTime) ? toTime : toOptions[0];

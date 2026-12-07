@@ -1,5 +1,5 @@
 "use client";
-// El POST de la página de la reserva: un solo toque en "Cancelar reserva" (AD-5). Funciona sin JS.
+// The booking page's POST: a single tap on "Cancelar reserva" (AD-5). Works without JS.
 import { useActionState, useEffect, useRef } from "react";
 import type { CancelFormState } from "@/app/actions";
 
@@ -11,11 +11,11 @@ type Props = {
   signature: string;
   texts: CancelTexts;
   otherHref: string;
-  /** Solo una reserva vigente muestra el botón. */
+  /** Only an active booking shows the button. */
   current: boolean;
-  /** Lo que muestra el GET (la reserva o el mensaje de su estado). */
+  /** What the GET shows (the booking or its status message). */
   children: React.ReactNode;
-  /** Las otras acciones de la reserva vigente (WhatsApp, cómo llegar). */
+  /** The active booking's other actions (WhatsApp, directions). */
   actions?: React.ReactNode;
 };
 

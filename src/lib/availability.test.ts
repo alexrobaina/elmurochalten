@@ -1,4 +1,4 @@
-// loadAvailability: null sin servicios; con servicios, la ventana de 1 a 4 con las fotos como URL (nunca la clave).
+// loadAvailability: null without services; with services, availability for 1 to 4 with photos as URLs (never the key).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tablePhotoUrl } from "@/content/images";
 import { SHARED } from "@/features/bookings/fixtures.test-utils";
@@ -31,12 +31,12 @@ beforeEach(() => {
   status.bookingDeps = null;
 });
 
-describe("cargarVentana", () => {
-  it("sin servicios de reserva: null (el widget ofrece WhatsApp)", async () => {
+describe("loadAvailability", () => {
+  it("without booking services: null (the widget offers WhatsApp)", async () => {
     expect(await loadAvailability()).toBeNull();
   });
 
-  it("con servicios: de 1 a 4 personas y la foto de la mesa compartida como URL", async () => {
+  it("with services: 1 to 4 guests and the shared table photo as a URL", async () => {
     status.bookingDeps = {};
     const v = await loadAvailability();
     expect(Object.keys(v ?? {})).toEqual(["1", "2", "3", "4"]);

@@ -1,6 +1,6 @@
 import { LOCALES, HOME_PATH, type Locale } from "@/lib/i18n";
 
-/** Selector de idioma: links a `/`, `/en` y `/fr` (cada idioma es su propia página, AD-9). */
+/** Language switcher: links to `/`, `/en` and `/fr` (each locale is its own page, AD-9). */
 export function LanguageSwitcher({ locale, label }: { locale: Locale; label: string }) {
   return (
     <nav className="lang" aria-label={label}>

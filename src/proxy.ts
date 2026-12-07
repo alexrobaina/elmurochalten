@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Rutas desconocidas → not-found del idioma (AD-9), con estado 404 y el contenido en el HTML (sin JS).
-// /en/… y /fr/… van al de su idioma; el resto, al español.
+// Unknown routes → the locale's not-found (AD-9), with a 404 status and the content in the HTML (no JS).
+// /en/… and /fr/… go to their locale's; everything else, to the Spanish one.
 //
-// Por qué así: con un layout raíz por idioma, notFound() sale como un HTML vacío que arma el navegador,
-// y un rewrite a una página estática conserva el 200 de esa página. Entonces el proxy trae la página
-// estática del idioma (/no-encontrada, /en/no-encontrada, /fr/no-encontrada) y la responde con 404.
+// Why: with one root layout per locale, notFound() ships as an empty HTML that the browser fills in,
+// and a rewrite to a static page keeps that page's 200. So the proxy fetches the locale's static
+// page (/no-encontrada, /en/no-encontrada, /fr/no-encontrada) and serves it with a 404.
 const MARK = "x-el-muro-not-found";
 
 export async function proxy(request: NextRequest) {
@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
   const destination = new URL(locale ? `/${locale}/no-encontrada` : "/no-encontrada", request.nextUrl.origin);
   try {
     const headers = new Headers({ [MARK]: "1", accept: "text/html" });
-    // Para previews protegidos de Vercel.
+    // For protected Vercel previews.
     for (const h of ["cookie", "x-vercel-protection-bypass", "authorization"]) {
       const v = request.headers.get(h);
       if (v) headers.set(h, v);
@@ -31,8 +31,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Todo lo que no es una página o un archivo conocido. `/`, `/en` y `/fr` (y sus server actions) no pasan por acá,
-  // ni la página de la reserva de cada idioma (`/reserva/{id}`, `/en/reserva/{id}`, `/fr/reserva/{id}`),
-  // ni el panel (`/panel`, `/panel/…`), que tiene su layout raíz y su propio not-found.
+  // Everything that isn't a known page or file. `/`, `/en` and `/fr` (and their server actions) don't go through here,
+  // nor does each locale's booking page (`/reserva/{id}`, `/en/reserva/{id}`, `/fr/reserva/{id}`),
+  // nor the panel (`/panel`, `/panel/…`), which has its own root layout and its own not-found.
   matcher: ["/((?!_next/|img/|en$|fr$|panel$|panel/|reserva/[^/]+$|en/reserva/[^/]+$|fr/reserva/[^/]+$|og\\.jpg$|favicon\\.svg$|robots\\.txt$|sitemap\\.xml$).+)"],
 };

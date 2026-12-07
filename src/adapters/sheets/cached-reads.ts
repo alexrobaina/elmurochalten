@@ -1,6 +1,6 @@
-// Lecturas para mostrar, con caché remota y tags (AD-10). Una sola batchGet trae las hojas que editan
-// personas, así cada regeneración gasta una lectura de las 60 por minuto. Reservas y Bloqueos tienen su
-// lectura propia de 60 s. Lo que decide un cupo es la lectura sin caché del repo de reservas (bajo candado).
+// Display reads, with remote cache and tags (AD-10). A single batchGet fetches the tabs that people
+// edit, so each regeneration spends one read out of the 60 per minute. Reservas and Bloqueos have their
+// own 60 s read. What decides availability is the bookings repo's uncached read (under the lock).
 import { cacheLife, cacheTag } from "next/cache";
 import { log } from "@/lib/log";
 import { TAGS } from "@/lib/tags";
@@ -16,23 +16,23 @@ export type PublicSheets = Record<(typeof PUBLIC_SHEETS)[number], SheetValues>;
 export const BOOKING_SHEETS = ["Reservas", "Bloqueos"] as const;
 export type BookingSheets = Record<(typeof BOOKING_SHEETS)[number], SheetValues>;
 
-/** Todo lo que lee una operación de AD-3, en una sola llamada y sin caché. */
+/** Everything an AD-3 operation reads, in a single uncached call. */
 export const WRITE_SHEETS = ["Reservas", "Bloqueos", "Horarios", "Mesas", "Config"] as const;
 
 
 /**
- * Las hojas públicas. Si Sheets falla:
- * - en ejecución se relanza el error: la entrada anterior sigue sirviéndose y Next conserva la última
- *   versión generada de la página (el error nunca se guarda en la caché);
- * - durante el build (no hay entrada anterior) devuelve null por poco tiempo: la página sale sin carta y
- *   con aviso, y se vuelve a intentar al minuto.
+ * The public tabs. If Sheets fails:
+ * - at runtime the error is rethrown: the previous entry keeps being served and Next keeps the last
+ *   generated version of the page (the error is never cached);
+ * - during the build (no previous entry) it returns null briefly: the page renders without the menu and
+ *   with a notice, and it retries after a minute.
  */
 export async function readPublicSheets(): Promise<PublicSheets | null> {
   "use cache: remote";
   cacheTag(TAGS.sections, TAGS.menu, TAGS.schedules, TAGS.tables, TAGS.config);
   try {
     const sheets = await batchGet(PUBLIC_SHEETS);
-    // 600 s de frescura; la entrada vieja se sigue sirviendo (y se regenera en segundo plano) hasta 30 días.
+    // 600 s of freshness; the stale entry keeps being served (and regenerated in the background) for up to 30 days.
     cacheLife({ stale: 300, revalidate: 600, expire: 60 * 60 * 24 * 30 });
     return sheets;
   } catch (error) {
@@ -43,7 +43,7 @@ export async function readPublicSheets(): Promise<PublicSheets | null> {
   }
 }
 
-/** Reservas y Bloqueos para mostrar (widget, página de la reserva): 60 s. Misma política de fallos. */
+/** Reservas and Bloqueos for display (widget, booking page): 60 s. Same failure policy. */
 export async function readBookingSheets(): Promise<BookingSheets | null> {
   "use cache: remote";
   cacheTag(TAGS.bookings, TAGS.closures);

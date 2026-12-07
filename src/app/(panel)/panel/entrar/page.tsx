@@ -1,5 +1,5 @@
-// Panel · Entrar (AD-8): "Entrar con Google". Después del login vuelve a la pantalla pedida. En una máquina de
-// desarrollo sin cliente OAuth, el login es simulado.
+// Panel · Entrar (sign-in, AD-8): "Entrar con Google". After login it goes back to the requested screen. On a dev
+// machine with no OAuth client, the login is simulated.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -20,7 +20,7 @@ export default function Page({ searchParams }: Props) {
 }
 
 const ERRORS: Record<string, string> = {
-  access: "Este mail no tiene acceso al panel. Si trabajás en El Muro, pedí que te sumen.",
+  acceso: "Este mail no tiene acceso al panel. Si trabajás en El Muro, pedí que te sumen.",
   google: "No pudimos entrar con Google. Probá de nuevo.",
   config: "No pudimos leer la planilla para revisar el acceso. Probá de nuevo en un rato.",
 };

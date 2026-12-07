@@ -1,4 +1,4 @@
-// El contenedor arma Resend con MAIL_REDIRECT en preview y sin redirección en producción (AD-12).
+// The container builds Resend with MAIL_REDIRECT in preview and without redirection in production (AD-12).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ mailerResend: vi.fn(() => ({ send: vi.fn() })), upstashLock: vi.fn(() => ({})) }));
@@ -19,7 +19,7 @@ const sheets = {
   RESERVAS_SECRET: "s".repeat(32),
   PANEL_SECRET: "p".repeat(32),
   GOOGLE_OAUTH_CLIENT_ID: "id",
-  GOOGLE_OAUTH_CLIENT_SECRET: "secreto",
+  GOOGLE_OAUTH_CLIENT_SECRET: "secret",
 };
 
 async function bookingDeps(environment: Record<string, string>) {
@@ -34,20 +34,20 @@ async function bookingDeps(environment: Record<string, string>) {
 
 beforeEach(() => mocks.mailerResend.mockClear());
 
-describe("getServiciosReserva", () => {
-  it("preview: los mails van a MAIL_REDIRECT y el candado lleva el prefijo preview", async () => {
+describe("getBookingDeps", () => {
+  it("preview: emails go to MAIL_REDIRECT and the lock carries the preview prefix", async () => {
     const d = await bookingDeps({ ...sheets, VERCEL_ENV: "preview" });
     expect(mocks.mailerResend).toHaveBeenCalledWith({ apiKey: "re_x", from: "El Muro <reservas@elmuro.test>", redirectTo: "lenga@example.com" });
     expect(d?.environment).toBe("preview");
   });
 
-  it("producción: sin redirección", async () => {
+  it("production: no redirection", async () => {
     const d = await bookingDeps({ ...sheets, VERCEL_ENV: "production" });
     expect(mocks.mailerResend).toHaveBeenCalledWith(expect.objectContaining({ redirectTo: undefined }));
     expect(d?.environment).toBe("production");
   });
 
-  it("preview sin MAIL_REDIRECT: no toma reservas (null), nunca le escribe al cliente", async () => {
+  it("preview without MAIL_REDIRECT: takes no bookings (null), never emails the customer", async () => {
     const noRedirect = Object.fromEntries(Object.entries(sheets).filter(([k]) => k !== "MAIL_REDIRECT"));
     expect(await bookingDeps({ ...noRedirect, VERCEL_ENV: "preview" })).toBeNull();
     expect(mocks.mailerResend).not.toHaveBeenCalled();

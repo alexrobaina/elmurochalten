@@ -1,4 +1,4 @@
-// "Salir" es un POST: borra la cookie de sesión y vuelve a Entrar.
+// "Salir" (sign out) is a POST: it deletes the session cookie and goes back to Entrar.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookieNames, cookieOptions } from "@/lib/panel/session";

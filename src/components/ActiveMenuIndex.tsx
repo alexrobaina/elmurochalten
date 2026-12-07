@@ -1,5 +1,5 @@
 "use client";
-// Marca en el índice de la carta la sección que se está leyendo.
+// Highlights, in the menu index, the section being read.
 import { useEffect } from "react";
 
 export function ActiveMenuIndex() {

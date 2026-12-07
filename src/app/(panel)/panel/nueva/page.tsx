@@ -1,4 +1,4 @@
-// Panel · Nueva (Flujo 4): una reserva que llegó por teléfono o WhatsApp.
+// Panel · Nueva (New, Flow 4): a booking that came in by phone or WhatsApp.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PanelBar } from "@/components/panel/PanelBar";

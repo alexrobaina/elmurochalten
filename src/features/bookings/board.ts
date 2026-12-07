@@ -1,15 +1,15 @@
-// Lo que muestra el panel (AD-4, AD-8, AD-19), en funciones puras y sin E/S: el tablero y la lista de Hoy, la
-// Semana y las secciones de Avisos. Usan las mismas funciones de cupo que la web (tables.ts); acá no hay reglas
-// nuevas, solo cómo se ven. El panel está solo en español (AD-8), así que los textos se arman acá.
+// What the panel shows (AD-4, AD-8, AD-19), as pure functions with no I/O: the Today board and list, the
+// Week and the Notices sections. They use the same availability functions as the web (tables.ts); no new rules
+// here, only how things look. The panel is Spanish-only (AD-8), so its texts are built here.
 import type { Config } from "@/features/config/types";
 import { weekday, chaltenTime, instant, dateRange, addDays, addMinutes, chaltenDate } from "@/lib/dates";
 import { arrivalTimes, type Schedule } from "./contract";
 import { isClosed, closureCovers, freeUntil, freeSeats, tableIdsOf, occupies } from "./tables";
 import type { Closure, Table, RowProblem, Booking, Snapshot } from "./types";
 
-/** "19:00" → "19"; "19:30" se queda. */
+/** "19:00" → "19"; "19:30" stays. */
 export const shortTime = (h: string) => (h.endsWith(":00") ? String(Number(h.slice(0, 2))) : h);
-/** Hora de El Chaltén de un timestamp ISO ("2026-11-27T21:05:00Z" → "18:05"). */
+/** El Chaltén time of an ISO timestamp ("2026-11-27T21:05:00Z" → "18:05"). */
 export const timeOf = (iso: string) => {
   const t = Date.parse(iso);
   return Number.isNaN(t) ? "" : chaltenTime(new Date(t));
@@ -24,13 +24,13 @@ export function tablesText(r: Pick<Booking, "tableId">): string {
   return `mesas ${ids.slice(0, -1).join(", ")} y ${ids[ids.length - 1]}`;
 }
 
-/** Capacidad escrita de una mesa: "2 lugares", "3 a 4", "8 lugares, compartida". */
+/** A table's capacity as text: "2 lugares", "3 a 4", "8 lugares, compartida". */
 export function capacity(m: Table): string {
   if (m.shared) return `${m.maxPartySize} lugares, compartida`;
   if (m.minPartySize === m.maxPartySize) return `${m.maxPartySize} ${m.maxPartySize === 1 ? "lugar" : "lugares"}`;
   return `${m.minPartySize} a ${m.maxPartySize}`;
 }
-/** Para lectores: "2 lugares", "3 a 4 lugares", "compartida, 8 lugares". */
+/** For screen readers: "2 lugares", "3 a 4 lugares", "compartida, 8 lugares". */
 export function capacityLong(m: Table): string {
   if (m.shared) return `compartida, ${m.maxPartySize} lugares`;
   if (m.minPartySize === m.maxPartySize) return capacity(m);
@@ -38,9 +38,9 @@ export function capacityLong(m: Table): string {
 }
 
 /**
- * Por qué una reserva confirmada está "en conflicto" (AD-4), o null: alguna de sus mesas no existe o está inactiva,
- * o sin `forzada` comparte una mesa propia ocupada en la misma hora con otra (o se pasa de los lugares de una
- * compartida). El panel la muestra; nada se corrige solo.
+ * Why a confirmed booking is "in conflict" (AD-4), or null: one of its tables does not exist or is inactive,
+ * or without `forced` it shares an own table occupied at the same time with another (or exceeds the seats of a
+ * shared one). The panel shows it; nothing fixes itself.
  */
 export function conflictOf(r: Booking, snap: Snapshot): string | null {
   if (r.status !== "confirmada") return null;
@@ -56,8 +56,8 @@ export function conflictOf(r: Booking, snap: Snapshot): string | null {
     const m = snap.tables.find((x) => x.id === id) as Table;
     const others = snap.bookings.filter((o) => o.id !== r.id && tableIdsOf(o).includes(id));
     if (!m.shared) {
-      // Se pisan si las dos ocupan la mesa a la hora de la que llega más tarde: una reserva liberada antes de
-      // esa hora dejó la mesa para la otra (Flujo 3: García libera la 7 a las 19:40 para la de las 20).
+      // They clash if both occupy the table at the later arrival's time: a booking released before
+      // that time left the table for the other (Flow 3: García releases table 7 at 19:40 for the 20:00 one).
       const clashes = others.find((o) => {
         const h = r.time > o.time ? r.time : o.time;
         return occupies(r, r.date, h) && occupies(o, r.date, h);
@@ -70,7 +70,7 @@ export function conflictOf(r: Booking, snap: Snapshot): string | null {
   return null;
 }
 
-/** Mesa inexistente, inactiva o vacía: va en la fila "Sin mesa · revisar" en lugar de una fila de mesa. */
+/** Missing, inactive or empty table: goes in the "Sin mesa · revisar" row instead of a table row. */
 export const noValidTable = (r: Booking, tables: Table[]) => {
   const ids = tableIdsOf(r);
   return !ids.length || ids.some((id) => !tables.find((m) => m.id === id && m.active));
@@ -78,18 +78,18 @@ export const noValidTable = (r: Booking, tables: Table[]) => {
 
 export type ItemStatus = "confirmed" | "arrived" | "released" | "grace" | "review";
 
-/** Una reserva como se ve en el tablero, la lista y la hoja. */
+/** A booking as shown on the board, the list and the sheet. */
 export type BookingItem = {
   booking: Booking;
   status: ItemStatus;
-  /** La frase del estado: "llegaron 18:05", "pasó la tolerancia · 18:15", "revisar mesa: la mesa 5 está inactiva". */
+  /** The status phrase: "llegaron 18:05", "pasó la tolerancia · 18:15", "revisar mesa: la mesa 5 está inactiva". */
   text: string;
-  /** Hora en que vence la tolerancia, si ya pasó (para subir "No vino" en la hoja). */
+  /** Time the grace period ends, if already past (to surface "No vino" in the sheet). */
   grace: string | null;
   conflict: string | null;
 };
 
-/** Hora + tolerancia_min, en HH:mm. */
+/** Time + tolerancia_min, as HH:mm. */
 export const graceEnd = (r: Pick<Booking, "date" | "time">, graceMin: number) => chaltenTime(addMinutes(instant(r.date, r.time), graceMin));
 
 export function itemOf(r: Booking, snap: Snapshot, now: Date, graceMin: number): BookingItem {
@@ -108,7 +108,7 @@ export function itemOf(r: Booking, snap: Snapshot, now: Date, graceMin: number):
   return { booking: r, status, text, grace, conflict };
 }
 
-/** Nombre accesible del botón de una reserva: "Mesa 1, Dupont, 2 personas, 18:00, pasó la tolerancia a las 18:15". */
+/** Accessible name of a booking's button: "Mesa 1, Dupont, 2 personas, 18:00, pasó la tolerancia a las 18:15". */
 export function accessibleName(item: BookingItem, table?: string): string {
   const r = item.booking;
   const status = item.status === "grace" ? `pasó la tolerancia a las ${item.grace}` : item.text;
@@ -139,14 +139,14 @@ export type BoardDay = {
 
 export type DayContext = { date: string; schedules: Schedule[]; snapshot: Snapshot; config: Pick<Config, "tolerancia_min">; now: Date };
 
-/** Horas de Horarios de ese día, más las de reservas cargadas a otra hora (para que ninguna quede afuera). */
+/** That day's Horarios times, plus those of bookings entered at other times (so none is left out). */
 export function boardTimes(date: string, schedules: Schedule[], bookings: Booking[]): string[] {
   const base = arrivalTimes(schedules, weekday(date));
   const extra = bookings.filter((r) => r.date === date && r.status === "confirmada").map((r) => r.time);
   return [...new Set([...base, ...extra])].sort();
 }
 
-/** Desde qué columna hasta cuál se ve una reserva: desde su hora hasta el final, o hasta que se libera. */
+/** Which columns a booking spans: from its time to the end, or until it is released. */
 function range(r: Booking, times: string[]): [number, number] {
   let from = times.findIndex((h) => h >= r.time);
   if (from < 0) from = times.length - 1;
@@ -160,7 +160,7 @@ function ownRow(table: Table, items: BookingItem[], times: string[]): BoardCell[
   for (const it of [...items].sort((a, b) => a.booking.time.localeCompare(b.booking.time))) {
     const [from, to] = range(it.booking, times);
     const last = groups[groups.length - 1];
-    // Dos reservas que se pisan van en la misma celda (las dos dicen "revisar mesa").
+    // Two clashing bookings go in the same cell (both say "revisar mesa").
     if (last && from <= last.to) {
       last.to = Math.max(last.to, to);
       last.items.push(it);
@@ -183,11 +183,11 @@ function ownRow(table: Table, items: BookingItem[], times: string[]): BoardCell[
   return cells;
 }
 
-/** Lugares ocupados de una compartida: el máximo de la noche. */
+/** Occupied seats of a shared table: the night's maximum. */
 const sharedTaken = (m: Table, date: string, times: string[], bookings: Booking[]) =>
   Math.max(0, ...times.map((h) => m.maxPartySize - freeSeats(m, date, h, bookings)));
 
-/** Todo lo de Hoy para una fecha: tablero, "Sin mesa · revisar", resumen, lista, para revisar y bajas. */
+/** Everything on Today for a date: board, "Sin mesa · revisar", summary, list, to review and dropped. */
 export function buildDay({ date, schedules, snapshot, config, now }: DayContext): BoardDay {
   const dayBookings = snapshot.bookings.filter((r) => r.date === date);
   const confirmed = dayBookings.filter((r) => r.status === "confirmada");
@@ -243,7 +243,7 @@ export function buildDay({ date, schedules, snapshot, config, now }: DayContext)
   return { date, times, rows, noTable, summary, groups, review, dropped };
 }
 
-// ── Semana (AD-19) ───────────────────────────────────────────────────────────────────────────────────────
+// ── Week (AD-19) ─────────────────────────────────────────────────────────────────────────────────────────
 
 export type ClosedTimes = { id: string; text: string; reason?: string };
 export type WeekDay = {
@@ -251,7 +251,7 @@ export type WeekDay = {
   status: "open" | "closed" | "partial" | "not_open";
   reason?: string;
   closedTimes: ClosedTimes[];
-  /** Reservas confirmadas del día (para la confirmación de cierre). */
+  /** The day's confirmed bookings (for the closure confirmation). */
   bookings: Booking[];
 };
 
@@ -263,30 +263,30 @@ export function closedTimesText(b: Pick<Closure, "fromTime" | "toTime">): string
 }
 
 /**
- * Los próximos `dias_reserva_max` días: abierto, cerrado (un bloqueo activo de día entero), parcial (horas
- * cerradas) o no abre en la planilla (sin Horarios ese día de la semana, sin interruptor).
+ * The next `dias_reserva_max` days: open, closed (an active whole-day closure), partial (closed
+ * times) or not open in the spreadsheet (no Horarios on that weekday, no toggle).
  */
 export function buildWeek(schedules: Schedule[], snap: Snapshot, config: Pick<Config, "dias_reserva_max">, now: Date): WeekDay[] {
   const today = chaltenDate(now);
   return dateRange(today, addDays(today, config.dias_reserva_max)).map((date) => {
     const bookings = snap.bookings.filter((r) => r.date === date && r.status === "confirmada").sort((a, b) => a.time.localeCompare(b.time));
     const active = snap.closures.filter((b) => b.status === "activo" && b.from <= date && date <= b.to);
-    const integer = active.find((b) => !b.fromTime && !b.toTime);
+    const wholeDay = active.find((b) => !b.fromTime && !b.toTime);
     const closedTimes = active.filter((b) => b.fromTime || b.toTime).map((b) => ({ id: b.id, text: closedTimesText(b), reason: b.reason }));
     if (!arrivalTimes(schedules, weekday(date)).length) return { date, status: "not_open", closedTimes: [], bookings };
-    if (integer) return { date, status: "closed", reason: integer.reason, closedTimes, bookings };
+    if (wholeDay) return { date, status: "closed", reason: wholeDay.reason, closedTimes, bookings };
     if (closedTimes.length) return { date, status: "partial", closedTimes, bookings };
     return { date, status: "open", closedTimes: [], bookings };
   });
 }
 
-// ── Avisos ───────────────────────────────────────────────────────────────────────────────────────────────
+// ── Notices ──────────────────────────────────────────────────────────────────────────────────────────────
 
 export type NoticeSections = {
   emails: Booking[];
   closed: Booking[];
   review: BookingItem[];
-  /** `clave`: `${hoja}-${fila}-${error}`, estable para listas. */
+  /** `key`: `${sheet}-${row}-${error}`, stable for lists. */
   problems: { text: string; key: string }[];
   newBookings: Booking[];
   cancellations: Booking[];
@@ -298,7 +298,7 @@ const inLast24h = (iso: string | undefined, now: Date) => {
   return !Number.isNaN(t) && now.getTime() - t <= DAY_MS && t <= now.getTime() + 60_000;
 };
 
-/** "Mesas, fila 9: falta max_personas" y el aviso de AD-4 si `max_personas_reserva` no coincide con la mayor mesa web. */
+/** "Mesas, fila 9: falta max_personas" and the AD-4 notice if `max_personas_reserva` does not match the largest web table. */
 export function problemTexts(problems: RowProblem[], tables: Table[], config: Pick<Config, "max_personas_reserva">): { text: string; key: string }[] {
   const list = problems.map((p) => ({ text: p.row <= 1 ? `${p.sheet}, encabezado: ${p.error}` : `${p.sheet}, fila ${p.row}: ${p.error}`, key: `${p.sheet}-${p.row}-${p.error}` }));
   const largest = Math.max(0, ...tables.filter((m) => m.active && m.web).map((m) => m.maxPartySize));
@@ -308,7 +308,7 @@ export function problemTexts(problems: RowProblem[], tables: Table[], config: Pi
   return list;
 }
 
-/** Las secciones de Avisos, en su orden. Todo es derivado: lo único que se escribe es "Ya le avisé". */
+/** The Notices sections, in order. Everything is derived: the only thing written is "Ya le avisé". */
 export function buildNotices(snap: Snapshot & { problems: RowProblem[] }, config: Pick<Config, "tolerancia_min" | "max_personas_reserva">, now: Date): NoticeSections {
   const today = chaltenDate(now);
   const upcoming = snap.bookings.filter((r) => r.status === "confirmada" && r.date >= today);
@@ -322,8 +322,8 @@ export function buildNotices(snap: Snapshot & { problems: RowProblem[] }, config
   };
 }
 
-/** El punto de la barra en Avisos: alguna de las cuatro primeras secciones tiene algo. */
+/** The dot on the Notices tab: any of the first four sections has something. */
 export const hasNotices = (a: NoticeSections) => a.emails.length + a.closed.length + a.review.length + a.problems.length > 0;
 
-/** ¿Algún bloqueo activo cubre la reserva? (AD-7: sin recordatorio; en Avisos con WhatsApp de día cerrado). */
+/** Does any active closure cover the booking? (AD-7: no reminder; in Notices with the closed-day WhatsApp). */
 export const onClosedDay = (r: Booking, closures: Closure[]) => closures.some((b) => closureCovers(b, r.date, r.time));

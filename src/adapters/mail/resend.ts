@@ -1,4 +1,4 @@
-// Canal mail con Resend (AD-6). En preview todo va a MAIL_REDIRECT (Lenga), nunca al cliente (AD-12).
+// Mail channel with Resend (AD-6). In preview everything goes to MAIL_REDIRECT (Lenga), never to the customer (AD-12).
 import { Resend } from "resend";
 import type { Mailer } from "@/features/notices/port";
 import { log } from "@/lib/log";

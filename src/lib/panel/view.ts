@@ -1,5 +1,5 @@
-// Lo que cada página del panel arma con los datos leídos: el contexto de los componentes cliente, las reservas
-// recientes (aviso de nueva) y los avisos (el punto de la barra).
+// What each panel page builds from the data read: the client components' context, the recent bookings
+// (new-booking notice) and the notices (the dot in the bar).
 import type { PanelContext, RecentBooking } from "@/components/panel/types";
 import { buildNotices } from "@/features/bookings/board";
 import { chaltenDate, addDays } from "@/lib/dates";

@@ -1,4 +1,4 @@
-// Cualquier ruta desconocida bajo /panel: el not-found del panel (con su layout y estado 404).
+// Any unknown route under /panel: the panel's not-found (with its layout and a 404 status).
 import { notFound } from "next/navigation";
 
 export default function PanelCatchAll() {

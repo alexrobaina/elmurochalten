@@ -1,10 +1,10 @@
-// Las reservas y bloqueos de ejemplo del panel (solo DATA_SOURCE=local) pasan por los mismos parsers sin problemas.
+// The panel's sample bookings and closures (DATA_SOURCE=local only) go through the same parsers without problems.
 import { describe, expect, it } from "vitest";
 import { SHEETS, parseClosures, parseBookings } from "@/adapters/sheets/parsers";
 import { panelSamples } from "./samples";
 
-describe("ejemplos del panel", () => {
-  it("relativos a hoy y válidos para los parsers", () => {
+describe("panel samples", () => {
+  it("relative to today and valid for the parsers", () => {
     const e = panelSamples([...SHEETS.Reservas], [...SHEETS.Bloqueos], new Date("2026-11-27T15:00:00Z"));
     const bookings = parseBookings(e.Reservas);
     const closures = parseClosures(e.Bloqueos);

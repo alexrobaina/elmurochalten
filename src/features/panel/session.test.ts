@@ -1,4 +1,4 @@
-// Sesión del panel (AD-8): cookie firmada, lista de mails, vuelta segura y OIDC con Google.
+// Panel session (AD-8): signed cookie, email allowlist, safe return path and OIDC with Google.
 import { describe, expect, it, vi } from "vitest";
 import {
   SESSION_DURATION_MS,
@@ -22,8 +22,8 @@ const SECRET = "p".repeat(32);
 const NOW = Date.parse("2026-11-27T21:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
 
-describe("cookie de sesión", () => {
-  it("firma y verifica; otra firma, otro secreto o vencida: null", () => {
+describe("session cookie", () => {
+  it("signs and verifies; another signature, another secret or expired: null", () => {
     const s = newSession("Virginia@ElMuro.test", NOW);
     expect(s).toEqual({ email: "virginia@elmuro.test", expires: NOW + SESSION_DURATION_MS });
     const c = signSession(s, SECRET);
@@ -31,28 +31,28 @@ describe("cookie de sesión", () => {
     expect(verifySession(c, "q".repeat(32), NOW)).toBeNull();
     expect(verifySession(c.replace(/.$/, (x) => (x === "A" ? "B" : "A")), SECRET, NOW)).toBeNull();
     const [data, signature] = c.split(".");
-    const other = Buffer.from(JSON.stringify({ e: "intruso@x.com", v: NOW + DAY })).toString("base64url");
+    const other = Buffer.from(JSON.stringify({ e: "intruder@x.com", v: NOW + DAY })).toString("base64url");
     expect(verifySession(`${other}.${signature}`, SECRET, NOW)).toBeNull();
     expect(verifySession(`${data}.${signature}`, SECRET, NOW + SESSION_DURATION_MS)).toBeNull();
     expect(verifySession(undefined, SECRET, NOW)).toBeNull();
-    expect(verifySession("basura", SECRET, NOW)).toBeNull();
+    expect(verifySession("garbage", SECRET, NOW)).toBeNull();
   });
 
-  it("dura 30 días y se renueva cuando le quedan menos de 15", () => {
+  it("lasts 30 days and renews when fewer than 15 are left", () => {
     const s = newSession("a@x.com", NOW);
     expect(needsRenewal(s, NOW + 14 * DAY)).toBe(false);
     expect(needsRenewal(s, NOW + 16 * DAY)).toBe(true);
   });
 
-  it("la lista es panel_emails + PANEL_EMAILS_ADMIN, en minúsculas", () => {
+  it("the allowlist is panel_emails + PANEL_EMAILS_ADMIN, lowercased", () => {
     const list = panelAllowlist(["Virginia@ElMuro.test "], ["hola@lenga.studio"]);
     expect(hasAccess("virginia@elmuro.test", list)).toBe(true);
     expect(hasAccess("HOLA@lenga.studio", list)).toBe(true);
-    expect(hasAccess("otro@gmail.com", list)).toBe(false);
+    expect(hasAccess("other@gmail.com", list)).toBe(false);
   });
 });
 
-describe("ruta de vuelta", () => {
+describe("return path", () => {
   it.each([
     ["/panel", "/panel"],
     ["/panel/semana", "/panel/semana"],
@@ -68,8 +68,8 @@ describe("ruta de vuelta", () => {
   ])("%s → %s", (path, expected) => expect(safeReturnTo(path)).toBe(expected));
 });
 
-describe("OIDC con Google", () => {
-  it("state, verifier y vuelta en una cookie temporal firmada de 10 minutos; PKCE S256", () => {
+describe("OIDC with Google", () => {
+  it("state, verifier and return path in a signed 10-minute temporary cookie; PKCE S256", () => {
     const i = newLoginAttempt("//evil.com", NOW);
     expect(i.returnTo).toBe("/panel");
     expect(i.challenge).not.toBe(i.verifier);
@@ -79,7 +79,7 @@ describe("OIDC con Google", () => {
     expect(verifyLoginState(c, "q".repeat(32), NOW)).toBeNull();
   });
 
-  it("la URL de Google lleva code, state, PKCE, openid email y el redirect_uri del dominio configurado", () => {
+  it("the Google URL carries code, state, PKCE, openid email and the configured domain's redirect_uri", () => {
     const u = new URL(authorizationUrl({ clientId: "cid", redirectUri: redirectUri("https://elmuro.test/"), state: "st", challenge: "ch" }));
     expect(u.origin + u.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(Object.fromEntries(u.searchParams)).toMatchObject({
@@ -93,7 +93,7 @@ describe("OIDC con Google", () => {
     });
   });
 
-  it("intercambia el código con el verifier", async () => {
+  it("exchanges the code with the verifier", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify({ id_token: "a.b.c" }), { status: 200 }));
     expect(await exchangeCode({ code: "c", verifier: "v", clientId: "cid", clientSecret: "s", redirectUri: "https://elmuro.test/panel/auth/callback" }, f)).toEqual({ ok: true, idToken: "a.b.c" });
     const body = new URLSearchParams(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body));
@@ -104,15 +104,15 @@ describe("OIDC con Google", () => {
   const token = (c: Record<string, unknown>) => `x.${Buffer.from(JSON.stringify(c)).toString("base64url")}.y`;
   const valid = { aud: "cid", iss: "https://accounts.google.com", exp: NOW / 1000 + 600, email: "Virginia@ElMuro.test", email_verified: true };
 
-  it("valida aud, iss, exp y email_verified", () => {
+  it("validates aud, iss, exp and email_verified", () => {
     expect(validateIdToken(token(valid), "cid", NOW)).toEqual({ ok: true, email: "virginia@elmuro.test" });
     expect(validateIdToken(token({ ...valid, iss: "accounts.google.com" }), "cid", NOW).ok).toBe(true);
-    expect(validateIdToken(token({ ...valid, aud: "otro" }), "cid", NOW)).toEqual({ ok: false, error: "token" });
+    expect(validateIdToken(token({ ...valid, aud: "other" }), "cid", NOW)).toEqual({ ok: false, error: "token" });
     expect(validateIdToken(token({ ...valid, iss: "https://evil.com" }), "cid", NOW)).toEqual({ ok: false, error: "token" });
     expect(validateIdToken(token({ ...valid, exp: NOW / 1000 - 1 }), "cid", NOW)).toEqual({ ok: false, error: "token" });
     expect(validateIdToken(token({ ...valid, email_verified: false }), "cid", NOW)).toEqual({ ok: false, error: "email_not_verified" });
-    expect(validateIdToken("no-es-un-jwt", "cid", NOW)).toEqual({ ok: false, error: "token" });
-    // Un payload que decodifica a algo que no es un objeto: rechazado, sin excepción.
-    for (const odd of ["null", "42", '"texto"', "[]"]) expect(validateIdToken(`x.${Buffer.from(odd).toString("base64url")}.y`, "cid", NOW)).toEqual({ ok: false, error: "token" });
+    expect(validateIdToken("not-a-jwt", "cid", NOW)).toEqual({ ok: false, error: "token" });
+    // A payload that decodes to something other than an object: rejected, without throwing.
+    for (const odd of ["null", "42", '"text"', "[]"]) expect(validateIdToken(`x.${Buffer.from(odd).toString("base64url")}.y`, "cid", NOW)).toEqual({ ok: false, error: "token" });
   });
 });

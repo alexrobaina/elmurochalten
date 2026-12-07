@@ -1,19 +1,19 @@
-// Lo que muestra el panel (funciones puras): tablero y lista de Hoy, Semana y Avisos.
+// What the panel shows (pure functions): Today board and list, Week and Notices.
 import { describe, expect, it } from "vitest";
 import { buildNotices, buildDay, buildWeek, conflictOf, hasNotices, accessibleName, type BoardCell } from "./board";
 import { closure, SHARED, CONFIG, SCHEDULES, TABLES, booking } from "./fixtures.test-utils";
 import type { Snapshot } from "./types";
 
 const TODAY = "2026-11-27";
-// 18:16 en El Chaltén.
+// 18:16 in El Chaltén.
 const NOW = new Date("2026-11-27T21:16:00Z");
 
 const day = (snapshot: Snapshot, now = NOW) => buildDay({ date: TODAY, schedules: SCHEDULES, snapshot, config: CONFIG, now });
 const cells = (d: ReturnType<typeof day>, table: string) => d.rows.find((f) => f.table.id === table)!.cells;
 const shape = (c: BoardCell[]) => c.map((x) => (x.type === "free" ? `free:${x.span}:${x.text}` : `${x.type}:${x.span}:${x.items.map((i) => i.booking.name).join("+")}`));
 
-describe("tablero de Hoy", () => {
-  it("una reserva es un td con colspan desde su hora hasta el final; antes, 'libre hasta las HH'", () => {
+describe("Today board", () => {
+  it("a booking is a td with colspan from its time to the end; before it, 'libre hasta las HH'", () => {
     const d = day({ tables: TABLES, closures: [], bookings: [booking({ date: TODAY, time: "19:00", tableId: "5", name: "Müller", partySize: 4 })] });
     expect(d.times).toEqual(["18:00", "19:00", "20:00"]);
     expect(shape(cells(d, "5"))).toEqual(["free:1:libre hasta las 19", "bookings:2:Müller"]);
@@ -21,7 +21,7 @@ describe("tablero de Hoy", () => {
     expect(d.rows.map((f) => f.table.id)).toEqual(["1", "2", "5", "6", "7", "8"]);
   });
 
-  it("una reserva liberada llega hasta que se libera; después la mesa queda libre para la siguiente", () => {
+  it("a released booking spans until it is released; then the table is free for the next one", () => {
     const garcia = booking({ date: TODAY, time: "18:00", tableId: "7", name: "García", arrivedAt: "2026-11-27T21:05:00.000Z", releasedAt: "2026-11-27T22:40:00.000Z" });
     const okafor = booking({ date: TODAY, time: "20:00", tableId: "7", name: "Okafor" });
     const d = day({ tables: TABLES, closures: [], bookings: [garcia, okafor] }, new Date("2026-11-27T22:45:00Z"));
@@ -30,7 +30,7 @@ describe("tablero de Hoy", () => {
     expect(item).toMatchObject({ status: "released", text: "liberada 19:40" });
   });
 
-  it("llegaron, pasó la tolerancia y el nombre accesible completo", () => {
+  it("arrived, grace period passed and the full accessible name", () => {
     const dupont = booking({ date: TODAY, time: "18:00", tableId: "1", name: "Dupont" });
     const garcia = booking({ date: TODAY, time: "18:00", tableId: "7", name: "García", arrivedAt: "2026-11-27T21:05:00.000Z" });
     const d = day({ tables: TABLES, closures: [], bookings: [dupont, garcia] });
@@ -38,12 +38,12 @@ describe("tablero de Hoy", () => {
     expect(it1).toMatchObject({ status: "grace", text: "pasó la tolerancia · 18:15", grace: "18:15" });
     expect(accessibleName(it1, "Mesa 1")).toBe("Mesa 1, Dupont, 2 personas, 18:00, pasó la tolerancia a las 18:15");
     expect((cells(d, "7")[0] as { items: { text: string }[] }).items[0].text).toBe("llegaron 18:05");
-    // A las 18:10 todavía no pasó.
+    // At 18:10 it has not passed yet.
     const before = day({ tables: TABLES, closures: [], bookings: [dupont] }, new Date("2026-11-27T21:10:00Z"));
     expect((cells(before, "1")[0] as { items: { status: string }[] }).items[0].status).toBe("confirmed");
   });
 
-  it("dos reservas sin forzar en la misma mesa: una celda con las dos, 'revisar mesa'", () => {
+  it("two unforced bookings at the same table: one cell with both, 'revisar mesa'", () => {
     const a = booking({ date: TODAY, time: "18:00", tableId: "8", name: "A" });
     const b = booking({ date: TODAY, time: "20:00", tableId: "8", name: "B" });
     const d = day({ tables: TABLES, closures: [], bookings: [a, b] });
@@ -52,7 +52,7 @@ describe("tablero de Hoy", () => {
     expect(d.review).toHaveLength(2);
   });
 
-  it("mesa inexistente o inactiva: fila 'Sin mesa · revisar' con la razón", () => {
+  it("missing or inactive table: 'Sin mesa · revisar' row with the reason", () => {
     const inactive = { ...TABLES[2], active: false };
     const tables = [...TABLES.filter((m) => m.id !== "5"), inactive];
     const d = day({ tables, closures: [], bookings: [booking({ date: TODAY, tableId: "3", name: "Sosa" }), booking({ date: TODAY, tableId: "5", name: "Ruiz" })] });
@@ -63,7 +63,7 @@ describe("tablero de Hoy", () => {
     expect(d.rows.some((f) => f.table.id === "5")).toBe(false);
   });
 
-  it("compartida: una sola celda con 'N de M lugares' y un botón por reserva", () => {
+  it("shared: a single cell with 'N de M lugares' and one button per booking", () => {
     const d = day({
       tables: [...TABLES, SHARED],
       closures: [],
@@ -73,7 +73,7 @@ describe("tablero de Hoy", () => {
     expect(d.groups.find((g) => g.time === "19:00")!.items[0].table).toBe("mesa 9 · 3 de 8 lugares");
   });
 
-  it("resumen y lista: reservas, personas, mesas libres por horario y 'Libres a las 19'", () => {
+  it("summary and list: bookings, guests, free tables per time and 'Libres a las 19'", () => {
     const d = day({
       tables: TABLES,
       closures: [],
@@ -89,9 +89,9 @@ describe("tablero de Hoy", () => {
   });
 });
 
-describe("Semana", () => {
-  it("abierto, cerrado con motivo, parcial con sus horas y no abre en la planilla", () => {
-    const schedules = SCHEDULES.filter((h) => h.weekday !== 2); // los martes no abre
+describe("Week", () => {
+  it("open, closed with reason, partial with its times and not open in the spreadsheet", () => {
+    const schedules = SCHEDULES.filter((h) => h.weekday !== 2); // closed on Tuesdays
     const snap: Snapshot = {
       tables: TABLES,
       bookings: [booking({ date: "2026-11-28", time: "19:00" })],
@@ -110,8 +110,8 @@ describe("Semana", () => {
   });
 });
 
-describe("Avisos", () => {
-  it("secciones en orden; el punto de la barra solo con las cuatro primeras", () => {
+describe("Notices", () => {
+  it("sections in order; the tab dot only for the first four", () => {
     const snap = {
       tables: TABLES,
       problems: [{ sheet: "Mesas", row: 9, error: "max_personas: obligatorio" }],

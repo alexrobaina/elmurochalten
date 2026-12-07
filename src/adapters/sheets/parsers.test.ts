@@ -5,8 +5,8 @@ import spreadsheet from "@/adapters/local/spreadsheet.json";
 
 const ENC = ["id", "seccion_id", "orden", "nombre_es", "nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "precio", "foto", "veggie", "visible"];
 
-describe("parser de Carta", () => {
-  it("lee una fila válida por encabezado, no por posición", () => {
+describe("Carta parser", () => {
+  it("reads a valid row by header, not by position", () => {
     const enc = [...ENC].reverse();
     const row = ["goulash", "montana", 1, "Goulash", "", "", "", "", "", 40000, "goulash", false, true].reverse();
     const { rows, problems } = parseMenu([enc, row]);
@@ -14,7 +14,7 @@ describe("parser de Carta", () => {
     expect(rows[0]).toMatchObject({ id: "goulash", sectionId: "montana", price: 40000, name: { es: "Goulash", en: undefined }, visible: true });
   });
 
-  it('saltea la fila con precio "$ 40.000" y muestra el resto', () => {
+  it('skips the row with price "$ 40.000" and shows the rest', () => {
     const { rows, problems } = parseMenu([
       ENC,
       ["a", "s", 1, "Uno", "", "", "", "", "", "$ 40.000", "", false, true],
@@ -26,31 +26,31 @@ describe("parser de Carta", () => {
     expect(problems[0].error).toContain("precio");
   });
 
-  it("acepta precio como texto de dígitos y casillas como texto TRUE/FALSE", () => {
+  it("accepts price as digit text and checkboxes as TRUE/FALSE text", () => {
     const { rows } = parseMenu([ENC, ["a", "s", 1, "Uno", "", "", "", "", "", "15000", "", "TRUE", "FALSE"]]);
     expect(rows[0]).toMatchObject({ price: 15000, veggie: true, visible: false });
   });
 
-  it("casillas vacías: visible por defecto, veggie no", () => {
+  it("empty checkboxes: visible by default, veggie not", () => {
     const { rows } = parseMenu([ENC, ["a", "s", 1, "Uno", "", "", "", "", "", 1, "", "", ""]]);
     expect(rows[0]).toMatchObject({ veggie: false, visible: true });
   });
 
-  it("descarta ids repetidos y filas vacías", () => {
+  it("discards repeated ids and empty rows", () => {
     const row = ["a", "s", 1, "Uno", "", "", "", "", "", 1, "", false, true];
     const { rows, problems } = parseMenu([ENC, row, ["", "", "", ""], row]);
     expect(rows).toHaveLength(1);
     expect(problems[0].error).toContain("repetido");
   });
 
-  it("reporta la hoja entera si falta una columna obligatoria", () => {
+  it("reports the whole sheet if a required column is missing", () => {
     const { rows, problems } = parseMenu([["id", "nombre_es"], ["a", "Uno"]]);
     expect(rows).toEqual([]);
     expect(problems[0].error).toMatch(/faltan columnas: .*precio/);
   });
 });
 
-describe("parsers de Secciones, Horarios y Config", () => {
+describe("Secciones, Horarios and Config parsers", () => {
   it("Secciones", () => {
     const { rows } = parseSections([
       ["id", "orden", "nombre_es", "nombre_en", "nombre_fr", "visible"],
@@ -60,7 +60,7 @@ describe("parsers de Secciones, Horarios y Config", () => {
     expect(rows).toEqual([{ id: "postres", order: 6, name: { es: "Postres", en: "Desserts", fr: undefined }, visible: true }]);
   });
 
-  it("Horarios: texto HH:mm, fracción de día y H:mm", () => {
+  it("Horarios: HH:mm text, day fraction and H:mm", () => {
     const { rows, problems } = parseSchedules([
       ["dia_semana", "hora", "activo"],
       [1, "19:30", true],
@@ -79,7 +79,7 @@ describe("parsers de Secciones, Horarios y Config", () => {
     expect(problems).toHaveLength(2);
   });
 
-  it("Config: valores como texto", () => {
+  it("Config: values as text", () => {
     const { rows } = parseConfig([["clave", "valor"], ["max_personas_reserva", 8], ["whatsapp", ""]]);
     expect(rows).toEqual([
       { clave: "max_personas_reserva", valor: "8" },
@@ -87,7 +87,7 @@ describe("parsers de Secciones, Horarios y Config", () => {
     ]);
   });
 
-  it("ignora las filas de la plantilla que solo tienen casillas sin tildar", () => {
+  it("ignores template rows that only have unchecked checkboxes", () => {
     const empty = Array.from({ length: 300 }, () => ["", "", "", "", "", "", "", "", "", "", "", false, false]);
     const { rows, problems } = parseMenu([ENC, ["a", "s", 1, "Uno", "", "", "", "", "", 1, "", false, true], ...empty]);
     expect(rows).toHaveLength(1);
@@ -95,11 +95,11 @@ describe("parsers de Secciones, Horarios y Config", () => {
     expect(parseSchedules([["dia_semana", "hora", "activo"], [null, null, true]]).problems).toEqual([]);
   });
 
-  it("filasAObjetos numera las filas como en la planilla", () => {
+  it("rowsToObjects numbers rows as in the spreadsheet", () => {
     expect(rowsToObjects([["A"], ["x"], [], ["y"]]).map((f) => f.row)).toEqual([2, 4]);
   });
 
-  it("los datos locales pasan todos los parsers sin problemas", () => {
+  it("local data passes every parser without problems", () => {
     const h = spreadsheet as unknown as Record<string, unknown[][]>;
     expect(parseSections(h.Secciones as never).problems).toEqual([]);
     expect(parseMenu(h.Carta as never).problems).toEqual([]);
@@ -111,9 +111,9 @@ describe("parsers de Secciones, Horarios y Config", () => {
   });
 });
 
-describe("parsers de Mesas, Reservas y Bloqueos", () => {
+describe("Mesas, Reservas and Bloqueos parsers", () => {
   const TABLES = [...SHEETS.Mesas];
-  it("Mesas: ids escritos como número, casillas y reglas de min y max", () => {
+  it("Mesas: ids typed as numbers, checkboxes and min/max rules", () => {
     const { rows, problems } = parseTables([
       TABLES,
       [1, "", 1, 2, 2, false, true, true, ""],
@@ -128,7 +128,7 @@ describe("parsers de Mesas, Reservas y Bloqueos", () => {
     expect(problems[2].error).toContain("foto");
   });
 
-  it("Reservas: ida y vuelta por celdas, en el orden real de las columnas", () => {
+  it("Reservas: round trip through cells, in the real column order", () => {
     const booking = {
       id: "01JDQ8Z6V3X9K2M4N5P6Q7R8S9",
       date: "2026-11-27",
@@ -157,7 +157,7 @@ describe("parsers de Mesas, Reservas y Bloqueos", () => {
     expect(rowOfId([header, ["x"], row], booking.id)).toBe(3);
   });
 
-  it("Reservas sin las columnas nuevas: se leen igual y quedan en Filas con problemas hasta migrar", () => {
+  it("Reservas without the new columns: still read and listed in Filas con problemas until migrated", () => {
     const old = SHEETS.Reservas.filter((c) => !["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"].includes(c));
     const row = old.map((c) => ({ id: "R1", fecha: "2026-11-27", hora: "20:00", personas: 2, nombre: "A", telefono: "+541", email: "a@b.c", idioma: "es", estado: "confirmada", origen: "web" })[c as "id"] ?? "");
     const { rows, problems } = parseBookings([old, row]);
@@ -166,7 +166,7 @@ describe("parsers de Mesas, Reservas y Bloqueos", () => {
     expect(missingColumns("Reservas", old)).toEqual(["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"]);
   });
 
-  it("Bloqueos: días enteros u horas; estado por defecto activo", () => {
+  it("Bloqueos: whole days or hours; default status activo", () => {
     const { rows, problems } = parseClosures([
       [...SHEETS.Bloqueos],
       ["B1", "2026-12-01", "2026-12-01", "", "", "Feriado", "", "", ""],
@@ -183,7 +183,7 @@ describe("parsers de Mesas, Reservas y Bloqueos", () => {
     expect(problems[1].error).toContain("hora_desde < hora_hasta");
   });
 
-  it("celdaSegura: solo el texto que empieza con = + - @", () => {
+  it("safeCell: only text starting with = + - @", () => {
     expect(safeCell("@x")).toBe("'@x");
     expect(safeCell("Lucía")).toBe("Lucía");
     expect(safeCell(3)).toBe(3);

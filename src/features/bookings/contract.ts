@@ -1,5 +1,5 @@
-// Borde entre la interfaz y las reservas (AD-15). Lo usan el widget, la server action y el servicio.
-// Este archivo no importa nada de servidor: el widget lo usa en el navegador.
+// Boundary between the UI and bookings (AD-15). Used by the widget, the server action and the service.
+// This file imports nothing server-side: the widget uses it in the browser.
 import { chaltenDate, instant, addDays, addMinutes } from "@/lib/dates";
 import type { Locale } from "@/lib/i18n";
 import type { Config } from "@/features/config/types";
@@ -15,12 +15,12 @@ export const BOOKING_ERROR_CODES = [
 ] as const;
 export type BookingErrorCode = (typeof BOOKING_ERROR_CODES)[number];
 
-/** Hoja Horarios: a qué horas se puede llegar cada día. `weekday` 1 = lunes … 7 = domingo. */
+/** Horarios sheet: what times guests can arrive each day. `weekday` 1 = Monday … 7 = Sunday. */
 export type Schedule = { weekday: number; time: string; active: boolean };
 
-/** Entrada de createBooking. Todo es obligatorio salvo `nota`. */
+/** createBooking input. Everything is required except `note`. */
 export type BookingInput = {
-  /** ULID generado en el formulario; es el `id` de la reserva y se deduplica dentro del candado. */
+  /** ULID generated in the form; it is the booking `id` and is deduplicated inside the lock. */
   requestId: string;
   date: string;
   time: string;
@@ -31,13 +31,13 @@ export type BookingInput = {
   email: string;
   locale: Locale;
   note?: string;
-  /** FALSE por defecto: nadie se sienta en una compartida sin haberlo aceptado. */
+  /** FALSE by default: nobody sits at a shared table without accepting it. */
   acceptShared: boolean;
 };
 
 export type BookingSummary = Pick<BookingInput, "date" | "time" | "partySize" | "name" | "note">;
 
-/** Lo que el sitio público sabe de una reserva confirmada: nunca el número de mesa (AD-4, AD-6). */
+/** What the public site knows about a confirmed booking: never the table number (AD-4, AD-6). */
 export type BookingTicket = {
   id: string;
   date: string;
@@ -47,47 +47,47 @@ export type BookingTicket = {
   email: string;
   locale: Locale;
   shared: boolean;
-  /** URL de la foto de la mesa compartida. */
+  /** URL of the shared table photo. */
   photo?: string;
-  /** Página de la reserva, con firma (cancelLink). */
+  /** Booking page, signed (cancelLink). */
   cancelLink: string;
 };
 
-// Ventana del widget (AD-15): por cada día, su estado y el de cada horario, para unas personas.
+// Widget availability (AD-15): for each day, its status and that of each time, for a party size.
 export type DayStatus = "free" | "shared" | "full" | "closed" | "not_open";
 export type SlotStatus = "free" | "shared" | "full" | "blocked" | "past";
 export type AvailabilitySlot = { time: string; status: SlotStatus; shared: boolean };
-/** `foto`: clave del manifiesto (en el servicio) o URL (en el widget) de la mesa compartida. */
+/** `photo`: manifest key (in the service) or URL (in the widget) of the shared table. */
 export type AvailabilityDay = { date: string; status: DayStatus; times: AvailabilitySlot[]; photo?: string };
-/** `largeGroup`: ninguna mesa web activa admite a esas personas (sale por WhatsApp). */
+/** `largeGroup`: no active web table fits that party size (goes to WhatsApp). */
 export type PartyAvailability = { largeGroup: boolean; days: AvailabilityDay[] };
-/** De 1 a `max_personas_reserva` personas: el widget no vuelve al servidor al cambiar las personas. */
+/** From 1 to `max_personas_reserva` guests: the widget does not go back to the server when the party size changes. */
 export type AvailabilityByPartySize = Record<number, PartyAvailability>;
 
-/** Lo que devuelve la server action del widget. */
+/** What the widget's server action returns. */
 export type BookingFormState =
   | { status: "idle" }
   | { status: "confirmed"; booking: BookingTicket }
   | {
       status: "error";
       error: BookingErrorCode;
-      /** Con service_unavailable, large_group u busy_retry: link wa.me con la reserva escrita. */
+      /** With service_unavailable, large_group or busy_retry: wa.me link with the booking written out. */
       whatsapp?: string;
       booking?: BookingSummary;
-      /** Campos con problemas (invalid_data). */
+      /** Fields with problems (invalid_data). */
       fields?: string[];
-      /** Lo que escribió la persona, para no perderlo al volver a mostrar el formulario. */
+      /** What the person typed, so it is not lost when the form is shown again. */
       values?: Record<string, string>;
-      /** Ventana recalculada con la lectura del candado (no_availability, shared_only, outside_window). */
+      /** Availability recomputed from the read under the lock (no_availability, shared_only, outside_window). */
       availability?: AvailabilityByPartySize;
-      /** shared_only: URL de la foto de la mesa. */
+      /** shared_only: URL of the table photo. */
       photo?: string;
     };
 
 export type BookingConfig = Pick<Config, "max_personas_reserva" | "dias_reserva_max" | "minutos_anticipacion_min" | "tolerancia_min">;
 type WindowConfig = Pick<BookingConfig, "dias_reserva_max" | "minutos_anticipacion_min">;
 
-/** Días que ofrece el widget: de hoy + minutos_anticipacion_min a hoy + dias_reserva_max. */
+/** Days the widget offers: from today + minutos_anticipacion_min to today + dias_reserva_max. */
 export function bookingWindow(now: Date, config: WindowConfig): { from: string; to: string } {
   const today = chaltenDate(now);
   return {
@@ -96,20 +96,20 @@ export function bookingWindow(now: Date, config: WindowConfig): { from: string; 
   };
 }
 
-/** Horas de llegada activas para un día de la semana, ordenadas y sin repetir. */
+/** Active arrival times for a weekday, sorted and deduplicated. */
 export function arrivalTimes(schedules: Schedule[], day: number): string[] {
   return [...new Set(schedules.filter((h) => h.active && h.weekday === day).map((h) => h.time))].sort();
 }
 
-/** Una hora dentro de la anticipación ya no se reserva online: "vení directo". */
+/** A time within the lead time can no longer be booked online: "vení directo". */
 export function isPast(date: string, time: string, now: Date, config: Pick<BookingConfig, "minutos_anticipacion_min">): boolean {
   return instant(date, time).getTime() < addMinutes(now, config.minutos_anticipacion_min).getTime();
 }
 
 /**
- * Estado del día a partir de sus horas. Sin horas: no abre. Cuentan las horas que todavía se pueden reservar:
- * si alguna está libre, libre; si no, compartida; si todas están bloqueadas, cerrado; si no, completo.
- * Un día con todas sus horas pasadas devuelve null: sale de la tira.
+ * Day status from its times. No times: not open. Only times that can still be booked count:
+ * if any is free, free; otherwise shared; if all are blocked, closed; otherwise full.
+ * A day with all its times past returns null: it leaves the strip.
  */
 export function dayStatus(times: AvailabilitySlot[]): DayStatus | null {
   if (times.length === 0) return "not_open";
@@ -122,9 +122,9 @@ export function dayStatus(times: AvailabilitySlot[]): DayStatus | null {
 }
 
 /**
- * La ventana se calcula en el servidor y la página puede servirse un rato después. El navegador vuelve a aplicar
- * solo lo que depende del reloj, con las mismas funciones: saca los días fuera de la ventana, marca "pasada" la
- * hora que entró en la anticipación y recalcula el estado del día.
+ * Availability is computed on the server and the page may be served a while later. The browser reapplies
+ * only what depends on the clock, with the same functions: drops days outside the window, marks as "past" the
+ * times that fell within the lead time and recomputes the day status.
  */
 export function adjustAvailability(v: PartyAvailability, now: Date, config: WindowConfig): PartyAvailability {
   const { from, to } = bookingWindow(now, config);

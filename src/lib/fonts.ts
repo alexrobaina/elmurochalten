@@ -1,9 +1,9 @@
 import { Alegreya, Alegreya_SC, Alegreya_Sans, Caveat } from "next/font/google";
 
-// next/font: woff2 propios, en subset latin, sin pedir nada a Google en el navegador (AD-17).
-// Tipografía "La carta de la casa" (26/11/2026): la familia Alegreya, una serif con trazo de pluma
-// emparentada con la carta impresa de El Muro y con su logo hecho a mano. Reemplaza a Instrument Serif
-// (condensada, de revista) y Hanken Grotesk.
+// next/font: self-hosted woff2, latin subset, no requests to Google from the browser (AD-17).
+// "La carta de la casa" typography (26/11/2026): the Alegreya family, a pen-stroke serif
+// related to El Muro's printed menu and its hand-drawn logo. Replaces Instrument Serif
+// (condensed, magazine-like) and Hanken Grotesk.
 export const display = Alegreya({
   subsets: ["latin"],
   weight: ["400", "500"],
@@ -20,7 +20,7 @@ export const body = Alegreya_Sans({
   display: "swap",
 });
 
-// Versalitas para etiquetas (dónde, desde, horarios), como "25 años de historia" en la carta.
+// Small caps for labels (where, since, hours), like "25 años de historia" on the menu.
 export const smallCaps = Alegreya_SC({
   subsets: ["latin"],
   weight: ["500"],
@@ -28,7 +28,7 @@ export const smallCaps = Alegreya_SC({
   display: "swap",
 });
 
-// Solo para la firma del manifiesto: no se precarga.
+// Only for the manifesto signature: not preloaded.
 export const hand = Caveat({
   subsets: ["latin"],
   weight: ["500"],
@@ -37,4 +37,4 @@ export const hand = Caveat({
   preload: false,
 });
 
-export const sources = `${display.variable} ${body.variable} ${smallCaps.variable} ${hand.variable}`;
+export const fontVariables = `${display.variable} ${body.variable} ${smallCaps.variable} ${hand.variable}`;

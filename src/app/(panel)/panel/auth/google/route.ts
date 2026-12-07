@@ -1,6 +1,6 @@
-// Empieza el login de Google (AD-8): OIDC con código, `state` y PKCE. state, verifier y la ruta de vuelta van en
-// una cookie temporal firmada (httpOnly, SameSite=Lax, 10 min). En una máquina de desarrollo con datos de
-// ejemplo y sin cliente OAuth, el login es simulado.
+// Starts the Google login (AD-8): OIDC with code, `state` and PKCE. state, verifier and the return path go in
+// a signed temporary cookie (httpOnly, SameSite=Lax, 10 min). On a dev machine with sample data and no
+// OAuth client, the login is simulated.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { signLoginState, newLoginAttempt, redirectUri, authorizationUrl, safeReturnTo, LOGIN_STATE_DURATION_MS } from "@/features/panel/session";
@@ -12,8 +12,8 @@ import { SITE_URL } from "@/lib/site-url";
 const go = (request: NextRequest, path: string) => NextResponse.redirect(new URL(path, request.nextUrl.origin), 303);
 
 export async function GET(request: NextRequest) {
-  // La cookie temporal es `__Host-`: solo vuelve al mismo host. Si el login empezó en otro (www y sin www), se
-  // empieza de nuevo en el dominio configurado, que es adonde Google manda el callback.
+  // The temporary cookie is `__Host-`: it only comes back to the same host. If the login started on another one
+  // (www vs. no www), it restarts on the configured domain, which is where Google sends the callback.
   if (!isLocalDevMachine(env())) {
     const canonical = new URL(SITE_URL).origin;
     if (request.nextUrl.origin !== canonical) return NextResponse.redirect(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, canonical), 307);
@@ -37,6 +37,6 @@ export async function GET(request: NextRequest) {
   }
   const attempt = newLoginAttempt(returnTo, Date.now());
   (await cookies()).set(cookieNames().loginState, signLoginState(attempt, panelSecret()), cookieOptions(LOGIN_STATE_DURATION_MS / 1000));
-  // redirect_uri sale del dominio configurado (NEXT_PUBLIC_SITE_URL), nunca del Host del pedido.
+  // redirect_uri comes from the configured domain (NEXT_PUBLIC_SITE_URL), never from the request's Host.
   return NextResponse.redirect(authorizationUrl({ clientId: e.GOOGLE_OAUTH_CLIENT_ID, redirectUri: redirectUri(SITE_URL), state: attempt.state, challenge: attempt.challenge }), 303);
 }

@@ -2,8 +2,8 @@ import { Arch } from "./Logo";
 import type { CSSProperties } from "react";
 
 /**
- * Intro breve (AD-17): solo CSS, como mucho 1,5 s, una vez por sesión y nunca sin JS,
- * con prefers-reduced-motion o con Save-Data. La activa el script de src/lib/intro.ts.
+ * Short intro (AD-17): CSS only, 1.5 s at most, once per session and never without JS,
+ * with prefers-reduced-motion or with Save-Data. Enabled by the script in src/lib/intro.ts.
  */
 export function Intro({ label, n }: { label: string; n: number }) {
   return (
@@ -11,7 +11,7 @@ export function Intro({ label, n }: { label: string; n: number }) {
       <Arch />
       <div className="lw">el Muro</div>
       <div className="lc">
-        {/* El contador sube de 00 a n en CSS (--n, ver globals.css). */}
+        {/* The counter goes from 00 to n in CSS (--n, see globals.css). */}
         <b style={{ "--n": n } as CSSProperties} /> / {n} <span>{label}</span>
       </div>
     </div>

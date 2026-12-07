@@ -1,6 +1,6 @@
-// Cliente de la service account. Único lugar que importa googleapis (AD-1).
-// Lee con UNFORMATTED_VALUE y escribe con RAW (AD-13). Las escrituras las llama solo el servicio de reservas,
-// bajo el candado (AD-3).
+// Service account client. The only place that imports googleapis (AD-1).
+// Reads with UNFORMATTED_VALUE and writes with RAW (AD-13). Writes are called only by the booking service,
+// under the lock (AD-3).
 import { google, type sheets_v4 } from "googleapis";
 import { env } from "@/lib/env";
 import type { SheetName, SheetValues } from "./parsers";
@@ -19,7 +19,7 @@ function sheets(): sheets_v4.Sheets {
   return client;
 }
 
-/** Una sola llamada para varias hojas, con valores sin formato (AD-13). */
+/** A single call for several tabs, with unformatted values (AD-13). */
 export async function batchGet<H extends SheetName>(tabs: readonly H[]): Promise<Record<H, SheetValues>> {
   const r = await sheets().spreadsheets.values.batchGet({
     spreadsheetId: env().GOOGLE_SHEET_ID,
@@ -33,12 +33,12 @@ export async function batchGet<H extends SheetName>(tabs: readonly H[]): Promise
 }
 
 /**
- * Timeout de cada escritura: más corto que el de lectura, para que lectura + escritura terminen dentro del
- * candado de 10 s (el servicio no empieza a escribir si no queda este tiempo, ver WRITE_MS).
+ * Timeout of each write: shorter than the read one, so read + write finish within the
+ * 10 s lock (the service doesn't start writing if this much time isn't left, see WRITE_MS).
  */
 const WRITE = { timeout: 4000, retry: false } as const;
 
-/** Varios rangos A1 en una llamada, sin caché. */
+/** Several A1 ranges in one call, uncached. */
 export async function readRanges(ranges: string[]): Promise<SheetValues[]> {
   const r = await sheets().spreadsheets.values.batchGet({
     spreadsheetId: env().GOOGLE_SHEET_ID,
@@ -50,7 +50,7 @@ export async function readRanges(ranges: string[]): Promise<SheetValues[]> {
   return ranges.map((_, i) => (r.data.valueRanges?.[i]?.values ?? []) as SheetValues);
 }
 
-/** Agrega una fila al final de la hoja, tal cual (RAW: nada se interpreta como fórmula ni fecha). */
+/** Appends a row at the end of the sheet, as is (RAW: nothing is interpreted as a formula or date). */
 export async function addRow(sheet: SheetName, row: (string | number | boolean)[]): Promise<void> {
   await sheets().spreadsheets.values.append({
     spreadsheetId: env().GOOGLE_SHEET_ID,
@@ -61,7 +61,7 @@ export async function addRow(sheet: SheetName, row: (string | number | boolean)[
   }, WRITE);
 }
 
-/** Escribe solo esas celdas, en una llamada (RAW). */
+/** Writes only those cells, in one call (RAW). */
 export async function writeCells(sheet: SheetName, cells: { a1: string; value: string | number | boolean }[]): Promise<void> {
   await sheets().spreadsheets.values.batchUpdate({
     spreadsheetId: env().GOOGLE_SHEET_ID,
@@ -73,12 +73,12 @@ export async function writeCells(sheet: SheetName, cells: { a1: string; value: s
 }
 
 /**
- * Relectura de la celda `id` justo antes de escribir (AD-14): corta y sin reintentos, porque cuenta dentro del
- * presupuesto del candado (REREAD_MS del servicio).
+ * Re-read of the `id` cell right before writing (AD-14): short and without retries, because it counts against the
+ * lock budget (the service's REREAD_MS).
  */
 const REREAD = { timeout: 1500, retry: false } as const;
 
-/** Lee esas celdas sueltas (A1) en una llamada, sin caché. Devuelve el valor de cada una como texto. */
+/** Reads those individual cells (A1) in one call, uncached. Returns each one's value as text. */
 export async function rereadCells(sheet: SheetName, a1: string[]): Promise<string[]> {
   if (!a1.length) return [];
   const r = await sheets().spreadsheets.values.batchGet({
@@ -90,7 +90,7 @@ export async function rereadCells(sheet: SheetName, a1: string[]): Promise<strin
   return a1.map((_, i) => String(r.data.valueRanges?.[i]?.values?.[0]?.[0] ?? "").trim());
 }
 
-/** sheetId numérico de cada hoja (no cambia nunca): lo pide `spreadsheets.batchUpdate`. Se guarda por proceso. */
+/** Numeric sheetId of each tab (never changes): required by `spreadsheets.batchUpdate`. Kept per process. */
 let ids: Promise<Record<string, number>> | undefined;
 export function sheetIds(): Promise<Record<string, number>> {
   ids ??= sheets()
@@ -108,9 +108,9 @@ const cellValue = (v: string | number | boolean): sheets_v4.Schema$CellData => (
 });
 
 /**
- * Agrega filas al final y cambia celdas sueltas de una hoja en un único `spreadsheets.batchUpdate`, que Sheets
- * aplica entero o nada. `stringValue` se guarda como texto: nunca se interpreta como fórmula ni fecha (AD-13).
- * `celdas` usa índices desde 0 (fila 0 = encabezado).
+ * Appends rows and changes individual cells of a sheet in a single `spreadsheets.batchUpdate`, which Sheets
+ * applies all or nothing. `stringValue` is stored as text: never interpreted as a formula or date (AD-13).
+ * `cells` uses 0-based indices (row 0 = header).
  */
 export async function addAndChange(
   sheet: SheetName,
@@ -118,7 +118,7 @@ export async function addAndChange(
   cells: { row: number; column: number; value: string | number | boolean }[],
 ): Promise<void> {
   const sheetId = (await sheetIds())[sheet];
-  if (sheetId === undefined) throw new Error(`no existe la hoja ${sheet}`);
+  if (sheetId === undefined) throw new Error(`sheet ${sheet} doesn't exist`);
   const requests: sheets_v4.Schema$Request[] = [
     ...cells.map((c) => ({
       updateCells: { start: { sheetId, rowIndex: c.row, columnIndex: c.column }, rows: [{ values: [cellValue(c.value)] }], fields: "userEnteredValue" },
@@ -129,7 +129,7 @@ export async function addAndChange(
   await sheets().spreadsheets.batchUpdate({ spreadsheetId: env().GOOGLE_SHEET_ID, requestBody: { requests } }, WRITE);
 }
 
-/** Letra de columna (1 → A, 27 → AA). */
+/** Column letter (1 → A, 27 → AA). */
 export function letter(n: number): string {
   let s = "";
   for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;

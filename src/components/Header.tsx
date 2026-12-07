@@ -1,5 +1,5 @@
 "use client";
-// Barra superior, menú en pantalla completa (popover: abre y cierra aun sin JS) y botón flotante de reservas.
+// Top bar, full-screen menu (popover: opens and closes even without JS) and floating booking button.
 import { useEffect, useRef, useState } from "react";
 import { emphasis } from "@/lib/emphasis";
 import { Arch } from "./Logo";

@@ -4,13 +4,13 @@ import { site } from "@/content/site";
 import { LOCALES, OG_LOCALE, HOME_PATH, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
-/** Alternativas por idioma (hreflang) para la portada. */
+/** Per-locale alternates (hreflang) for the home page. */
 export function localeAlternates(): Record<string, string> {
   return { ...Object.fromEntries(LOCALES.map((i) => [i, HOME_PATH[i]])), "x-default": HOME_PATH.es };
 }
 
-// Metadatos por idioma: título y descripción para "restaurante El Chaltén", canonical + hreflang
-// (es, en, fr, x-default), Open Graph / X y permiso para mostrar imágenes grandes.
+// Per-locale metadata: title and description for "restaurante El Chaltén", canonical + hreflang
+// (es, en, fr, x-default), Open Graph / X and permission to show large images.
 export function buildMetadata(locale: Locale): Metadata {
   const t = (k: Parameters<typeof localize>[1]) => localize(locale, k);
   return {
@@ -54,7 +54,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-/** Página de la reserva: con datos de una persona, nunca se indexa ni se sigue. */
+/** Booking page: it has personal data, so it's never indexed or followed. */
 export function bookingMetadata(locale: Locale): Metadata {
   return { title: `${localize(locale, "rv.t")} · ${site.name}`, robots: { index: false, follow: false }, referrer: "no-referrer" };
 }

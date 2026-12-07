@@ -1,8 +1,8 @@
-// "Si una lectura de Sheets falla, se sirve el último dato cacheado" (AD-10).
-// 1) Mientras la entrada de caché siga viva, Next la sirve sin llamar a Sheets (src/adapters/sheets/cached-reads.ts).
-// 2) Si la lectura falla, se usa la última lectura buena de esta instancia.
-// 3) Sin dato previo: la lectura devuelve null en el build (página sin carta y con aviso) y en ejecución
-//    el error sigue de largo para que Next conserve la última versión generada de la página.
+// "If a Sheets read fails, the last cached data is served" (AD-10).
+// 1) While the cache entry is alive, Next serves it without calling Sheets (src/adapters/sheets/cached-reads.ts).
+// 2) If the read fails, this instance's last good read is used.
+// 3) With no previous data: the read returns null during the build (page without the menu and with a notice) and at
+//    runtime the error propagates so Next keeps the last generated version of the page.
 import { log } from "@/lib/log";
 
 const last = new Map<string, unknown>();
@@ -24,5 +24,5 @@ export function forgetFallbacks() {
   last.clear();
 }
 
-/** Marca que pone next.config.ts durante `next build`. */
+/** Flag set by next.config.ts during `next build`. */
 export const isBuildPhase = () => process.env.EL_MURO_FASE_BUILD === "1" || process.env.NEXT_PHASE === "phase-production-build";

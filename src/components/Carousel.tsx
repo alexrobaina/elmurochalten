@@ -1,6 +1,6 @@
 "use client";
-// Carrusel de postales: scroll horizontal nativo con imán (se arrastra con el dedo, el trackpad o el mouse),
-// flechas, contador y línea de avance. Sin GSAP: funciona igual con prefers-reduced-motion.
+// Postcard carousel: native horizontal scroll with snap (drag with finger, trackpad or mouse),
+// arrows, counter and progress line. No GSAP: works the same with prefers-reduced-motion.
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 
 type Props = { children: ReactNode; label: string; previous: string; next: string };
@@ -31,7 +31,7 @@ export function Carousel({ children, label, previous, next }: Props) {
     el.addEventListener("scroll", measure, { passive: true });
     addEventListener("resize", measure);
 
-    // Arrastre con mouse: se apaga el imán mientras se arrastra y vuelve al soltar.
+    // Mouse drag: snap is off while dragging and comes back on release.
     let x0 = 0;
     let s0 = 0;
     let dragging = false;
@@ -57,7 +57,7 @@ export function Carousel({ children, label, previous, next }: Props) {
       el.classList.remove("dragging");
       const destination = el.scrollLeft;
       el.style.scrollSnapType = "";
-      // Al volver el imán, el navegador acomoda la postal más cercana.
+      // When snap comes back, the browser settles on the nearest postcard.
       el.scrollLeft = destination;
     };
     const click = (e: MouseEvent) => {

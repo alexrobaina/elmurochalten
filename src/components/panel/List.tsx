@@ -1,7 +1,7 @@
 "use client";
-// Lista del día (EXPERIENCE.md): el equivalente completo del tablero, con las mismas acciones. Arriba las
-// reservas para revisar, un grupo por horario con las mesas libres al final, y abajo, plegadas, "Canceladas y
-// no vinieron" con su acción para volver atrás.
+// Day list (EXPERIENCE.md): the full equivalent of the board, with the same actions. At the top the
+// bookings to review, one group per time with the free tables at the end, and at the bottom, collapsed, "Canceladas y
+// no vinieron" with their action to undo.
 import { partySizeText, type BoardDay, type BookingItem } from "@/features/bookings/board";
 
 const listId = (prefix: string, bookingId: string) => `list-${prefix}-${bookingId}`;

@@ -1,6 +1,6 @@
-// Adaptador de Sheets con el cliente simulado.
-// Sin datos (build sin planilla ni caché): los puertos responden service_unavailable.
-// Escrituras (AD-13, AD-14): la fila se ubica por id y la columna por encabezado; sin las columnas nuevas no se agrega nada.
+// Sheets adapter with the mocked client.
+// No data (build with no spreadsheet or cache): the ports answer service_unavailable.
+// Writes (AD-13, AD-14): the row is found by id and the column by header; without the new columns nothing is added.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Booking } from "@/features/bookings/types";
 
@@ -11,12 +11,12 @@ vi.mock("./cached-reads", () => ({ readPublicSheets: async () => null, readBooki
 const { menuRepo, configRepo, schedulesRepo, bookingsRepo } = await import("./index");
 const { SHEETS } = await import("./parsers");
 
-describe("adaptador de Sheets sin datos", () => {
+describe("Sheets adapter without data", () => {
   it.each([
-    ["carta", () => menuRepo.readMenu()],
+    ["menu", () => menuRepo.readMenu()],
     ["config", () => configRepo.readConfig()],
-    ["horarios", () => schedulesRepo.readSchedules()],
-    ["reservas (para mostrar)", () => bookingsRepo.readSnapshot()],
+    ["schedules", () => schedulesRepo.readSchedules()],
+    ["bookings (for display)", () => bookingsRepo.readSnapshot()],
   ])("%s → service_unavailable", async (_, read) => {
     expect(await read()).toEqual({ ok: false, error: "service_unavailable" });
   });
@@ -44,8 +44,8 @@ beforeEach(() => {
   for (const f of Object.values(client)) f.mockReset();
 });
 
-describe("escrituras en Reservas", () => {
-  /** La lectura bajo el candado (readForWrite) que deja ubicadas las filas. */
+describe("writes to Reservas", () => {
+  /** The read under the lock (readForWrite) that locates the rows. */
   async function readUnderLock(bookings: unknown[][], closures: unknown[][] = [[...SHEETS.Bloqueos]]) {
     client.batchGet.mockResolvedValue({ Reservas: bookings, Bloqueos: closures, Horarios: [[...SHEETS.Horarios]], Mesas: [[...SHEETS.Mesas]], Config: [[...SHEETS.Config]] });
     client.sheetIds.mockResolvedValue({ Bloqueos: 7 });
@@ -53,41 +53,41 @@ describe("escrituras en Reservas", () => {
     client.batchGet.mockClear();
   }
 
-  it("actualizarReserva: ubica la fila con la lectura del candado, relee solo la celda id y escribe solo las celdas que cambian", async () => {
-    // Encabezado en otro orden y la reserva en la fila 3 de la planilla.
+  it("updateBooking: finds the row with the lock read, re-reads only the id cell and writes only the cells that change", async () => {
+    // Header in a different order and the booking on row 3 of the spreadsheet.
     const header = ["estado", "id", "nombre", "actualizado_en", "aviso_error", "telefono", "llego_en"];
-    await readUnderLock([header, ["confirmada", "OTRA", "X", "", "", "", ""], ["confirmada", booking.id, "Lucía", "", "", "+5492962123456", "2026-11-27T21:00:00Z"]]);
+    await readUnderLock([header, ["confirmada", "OTHER", "X", "", "", "", ""], ["confirmada", booking.id, "Lucía", "", "", "+5492962123456", "2026-11-27T21:00:00Z"]]);
     client.rereadCells.mockResolvedValue([booking.id]);
     client.writeCells.mockResolvedValue(undefined);
     const changes = { status: "cancelada" as const, updatedAt: "2026-11-26T10:00:00.000Z", phone: "+5492962000000", name: "=Lucía", arrivedAt: "" };
     expect(await bookingsRepo.updateBooking(booking.id, changes)).toEqual({ ok: true, data: null });
-    // Sin releer la hoja entera (fuera del presupuesto): solo la celda id de la fila 3.
+    // Without re-reading the whole sheet (over budget): only the id cell of row 3.
     expect(client.batchGet).not.toHaveBeenCalled();
     expect(client.rereadCells).toHaveBeenCalledWith("Reservas", ["B3"]);
     expect(client.writeCells).toHaveBeenCalledWith("Reservas", [
       { a1: "A3", value: "cancelada" },
       { a1: "D3", value: "2026-11-26T10:00:00.000Z" },
-      // El teléfono es estructurado (E.164): sin comilla. El nombre es texto libre: con comilla (AD-13).
+      // The phone is structured (E.164): no quote. The name is free text: quoted (AD-13).
       { a1: "F3", value: "+5492962000000" },
       { a1: "C3", value: "'=Lucía" },
       { a1: "G3", value: "" },
     ]);
   });
 
-  it("actualizarReserva: si la celda id ya no es esa reserva (alguien ordenó la hoja), no escribe", async () => {
+  it("updateBooking: if the id cell is no longer that booking (someone sorted the sheet), it doesn't write", async () => {
     await readUnderLock([["id", "estado"], [booking.id, "confirmada"]]);
-    client.rereadCells.mockResolvedValue(["OTRA"]);
+    client.rereadCells.mockResolvedValue(["OTHER"]);
     expect(await bookingsRepo.updateBooking(booking.id, { status: "cancelada" })).toEqual({ ok: false, error: "service_unavailable" });
     expect(client.writeCells).not.toHaveBeenCalled();
   });
 
-  it("actualizarReserva con un id que no está: service_unavailable, sin escribir", async () => {
-    await readUnderLock([["id", "estado"], ["OTRA", "confirmada"]]);
+  it("updateBooking with an id that isn't there: service_unavailable, no write", async () => {
+    await readUnderLock([["id", "estado"], ["OTHER", "confirmada"]]);
     expect(await bookingsRepo.updateBooking(booking.id, { status: "cancelada" })).toEqual({ ok: false, error: "service_unavailable" });
     expect(client.writeCells).not.toHaveBeenCalled();
   });
 
-  it("escribirBloqueos: agrega los tramos y anula por id en un único batchUpdate, después de releer las celdas id", async () => {
+  it("writeClosures: adds the ranges and revokes by id in a single batchUpdate, after re-reading the id cells", async () => {
     const header = [...SHEETS.Bloqueos];
     const row = (id: string) => header.map((c) => (c === "id" ? id : c === "desde" ? "2026-12-01" : c === "hasta" ? "2026-12-05" : c === "estado" ? "activo" : ""));
     await readUnderLock([[...SHEETS.Reservas]], [header, row("B0"), row("B1")]);
@@ -103,20 +103,20 @@ describe("escrituras en Reservas", () => {
     expect(cells).toEqual([{ row: 2, column: header.indexOf("estado"), value: "anulado" }]);
   });
 
-  it("leerParaEscribir devuelve las filas con problemas de todas las hojas", async () => {
+  it("readForWrite returns the problem rows of every tab", async () => {
     client.batchGet.mockResolvedValue({ Reservas: [[...SHEETS.Reservas], ["X1", "", "20:00"]], Bloqueos: [[...SHEETS.Bloqueos]], Horarios: [[...SHEETS.Horarios]], Mesas: [[...SHEETS.Mesas]], Config: [[...SHEETS.Config]] });
     client.sheetIds.mockResolvedValue({});
     const r = await bookingsRepo.readForWrite();
     expect(r.ok && r.data.problems.map((p) => [p.sheet, p.row])).toEqual([["Reservas", 2]]);
   });
 
-  it("agregarReserva sin mesa_id en el encabezado (planilla sin migrar): service_unavailable, sin agregar fila", async () => {
+  it("addBooking without mesa_id in the header (unmigrated spreadsheet): service_unavailable, no row added", async () => {
     await readUnderLock([SHEETS.Reservas.filter((c) => c !== "mesa_id")]);
     expect(await bookingsRepo.addBooking(booking)).toEqual({ ok: false, error: "service_unavailable" });
     expect(client.addRow).not.toHaveBeenCalled();
   });
 
-  it("agregarReserva con la planilla migrada: la fila en el orden real de las columnas", async () => {
+  it("addBooking with the migrated spreadsheet: the row in the real column order", async () => {
     const header = [...SHEETS.Reservas].reverse();
     await readUnderLock([header]);
     client.addRow.mockResolvedValue(undefined);

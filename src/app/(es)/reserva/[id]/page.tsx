@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { BookingFrame, BookingPage } from "@/components/BookingPage";
 import { bookingMetadata } from "@/lib/metadata";
 
-// Página de la reserva, desde el link del mail (cancelLink). El id y la firma son datos de la
-// petición: se leen dentro de <Suspense> (cacheComponents).
+// Booking page, reached from the mail link (cancelLink). The id and signature are request
+// data: they are read inside <Suspense> (cacheComponents).
 export const metadata = bookingMetadata("es");
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };

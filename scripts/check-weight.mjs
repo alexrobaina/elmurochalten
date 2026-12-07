@@ -1,8 +1,8 @@
-// Control de peso de la portada (AD-17): como mucho 2 MB transferidos en la primera carga.
-// Se mide sobre el build (.next), sin navegador, con una cota alta:
-//   HTML, CSS y JS en gzip; fuentes woff2 que nombra el CSS (todos los subsets); fotos sin loading="lazy"
-//   en su variante AVIF más ancha; y los chunks de movimiento (GSAP, Lenis) que se cargan después del contenido.
-// Uso: node scripts/check-weight.mjs   (después de npm run build)
+// Home page weight check (AD-17): at most 2 MB transferred on first load.
+// Measured on the build (.next), without a browser, as an upper bound:
+//   HTML, CSS and JS gzipped; woff2 fonts named by the CSS (all subsets); photos without loading="lazy"
+//   in their widest AVIF variant; and the motion chunks (GSAP, Lenis) loaded after the content.
+// Usage: node scripts/check-weight.mjs   (after npm run build)
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -22,14 +22,14 @@ function fileOf(url) {
 }
 
 let fail = false;
-for (const [path, file] of Object.entries(PAGES)) {
+for (const [route, file] of Object.entries(PAGES)) {
   const htmlPath = path.join(NEXT, "server/app", file);
   if (!fs.existsSync(htmlPath)) {
-    console.error(`✗ Falta ${htmlPath}. Corré npm run build primero.`);
+    console.error(`✗ ${htmlPath} is missing. Run npm run build first.`);
     process.exit(1);
   }
   const html = fs.readFileSync(htmlPath, "utf8");
-  const parts = { html: gz(Buffer.from(html)), css: 0, js: 0, sources: 0, photos: 0, motion: 0 };
+  const parts = { html: gz(Buffer.from(html)), css: 0, js: 0, fonts: 0, photos: 0, motion: 0 };
   const seen = new Set();
   const add = (type, url, compress) => {
     if (seen.has(url)) return;
@@ -43,9 +43,9 @@ for (const [path, file] of Object.entries(PAGES)) {
 
   for (const m of html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)) {
     const css = add("css", m[1], true);
-    if (css) for (const f of css.toString().matchAll(/url\(([^)]+\.woff2)\)/g)) add("fuentes", new URL(f[1].replace(/["']/g, ""), `http://x${m[1]}`).pathname, false);
+    if (css) for (const f of css.toString().matchAll(/url\(([^)]+\.woff2)\)/g)) add("fonts", new URL(f[1].replace(/["']/g, ""), `http://x${m[1]}`).pathname, false);
   }
-  for (const m of html.matchAll(/<link[^>]+href="([^"]+\.woff2)"/g)) add("fuentes", m[1], false);
+  for (const m of html.matchAll(/<link[^>]+href="([^"]+\.woff2)"/g)) add("fonts", m[1], false);
   for (const m of html.matchAll(/<script[^>]+src="([^"]+)"/g)) add("js", m[1], true);
 
   for (const m of html.matchAll(/<picture\b[\s\S]*?<\/picture>/g)) {
@@ -54,10 +54,10 @@ for (const [path, file] of Object.entries(PAGES)) {
     const avif = /<source type="image\/avif" srcSet="([^"]+)"/.exec(block)?.[1];
     const candidates = (avif ?? /src="([^"]+)"/.exec(block)?.[1] ?? "").split(",").map((c) => c.trim().split(" ")[0]).filter(Boolean);
     const largest = candidates[candidates.length - 1];
-    if (largest) add("fotos", largest, false);
+    if (largest) add("photos", largest, false);
   }
 
-  // Chunks del movimiento (import() diferido): se buscan por contenido.
+  // Motion chunks (deferred import()): found by content.
   const chunks = path.join(NEXT, "static/chunks");
   for (const f of fs.readdirSync(chunks, { recursive: true })) {
     if (!String(f).endsWith(".js")) continue;
@@ -75,6 +75,6 @@ for (const [path, file] of Object.entries(PAGES)) {
   const ok = total <= CAP;
   fail ||= !ok;
   const detail = Object.entries(parts).map(([k, v]) => `${k} ${kb(v)}`).join(" · ");
-  console.log(`${ok ? "✓" : "✗"} ${path.padEnd(4)} ${kb(total)} de ${kb(CAP)}  (${detail})`);
+  console.log(`${ok ? "✓" : "✗"} ${route.padEnd(4)} ${kb(total)} of ${kb(CAP)}  (${detail})`);
 }
 process.exit(fail ? 1 : 0);

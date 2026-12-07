@@ -1,20 +1,20 @@
-// Datos del panel: las lecturas cacheadas de AD-10 (Mesas 600 s, Reservas y Bloqueos 60 s) con las filas con
-// problemas, Horarios y Config. Lo que decide es la lectura sin caché bajo el candado (features/bookings/panel.ts).
+// Panel data: the AD-10 cached reads (Mesas 600 s, Reservas and Bloqueos 60 s) with the problem rows,
+// Horarios and Config. What decides is the uncached read under the lock (features/bookings/panel.ts).
 import { getConfig } from "@/features/config/service";
 import { DEFAULT_CONFIG, type Config } from "@/features/config/types";
 import type { Schedule } from "@/features/bookings/contract";
-import type { SnapshotPanel } from "@/features/bookings/port";
+import type { PanelSnapshot } from "@/features/bookings/port";
 import type { BookingDeps } from "@/features/bookings/service";
 import { chaltenDate, instant } from "@/lib/dates";
 import { getRepos, getBookingDeps } from "@/lib/container";
 import { env, isLocalDevMachine } from "@/lib/env";
 import { log } from "@/lib/log";
 
-export type PanelData = { snapshot: SnapshotPanel; schedules: Schedule[]; config: Config; now: Date };
+export type PanelData = { snapshot: PanelSnapshot; schedules: Schedule[]; config: Config; now: Date };
 
 /**
- * Reloj del panel. En desarrollo, PANEL_AHORA ("18:20" de hoy o un ISO) fija desde dónde corre, para probar la
- * tolerancia; avanza con el reloj real. En cualquier host se ignora.
+ * Panel clock. In development, PANEL_AHORA ("18:20" today or an ISO timestamp) sets where it starts, to test the
+ * grace period; it advances with the real clock. Ignored on any host.
  */
 export function panelNow(): Date {
   const e = env();
@@ -43,8 +43,8 @@ export async function loadPanel(): Promise<{ ok: true; data: PanelData } | { ok:
 
 export const defaultConfig = (): Config => ({ ...DEFAULT_CONFIG });
 
-/** Dependencias de las escrituras del panel: las del servicio de reservas, con el reloj del panel. */
-export async function depsPanel(): Promise<BookingDeps | null> {
+/** Dependencies of panel writes: the booking service's, with the panel clock. */
+export async function panelDeps(): Promise<BookingDeps | null> {
   try {
     const deps = await getBookingDeps();
     return deps ? { ...deps, now: panelNow } : null;

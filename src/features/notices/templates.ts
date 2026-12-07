@@ -1,6 +1,6 @@
-// Plantillas de mail por idioma (AD-6, AD-9): voseo en español, "vous" en francés, firma "El Muro".
-// Dicen lo mismo que el ticket del sitio: día, hora, personas, tolerancia y, si es compartida, la foto de la mesa.
-// Las frases que también usa el sitio salen del diccionario, así el mail y la web nunca dicen cosas distintas.
+// Mail templates per locale (AD-6, AD-9): voseo in Spanish, "vous" in French, signed "El Muro".
+// They say the same as the site's ticket: day, time, party size, grace and, if shared, the table photo.
+// Phrases the site also uses come from the dictionary, so the mail and the web never say different things.
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
 import { formatDate } from "@/lib/dates";
@@ -16,7 +16,7 @@ export type MailData = {
   partySize: number;
   grace: number;
   shared: boolean;
-  /** URL absoluta de la foto de la mesa compartida (JPEG de 600 px). */
+  /** Absolute URL of the shared table photo (600 px JPEG). */
   photo?: string;
   bookingLink: string;
   linkWhatsapp: string;
@@ -76,13 +76,13 @@ const HONEY = "#8E5226";
 
 export function template(event: NoticeEvent, d: MailData): { subject: string; html: string; text: string } {
   const T = TEXTS[d.locale];
-  // Sin la coma de es-AR ("sábado, 28 de noviembre"): igual que el ticket del sitio.
+  // Without the es-AR comma ("sábado, 28 de noviembre"): same as the site's ticket.
   const day = formatDate(d.date, INTL_LOCALE[d.locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
   const vars = { dia: day, hora: d.time, personas: partySizeText(d.partySize, d.locale), nombre: d.name, calle: site.address.street, localidad: site.address.locality };
   const t = (k: string) => fill(T[k], vars);
   const dic = (k: Parameters<typeof localize>[1]) => localize(d.locale, k, { tolerancia_min: d.grace });
 
-  // La modificación tiene el mismo formato que la confirmación (tolerancia, compartida, cómo llegar, cancelar).
+  // A modification has the same format as a confirmation (grace, shared, directions, cancel).
   const withDetail = event !== "cancelacion";
   const subject = t(event === "confirmacion" ? "asuntoConfirmacion" : event === "modificacion" ? "asuntoModificacion" : "asuntoCancelacion");
   const main = t(event);

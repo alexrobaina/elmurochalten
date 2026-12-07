@@ -1,5 +1,5 @@
-// `npm run sheet-template -- --migrate`: genera migrate-spreadsheet.gs con las hojas y claves actuales, y migrateSpreadsheet
-// corre sobre una planilla falsa: suma lo que falta, no toca filas, avisa las claves viejas y es idempotente.
+// `npm run sheet-template -- --migrate`: generates migrate-spreadsheet.gs with the current tabs and keys, and migrateSpreadsheet
+// runs on a fake spreadsheet: adds what's missing, doesn't touch rows, reports old keys and is idempotent.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -33,8 +33,8 @@ function fakeSpreadsheet(sheetData: Record<string, { values: Cell[][]; maxRows?:
       protect: () => chainable(),
       autoResizeColumns: () => {},
       getRange(r: number, c: number, nr = 1, nc = 1) {
-        if (nr < 1 || nc < 1) throw new Error(`rango vacío (${r},${c},${nr},${nc})`);
-        if (r + nr - 1 > max) throw new Error("rango fuera de la hoja");
+        if (nr < 1 || nc < 1) throw new Error(`empty range (${r},${c},${nr},${nc})`);
+        if (r + nr - 1 > max) throw new Error("range outside the sheet");
         const range = {
           getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => cells[r - 1 + i]?.[c - 1 + j] ?? "")),
           setValues: (v: Cell[][]) => {
@@ -69,20 +69,20 @@ function fakeSpreadsheet(sheetData: Record<string, { values: Cell[][]; maxRows?:
 }
 
 describe("migrate-spreadsheet.gs", () => {
-  it("existe migrateSpreadsheet y lleva las hojas y claves actuales", () => {
+  it("defines migrateSpreadsheet and carries the current tabs and keys", () => {
     expect(code).toContain("function migrateSpreadsheet()");
     expect(code).toContain(`const SHEETS = ${JSON.stringify(SHEETS)};`);
     expect(code).toContain(`const CONFIG_KEYS = ${JSON.stringify(CONFIG_KEYS)};`);
   });
 
-  it("migra una planilla vieja sin tocar filas, avisa las claves viejas y la segunda vez no cambia nada", () => {
+  it("migrates an old spreadsheet without touching rows, reports old keys and changes nothing the second time", () => {
     const oldBookings = SHEETS.Reservas.filter((c) => !["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"].includes(c));
     const row = oldBookings.map((c) => (c === "id" ? "R1" : c === "estado" ? "confirmada" : "x"));
     const p = fakeSpreadsheet({
       Secciones: { values: [[...SHEETS.Secciones]] },
       Carta: { values: [[...SHEETS.Carta]] },
       Horarios: { values: [[...SHEETS.Horarios]] },
-      // Solo el encabezado (getMaxRows() = 1) y le falta una columna.
+      // Header only (getMaxRows() = 1) and missing one column.
       Bloqueos: { values: [SHEETS.Bloqueos.slice(0, -1)], maxRows: 1 },
       Reservas: { values: [oldBookings, row] },
       Config: { values: [["clave", "valor"], ["capacidad_salon", ""], ["duracion_mesa_min", 105], ["max_personas_reserva", 8]] },

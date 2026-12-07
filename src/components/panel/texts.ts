@@ -1,5 +1,5 @@
-// Textos del panel (solo español, AD-8) que dependen de un resultado: errores, fechas cortas y nombres de días.
-// Los de EXPERIENCE.md, tal cual. Sin nada de servidor: lo usan los componentes cliente.
+// Panel texts (Spanish only, AD-8) that depend on a result: errors, short dates and day names.
+// Taken verbatim from EXPERIENCE.md. Nothing server-side: client components use it.
 import type { ActionErrorCode } from "@/app/(panel)/panel/actions";
 import type { PanelErrorDetail } from "@/features/bookings/table-choice";
 import { shortTime, tablesText } from "@/features/bookings/board";
@@ -19,7 +19,7 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const longDate = (date: string) => capitalize(formatDate(date, "es-AR", { weekday: "long", day: "numeric", month: "long" }).replace(",", ""));
 /** "viernes 27 de noviembre". */
 export const longDateLowercase = (date: string) => formatDate(date, "es-AR", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-/** "hoy", "mañana", "ayer" o "sáb 28/11". */
+/** "hoy", "mañana", "ayer" or "sáb 28/11". */
 export function relativeDay(date: string, today: string): string {
   if (date === today) return "hoy";
   if (date === addDays(today, 1)) return "mañana";
@@ -53,8 +53,8 @@ export function fieldsSummary(fields: string[]): string {
 }
 
 /**
- * El error de una acción, escrito. `contexto` cambia la frase de "sin mesa": en Nueva se eligen mesas y se fuerza;
- * en Editar se elige otra mesa; al deshacer, "No pudimos deshacer…".
+ * An action's error, in words. `context` changes the "no table" sentence: in New you pick tables and force;
+ * in Edit you pick another table; on undo, "No pudimos deshacer…".
  */
 export function errorText(error: ActionErrorCode, d: PanelErrorDetail = {}, context: "new" | "edit" | "undo" | "other" = "other"): string {
   const time = d.time ? shortTime(d.time) : "esa hora";

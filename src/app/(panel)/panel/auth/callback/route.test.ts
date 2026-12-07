@@ -1,4 +1,4 @@
-// Vuelta del login de Google (AD-8): state, intercambio del código, lista de mails y cookie de sesión.
+// Google login callback (AD-8): state, code exchange, mail allowlist and session cookie.
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, ok } from "@/lib/result";
@@ -6,7 +6,7 @@ import { fail, ok } from "@/lib/result";
 const status = vi.hoisted(() => {
   process.env.PANEL_SECRET = "p".repeat(32);
   process.env.GOOGLE_OAUTH_CLIENT_ID = "cid.apps.googleusercontent.com";
-  process.env.GOOGLE_OAUTH_CLIENT_SECRET = "secreto";
+  process.env.GOOGLE_OAUTH_CLIENT_SECRET = "secret";
   return { cookies: new Map<string, string>(), emails: "virginia@elmuro.test", configDown: false };
 });
 
@@ -44,8 +44,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("callback de Google", () => {
-  it("state que no coincide: a Entrar con error=google, sin cookie de sesión", async () => {
+describe("Google callback", () => {
+  it("state mismatch: to Entrar with error=google, no session cookie", async () => {
     withAttempt();
     google("virginia@elmuro.test");
     const r = await call("code=c&state=otro");
@@ -54,7 +54,7 @@ describe("callback de Google", () => {
     expect(status.cookies.has(LOGIN_STATE)).toBe(false);
   });
 
-  it("mail fuera de la lista: error=acceso, sin cookie de sesión", async () => {
+  it("mail not on the allowlist: error=acceso, no session cookie", async () => {
     withAttempt();
     google("intruso@gmail.com");
     const r = await call("code=c&state=st");
@@ -62,7 +62,7 @@ describe("callback de Google", () => {
     expect(status.cookies.has(SESSION)).toBe(false);
   });
 
-  it("Config caída: error=config, sin cookie de sesión", async () => {
+  it("Config down: error=config, no session cookie", async () => {
     withAttempt();
     google("virginia@elmuro.test");
     status.configDown = true;
@@ -71,7 +71,7 @@ describe("callback de Google", () => {
     expect(status.cookies.has(SESSION)).toBe(false);
   });
 
-  it("callback bueno: vuelve a la pantalla pedida con la cookie de sesión y borra la temporal", async () => {
+  it("good callback: back to the requested screen with the session cookie, temporary cookie deleted", async () => {
     withAttempt("/panel/semana");
     google("Virginia@ElMuro.test");
     const r = await call("code=c&state=st");

@@ -1,5 +1,5 @@
-// Datos estructurados (schema.org, JSON-LD): Restaurant con su carta (hasMenu).
-// Todo sale de los mismos datos que se ven en la página: carta de la planilla y Config.
+// Structured data (schema.org, JSON-LD): Restaurant with its menu (hasMenu).
+// Everything comes from the same data shown on the page: the spreadsheet menu and Config.
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
 import type { SiteData } from "./site-data";
@@ -31,8 +31,8 @@ export function structuredData(locale: Locale, data: SiteData) {
       addressCountry: site.address.country,
     },
     geo: { "@type": "GeoCoordinates", latitude: site.coordinates.lat, longitude: site.coordinates.lng },
-    // Sin openingHoursSpecification hasta tener el horario real de El Muro: los horarios de llegada de la
-    // hoja Horarios son solo de la cena y harían figurar el local cerrado de día (foodtruck y almuerzo).
+    // No openingHoursSpecification until El Muro's real hours are known: the arrival times in the
+    // Horarios tab are dinner-only and would list the place as closed during the day (food truck and lunch).
     ...(config.whatsapp ? { telephone: `+${config.whatsapp}` } : {}),
     ...(config.mail_restaurante ? { email: config.mail_restaurante } : {}),
     ...(config.instagram ? { sameAs: [config.instagram] } : {}),

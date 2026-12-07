@@ -3,27 +3,27 @@ import { BOOKING_ERROR_CODES, adjustAvailability, isPast, dayStatus, arrivalTime
 import { DEFAULT_CONFIG } from "@/features/config/types";
 
 const config = { ...DEFAULT_CONFIG };
-// Miércoles 25/11/2026, 18:00 en El Chaltén (21:00 UTC).
+// Wednesday 25/11/2026, 18:00 in El Chaltén (21:00 UTC).
 const now = new Date("2026-11-25T21:00:00Z");
 const h = (time: string, status: AvailabilitySlot["status"]): AvailabilitySlot => ({ time, status, shared: status === "shared" });
 
-describe("ventana del widget", () => {
-  it("de hoy + minutos_anticipacion_min a hoy + dias_reserva_max", () => {
+describe("widget booking window", () => {
+  it("from today + minutos_anticipacion_min to today + dias_reserva_max", () => {
     expect(bookingWindow(now, config)).toEqual({ from: "2026-11-25", to: "2026-12-25" });
   });
 
-  it("si la anticipación pasa la medianoche, arranca mañana", () => {
-    const late = new Date("2026-11-26T02:30:00Z"); // 23:30 en El Chaltén
+  it("if the lead time crosses midnight, starts tomorrow", () => {
+    const late = new Date("2026-11-26T02:30:00Z"); // 23:30 in El Chaltén
     expect(bookingWindow(late, config).from).toBe("2026-11-26");
   });
 
-  it("usa la hora de El Chaltén, no la UTC", () => {
-    // 01:00 UTC del 26 son las 22:00 del 25 en El Chaltén.
+  it("uses El Chaltén time, not UTC", () => {
+    // 01:00 UTC on the 26th is 22:00 on the 25th in El Chaltén.
     const v = bookingWindow(new Date("2026-11-26T01:00:00Z"), { ...config, minutos_anticipacion_min: 0 });
     expect(v.from).toBe("2026-11-25");
   });
 
-  it("horas activas del día, ordenadas y sin repetir", () => {
+  it("active times of the day, sorted and deduplicated", () => {
     const schedules: Schedule[] = [
       { weekday: 1, time: "20:00", active: true },
       { weekday: 1, time: "18:00", active: true },
@@ -34,30 +34,30 @@ describe("ventana del widget", () => {
     expect(arrivalTimes(schedules, 1)).toEqual(["18:00", "20:00"]);
   });
 
-  it("una hora dentro de la anticipación ya pasó para la web", () => {
+  it("a time within the lead time is already past for the web", () => {
     // 18:00 + 120 min = 20:00
     expect(isPast("2026-11-25", "19:00", now, config)).toBe(true);
     expect(isPast("2026-11-25", "20:00", now, config)).toBe(false);
   });
 });
 
-describe("estado del día", () => {
-  it("libre si alguna hora está libre; compartida si solo queda compartida", () => {
+describe("day status", () => {
+  it("free if any time is free; shared if only shared is left", () => {
     expect(dayStatus([h("18:00", "full"), h("19:00", "free")])).toBe("free");
     expect(dayStatus([h("18:00", "shared"), h("19:00", "full")])).toBe("shared");
   });
-  it("completo, cerrado y not_open", () => {
+  it("full, closed and not_open", () => {
     expect(dayStatus([h("18:00", "full"), h("19:00", "blocked")])).toBe("full");
     expect(dayStatus([h("18:00", "blocked"), h("19:00", "blocked")])).toBe("closed");
     expect(dayStatus([h("18:00", "past"), h("19:00", "blocked")])).toBe("closed");
     expect(dayStatus([])).toBe("not_open");
   });
-  it("con todas las horas pasadas, el día sale de la tira", () => {
+  it("with every time past, the day leaves the strip", () => {
     expect(dayStatus([h("18:00", "past"), h("19:00", "past")])).toBeNull();
   });
 });
 
-describe("ajustarVentana (reloj del navegador)", () => {
+describe("adjustAvailability (browser clock)", () => {
   const v = {
     largeGroup: false,
     days: [
@@ -67,21 +67,21 @@ describe("ajustarVentana (reloj del navegador)", () => {
     ],
   };
 
-  it("saca los días que ya pasaron y marca las horas dentro de la anticipación", () => {
+  it("drops past days and marks times within the lead time", () => {
     const r = adjustAvailability(v, now, config);
     expect(r.days.map((d) => d.date)).toEqual(["2026-11-25", "2026-11-26"]);
     expect(r.days[0].times.map((x) => x.status)).toEqual(["past", "past", "free"]);
     expect(r.days[0].status).toBe("free");
   });
 
-  it("un día que se quedó sin horas reservables sale de la tira", () => {
+  it("a day left with no bookable times leaves the strip", () => {
     const late = new Date("2026-11-25T22:30:00Z"); // 19:30
     expect(adjustAvailability(v, late, config).days.map((d) => d.date)).toEqual(["2026-11-26"]);
   });
 });
 
-describe("códigos de error", () => {
-  it("son los de AD-15", () => {
+describe("error codes", () => {
+  it("are the ones from AD-15", () => {
     expect(BOOKING_ERROR_CODES).toEqual(["no_availability", "shared_only", "outside_window", "large_group", "invalid_data", "busy_retry", "service_unavailable"]);
   });
 });

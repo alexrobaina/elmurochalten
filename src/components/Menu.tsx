@@ -10,7 +10,7 @@ import { ActiveMenuIndex } from "./ActiveMenuIndex";
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 export function Menu({ locale, t, sections }: { locale: Locale; t: T; sections: MenuSectionView[] | null }) {
-  // Las miniaturas no llevan la marca una por una (AD-11): se avisa en la nota de la carta.
+  // Thumbnails don't carry the mark one by one (AD-11): it's stated in the menu note.
   const withReferencePhotos = hasReferencePhotos((sections ?? []).flatMap((s) => s.dishes.map((p) => p.photo)).filter(isImageKey));
   return (
     <section className="menu on-paper" id="carta">
@@ -73,7 +73,7 @@ export function Menu({ locale, t, sections }: { locale: Locale; t: T; sections: 
         </p>
       </div>
       <div className="peek" id="peek" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element -- la vista previa la completa Movimiento */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- the preview is filled in by Motion */}
         <img id="peekImg" alt="" />
         <span className="ref" id="peekRef" hidden>
           {t("ref")}

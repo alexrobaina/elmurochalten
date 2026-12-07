@@ -1,6 +1,6 @@
-// Toda conversión de fechas y horas pasa por acá (ver arquitectura, "Fechas y horas").
-// `fecha` YYYY-MM-DD y `hora` HH:mm, siempre en hora de El Chaltén.
-// America/Argentina/Rio_Gallegos es UTC−3 todo el año, sin horario de verano (AD-7).
+// Every date and time conversion goes through here (see architecture, "Fechas y horas").
+// `date` YYYY-MM-DD and `time` HH:mm, always in El Chaltén time.
+// America/Argentina/Rio_Gallegos is UTC−3 all year round, with no daylight saving time (AD-7).
 export const TIME_ZONE = "America/Argentina/Rio_Gallegos";
 const UTC_OFFSET = "-03:00";
 
@@ -30,12 +30,12 @@ function chaltenParts(instant: Date) {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
-/** Fecha (YYYY-MM-DD) de El Chaltén en ese instante. */
+/** El Chaltén date (YYYY-MM-DD) at that instant. */
 export const chaltenDate = (instant: Date) => chaltenParts(instant).date;
-/** Hora (HH:mm) de El Chaltén en ese instante. */
+/** El Chaltén time (HH:mm) at that instant. */
 export const chaltenTime = (instant: Date) => chaltenParts(instant).time;
 
-/** Instante de una fecha y hora de El Chaltén. */
+/** Instant of an El Chaltén date and time. */
 export function instant(date: string, time = "00:00"): Date {
   return new Date(`${date}T${time}:00${UTC_OFFSET}`);
 }
@@ -50,20 +50,20 @@ export function addMinutes(t: Date, minutes: number): Date {
   return new Date(t.getTime() + minutes * 60_000);
 }
 
-/** 1 = lunes … 7 = domingo. */
+/** 1 = Monday … 7 = Sunday. */
 export function weekday(date: string): number {
   const d = new Date(`${date}T12:00:00Z`).getUTCDay();
   return d === 0 ? 7 : d;
 }
 
-/** Fechas de `desde` a `hasta`, inclusive. */
+/** Dates from `from` to `to`, inclusive. */
 export function dateRange(from: string, to: string): string[] {
   const output: string[] = [];
   for (let f = from; f <= to && output.length < 400; f = addDays(f, 1)) output.push(f);
   return output;
 }
 
-/** Valor de hora que Sheets devuelve como fracción del día (0.8125 = 19:30) a HH:mm. */
+/** Time value that Sheets returns as a fraction of the day (0.8125 = 19:30) to HH:mm. */
 export function fractionToTime(fraction: number): string | null {
   if (!(fraction >= 0 && fraction < 1)) return null;
   const minutes = Math.round(fraction * 24 * 60);
@@ -71,7 +71,7 @@ export function fractionToTime(fraction: number): string | null {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** Formato visible de una fecha en el idioma pedido (sin depender de la zona del navegador). */
+/** Display format of a date in the requested locale (independent of the browser's time zone). */
 export function formatDate(date: string, intlLocale: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(intlLocale, { ...options, timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
 }

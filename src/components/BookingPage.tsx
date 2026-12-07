@@ -1,6 +1,6 @@
-// Página de la reserva (AD-5, EXPERIENCE.md · Página de la reserva): se abre desde el link del mail, en el
-// idioma de la reserva. El GET solo muestra; cancela únicamente el POST del botón "Cancelar reserva".
-// Cinco estados: vigente, ya cancelada, ya pasó, link inválido y error de servicio. Nunca el número de mesa.
+// Booking page (AD-5, EXPERIENCE.md · Página de la reserva): opened from the link in the mail, in the
+// booking's locale. GET only displays; only the POST from the "Cancelar reserva" button cancels.
+// Five states: active, already cancelled, already past, invalid link and service error. Never the table number.
 import { connection } from "next/server";
 import { translator, type T } from "@/content/dictionaries";
 import { tablePhotoUrl } from "@/content/images";
@@ -18,7 +18,7 @@ import { log } from "@/lib/log";
 import { CancelBooking } from "./CancelBooking";
 import { Arch } from "./Logo";
 
-/** El marco de la página: también es el fallback mientras llega la reserva. */
+/** The page frame: also the fallback while the booking loads. */
 export function BookingFrame({ locale, children }: { locale: Locale; children?: React.ReactNode }) {
   const t = translator(locale);
   return (
@@ -71,8 +71,8 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
     error: t("rv.error"),
     other: t("rv.otra"),
   };
-  // Siempre el mismo componente en el mismo lugar: después del POST la página se vuelve a generar (la reserva ya
-  // figura cancelada) y el estado de la acción se conserva para decir "Cancelamos tu reserva".
+  // Always the same component in the same place: after the POST the page is regenerated (the booking now shows
+  // as cancelled) and the action state is kept to say "Cancelamos tu reserva".
   const card = (content: React.ReactNode, actions?: React.ReactNode) => (
     <BookingFrame locale={locale}>
       <CancelBooking action={cancel} id={id} signature={signature} texts={texts} otherHref={`${HOME_PATH[locale]}#reservar`} current={view.status === "active"} actions={actions}>
@@ -119,7 +119,7 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
       <p className="t-tol">{t("t.tolerancia", { tolerancia_min: config.tolerancia_min })}</p>
       {r.shared && (
         <div className="t-shared">
-          {/* eslint-disable-next-line @next/next/no-img-element -- la foto ya está optimizada (scripts/optimize-images.mjs) */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- the photo is already optimised (scripts/optimize-images.mjs) */}
           {photo ? <img src={photo} alt="" width={84} height={63} /> : null}
           <span>{t("t.compartida")}</span>
         </div>

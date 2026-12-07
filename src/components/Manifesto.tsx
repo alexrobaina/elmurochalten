@@ -5,9 +5,9 @@ import type { Locale } from "@/lib/i18n";
 import { Photo } from "./Photo";
 import { Arch } from "./Logo";
 
-// "La casa": la historia de El Muro contada como una carta de la casa, no como un párrafo gigante.
-// A la izquierda, la foto del asador en el patio (horizontal, entera) con el arco del logo detrás
-// (salvia y azul petróleo, sus colores); a la derecha, la frase como titular, la bajada y la firma.
+// "La casa": El Muro's story told as a letter from the house, not as one giant paragraph.
+// On the left, the photo of the grill in the yard (landscape, uncropped) with the logo's arch behind it
+// (sage and petrol blue, its colours); on the right, the quote as a headline, the standfirst and the signature.
 export function Manifesto({ locale, t }: { locale: Locale; t: T }) {
   return (
     <section className="manifesto" id="story" aria-labelledby="house-title">

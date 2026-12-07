@@ -1,7 +1,7 @@
 "use client";
-// Hoy (EXPERIENCE.md, Flujo 3): selector de día, resumen, tablero o lista (recordado en el dispositivo; por
-// debajo de 360 px, la lista) y la hoja de la reserva tocada. La hoja guarda una copia de la reserva al abrirse:
-// el refresco no cambia su contenido mientras está abierta.
+// Today (EXPERIENCE.md, Flujo 3): day picker, summary, board or list (remembered on the device; below
+// 360 px, the list) and the sheet of the tapped booking. The sheet keeps a copy of the booking when it opens:
+// the refresh doesn't change its content while it's open.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { BoardDay, BookingItem } from "@/features/bookings/board";
@@ -33,7 +33,7 @@ export function TodayScreen({
     try {
       saved = localStorage.getItem(MODE_KEY);
     } catch {}
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- preferencia del dispositivo, después de hidratar
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- device preference, after hydration
     if (saved === "tablero" || saved === "lista") setMode(saved);
   }, []);
 

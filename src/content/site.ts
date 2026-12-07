@@ -1,5 +1,5 @@
-// Solo lo que no cambia (AD-16): nombre, dirección y coordenadas.
-// Teléfono, WhatsApp, Instagram, horarios y plato destacado van en la hoja Config.
+// Only what doesn't change (AD-16): name, address and coordinates.
+// Phone, WhatsApp, Instagram, schedules and the signature dish live in the Config sheet.
 export const site = {
   name: "El Muro",
   longName: "El Muro · Fonda Gourmet",
@@ -10,18 +10,18 @@ export const site = {
     postalCode: "9301",
     country: "AR",
   },
-  // Aproximadas (centro de El Chaltén sobre la San Martín). Verificar con El Muro antes del lanzamiento.
+  // Approximate (central El Chaltén, on San Martín). Check with El Muro before launch.
   coordinates: { lat: -49.3311, lng: -72.8862 },
   openedIn: 2001,
 } as const;
 
 /**
- * Temporadas que lleva cocinando El Muro, calculadas al compilar desde `site.desde` (next.config.ts las fija en
- * EL_MURO_TEMPORADAS): cada build y cada regeneración de la temporada siguiente las actualiza solas.
+ * Seasons El Muro has been cooking, computed at build time from `site.openedIn` (next.config.ts sets them in
+ * EL_MURO_TEMPORADAS): every build and every regeneration in the following season updates them on its own.
  */
 export const seasons: number = Number(process.env.EL_MURO_TEMPORADAS) || new Date().getFullYear() - site.openedIn;
 
-/** Google Maps con la dirección de El Muro (pie, ticket y mails). */
+/** Google Maps link to El Muro's address (footer, ticket and mails). */
 export const mapLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
   `${site.name}, ${site.address.street}, ${site.address.locality}`,
 )}&center=${site.coordinates.lat},${site.coordinates.lng}`;

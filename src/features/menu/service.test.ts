@@ -29,58 +29,58 @@ const menu: RawMenu = {
   ],
 };
 
-describe("carta", () => {
-  it("ordena secciones y platos, y oculta lo no visible", () => {
+describe("menu", () => {
+  it("sorts sections and dishes, and hides what is not visible", () => {
     const view = buildMenu(menu, "es");
     expect(view.map((s) => s.id)).toEqual(["v", "s"]);
     expect(view[1].dishes.map((p) => p.id)).toEqual(["trucha", "lomo"]);
   });
 
-  it("traducción faltante: en /fr se muestra el nombre en español", () => {
+  it("missing translation: /fr shows the Spanish name", () => {
     const view = buildMenu(menu, "fr");
     expect(view[1].name).toBe("Principales");
     expect(view[1].dishes.find((p) => p.id === "lomo")?.name).toBe("Lomo");
     expect(view[1].dishes.find((p) => p.id === "trucha")?.name).toBe("Truite");
   });
 
-  it("debajo del nombre: los otros idiomas, o el español", () => {
+  it("below the name: the other locales, or Spanish", () => {
     const [, s] = buildMenu(menu, "es");
     expect(s.dishes[0].subtitle).toBe("Trout · Truite");
     expect(buildMenu(menu, "en")[1].dishes[0].subtitle).toBe("Trucha");
   });
 
-  it("descarta fotos que no están en el manifiesto", () => {
+  it("drops photos that are not in the manifest", () => {
     const view = buildMenu(menu, "es");
     expect(view[1].dishes[0].photo).toBeUndefined();
     expect(view[0].dishes[0].photo).toBe("locro");
     expect(view[0].veggie).toBe(true);
   });
 
-  it("no muestra fotos de referencia en la carta", () => {
+  it("does not show reference photos in the menu", () => {
     const withReference: RawMenu = { ...menu, dishes: menu.dishes.map((p) => (p.id === "guiso" ? { ...p, photo: "lentejas" } : p)) };
     expect(buildMenu(withReference, "es")[0].dishes[0].photo).toBeUndefined();
   });
 
-  it("plato destacado por id, solo si está visible", () => {
+  it("featured dish by id, only if visible", () => {
     expect(featuredDish(menu, "trucha", "en")?.name).toBe("Trout");
     expect(featuredDish(menu, "oculto", "es")).toBeNull();
     expect(featuredDish(menu, "", "es")).toBeNull();
   });
 
-  it("plato destacado: no si su sección está oculta o no existe", () => {
+  it("featured dish: not if its section is hidden or missing", () => {
     expect(featuredDish(menu, "huerfano", "es")).toBeNull();
     const noSection = { ...menu, dishes: [...menu.dishes, dish({ id: "perdido", sectionId: "no-existe" })] };
     expect(featuredDish(noSection, "perdido", "es")).toBeNull();
   });
 
-  it("Sheets caído: getCarta devuelve service_unavailable", async () => {
+  it("Sheets down: getMenu returns service_unavailable", async () => {
     const r = await getMenu({ readMenu: async () => fail("service_unavailable" as const) }, "es");
     expect(r).toEqual({ ok: false, error: "service_unavailable" });
   });
 
-  it("datos locales: en /fr los nombres están en francés y los precios coinciden con el PDF", async () => {
+  it("local data: /fr names are in French and prices match the PDF", async () => {
     const r = await getMenu(menuRepo, "fr");
-    if (!r.ok) throw new Error("sin carta");
+    if (!r.ok) throw new Error("no menu");
     const dishes = Object.fromEntries(r.data.flatMap((s) => s.dishes).map((p) => [p.id, p]));
     expect(dishes["cordero-patagonico"]).toMatchObject({ name: "Agneau de Patagonie grillé", price: 70000 });
     expect(dishes["goulash-de-cordero"]).toMatchObject({ name: "Goulasch d’agneau", price: 40000 });

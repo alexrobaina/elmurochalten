@@ -1,5 +1,5 @@
-// Server actions del panel (AD-8): verifican la sesión y la lista de mails en cada pedido, antes de escribir.
-// Con DATA_SOURCE=local: planilla en memoria y candado en memoria; cookies() y next/cache simulados.
+// Panel server actions (AD-8): they check the session and the mail allowlist on every request, before writing.
+// With DATA_SOURCE=local: in-memory spreadsheet and in-memory lock; cookies() and next/cache mocked.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, ok } from "@/lib/result";
 
@@ -52,7 +52,7 @@ const signIn = (email: string) => status.cookies.set(COOKIE, signSession(newSess
 const today = booking({ date: chaltenDate(new Date()), time: "18:00", tableId: "1" });
 const arrivedAt = async () => {
   const r = await bookingsRepo.readForWrite();
-  return r.ok ? r.data.bookings.find((x) => x.id === today.id)?.arrivedAt : "sin lectura";
+  return r.ok ? r.data.bookings.find((x) => x.id === today.id)?.arrivedAt : "no read";
 };
 
 beforeEach(() => {
@@ -64,28 +64,28 @@ beforeEach(() => {
   resetLocal({ Reservas: [[...SHEETS.Reservas], SHEETS.Reservas.map((c) => bookingToCells(today)[c])] });
 });
 
-describe("acciones del panel", () => {
-  it("sin cookie: session_expired y no escribe", async () => {
+describe("panel actions", () => {
+  it("no cookie: session_expired and no write", async () => {
     expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "session_expired" });
     expect(status.writes).toBe(0);
     expect(await arrivedAt()).toBeUndefined();
   });
 
-  it("cookie válida de un mail que ya no está en panel_emails: session_expired y no escribe", async () => {
+  it("valid cookie for a mail no longer in panel_emails: session_expired and no write", async () => {
     signIn("virginia@elmuro.test");
     status.emails = "otra@elmuro.test";
     expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "session_expired" });
     expect(status.writes).toBe(0);
   });
 
-  it("Config caída: service_unavailable (banda de error, no 'sin acceso') y no escribe", async () => {
+  it("Config down: service_unavailable (error band, not 'no access') and no write", async () => {
     signIn("virginia@elmuro.test");
     status.configDown = true;
     expect(await arrivalAction(today.id, false)).toEqual({ ok: false, error: "service_unavailable" });
     expect(status.writes).toBe(0);
   });
 
-  it("mail de la lista (sin importar mayúsculas): escribe y vence sheet:bookings y sheet:closures", async () => {
+  it("allowlisted mail (case-insensitive): writes and expires sheet:bookings and sheet:closures", async () => {
     signIn("Virginia@ElMuro.test");
     const r = await arrivalAction(today.id, false);
     expect(r.ok).toBe(true);
@@ -94,7 +94,7 @@ describe("acciones del panel", () => {
     expect(cache.updateTag).toHaveBeenCalledWith("sheet:closures");
   });
 
-  it("valores raros del navegador: invalid_data sin romper", async () => {
+  it("odd values from the browser: invalid_data without crashing", async () => {
     signIn("virginia@elmuro.test");
     expect(await arrivalAction("x".repeat(65), false)).toEqual({ ok: false, error: "invalid_data" });
     expect(await arrivalAction(today.id, "si" as unknown as boolean)).toEqual({ ok: false, error: "invalid_data" });

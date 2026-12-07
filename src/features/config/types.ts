@@ -1,4 +1,4 @@
-// Registro de configuración (AD-16): las únicas claves válidas de la hoja Config.
+// Configuration registry (AD-16): the only valid keys of the Config sheet.
 export const CONFIG_KEYS = [
   "max_personas_reserva",
   "tolerancia_min",
@@ -19,16 +19,16 @@ export type ConfigKey = (typeof CONFIG_KEYS)[number];
 export type ConfigRow = { clave: string; valor: string };
 
 export type Config = {
-  /** Más personas → WhatsApp. Coincide con la mesa web más grande (AD-4). */
+  /** Larger parties → WhatsApp. Matches the largest web-bookable table (AD-4). */
   max_personas_reserva: number;
-  /** Minutos que se guarda la mesa después de la hora (AD-5, AD-6). */
+  /** Minutes the table is held after the booking time (AD-5, AD-6). */
   tolerancia_min: number;
   dias_reserva_max: number;
   minutos_anticipacion_min: number;
   mail_restaurante: string;
-  /** Solo dígitos, con código de país (para wa.me). Vacío si no está cargado. */
+  /** Digits only, with country code (for wa.me). Empty if not set. */
   whatsapp: string;
-  /** URL completa del perfil. Vacío si no está cargado. */
+  /** Full profile URL. Empty if not set. */
   instagram: string;
   horario_atencion_es: string;
   horario_atencion_en: string;

@@ -1,8 +1,8 @@
-// Genera las fotos del sitio en AVIF + WebP en varios anchos, más un placeholder difuso (AD-17)
-// y un JPEG de 600 px para los mails (AD-6).
-// Uso: npm run images   (lee fotos/*.jpg, escribe public/img y src/content/images.generated.json)
-// Las variantes al día no se vuelven a generar: solo las que faltan o son más viejas que su original
-// (por ejemplo, cuando la sesión real reemplaza una foto con el mismo nombre). Corre antes de cada build.
+// Generates the site photos as AVIF + WebP in several widths, plus a blurred placeholder (AD-17)
+// and a 600 px JPEG for emails (AD-6).
+// Usage: npm run images   (reads fotos/*.jpg, writes public/img and src/content/images.generated.json)
+// Up-to-date variants aren't regenerated: only missing ones or ones older than their original
+// (for example, when the real shoot replaces a photo with the same name). Runs before every build.
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -13,7 +13,7 @@ const JSON_OUT = path.resolve("src/content/images.generated.json");
 const WIDTHS = [480, 800, 1200, 1600];
 const MAX = 1600;
 
-/** Hay que (re)generar `salida` si no existe o si el original es más nuevo. */
+/** `output` must be (re)generated if it doesn't exist or the original is newer. */
 const old = (output, original) => !fs.existsSync(output) || fs.statSync(output).mtimeMs < fs.statSync(original).mtimeMs;
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -34,7 +34,7 @@ for (const fileName of fileNames) {
     if (old(`${base}.avif`, file)) await resized().avif({ quality: 50, effort: 6, chromaSubsampling: "4:2:0" }).toFile(`${base}.avif`);
     if (old(`${base}.webp`, file)) await resized().webp({ quality: 72, smartSubsample: true, effort: 6 }).toFile(`${base}.webp`);
   }
-  // JPEG de 600 px para los mails (AD-6: la foto de la mesa compartida va con URL absoluta).
+  // 600 px JPEG for emails (AD-6: the shared table photo goes with an absolute URL).
   const jpg = path.join(OUT, `${id}-600.jpg`);
   if (old(jpg, file)) await sharp(file).rotate().resize(Math.min(600, width)).jpeg({ quality: 78, mozjpeg: true }).toFile(jpg);
   const blur = await sharp(file).rotate().resize(24).blur(1.2).webp({ quality: 40 }).toBuffer();
@@ -44,7 +44,7 @@ for (const fileName of fileNames) {
 
 fs.writeFileSync(JSON_OUT, JSON.stringify(manifest, null, 2) + "\n");
 
-// Imagen para compartir (Open Graph), 1200 × 630, con la foto del salón (de El Muro).
+// Share image (Open Graph), 1200 × 630, with the dining room photo (El Muro's own).
 const og = path.resolve("public/og.jpg");
 if (old(og, path.join(SRC, "salon.jpg"))) {
   const layer = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">

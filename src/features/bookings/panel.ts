@@ -1,6 +1,6 @@
-// Escrituras del panel del equipo en Reservas y Bloqueos (AD-3, AD-5, AD-19, AD-20). Todas toman el mismo candado
-// que la web (lock.ts), leen sin caché, validan con las mismas funciones de cupo (tables.ts, AD-4), escriben
-// solo las celdas que cambian (AD-14) y mandan los avisos después de soltar el candado (AD-6).
+// The team panel's writes to Reservas and Bloqueos (AD-3, AD-5, AD-19, AD-20). All take the same lock
+// as the web (lock.ts), read uncached, validate with the same availability functions (tables.ts, AD-4), write
+// only the cells that change (AD-14) and send notices after releasing the lock (AD-6).
 import { ulid } from "ulid";
 import { buildConfig } from "@/features/config/service";
 import type { Config } from "@/features/config/types";
@@ -18,9 +18,9 @@ import type { Closure, Table, Booking, Snapshot } from "./types";
 
 export { PANEL_ERROR_CODES, isInService, resolveTable, type PanelErrorCode, type PanelErrorDetail, type TableChoice, type PanelFailure, type PanelResult } from "./table-choice";
 
-/** Alta desde el panel: origen panel, sin anticipación, `fecha ≥ hoy`, hora de Horarios. */
+/** New booking from the panel: source panel, no lead time, `date ≥ today`, a Horarios time. */
 export type PanelBookingInput = {
-  /** ULID del formulario: es el `id` y se deduplica bajo el candado, como la web. */
+  /** The form's ULID: it is the `id` and is deduplicated under the lock, like the web. */
   requestId: string;
   date: string;
   time: string;
@@ -32,12 +32,12 @@ export type PanelBookingInput = {
   note?: string;
 } & TableChoice;
 
-/** Lo que cambia `changeBooking` (AD-20): nunca idioma, estado ni marcas de servicio. */
+/** What `changeBooking` changes (AD-20): never locale, status or service marks. */
 export type PanelChanges = Partial<Pick<Booking, "date" | "time" | "partySize" | "name" | "phone" | "email" | "note">> & TableChoice;
 
 export type NewClosure = { from: string; to: string; fromTime?: string; toTime?: string; reason?: string };
 
-/** Resultado de una operación sobre una reserva. `mailSent` null: esa operación no manda mail. */
+/** Result of an operation on a booking. `mailSent` null: that operation sends no mail. */
 export type PanelBookingResult = { booking: Booking; previousTable: string; tableChanged: boolean; mailSent: boolean | null; conflict: boolean };
 
 const clock = (deps: BookingDeps) => (deps.now ?? (() => new Date()))();
@@ -47,8 +47,8 @@ const withoutBooking = (l: Snapshot, id: string): Snapshot => ({ tables: l.table
 type Internal<T> = { ok: true; data: T; notice?: { event: "confirmacion" | "modificacion" | "cancelacion"; booking: Booking }; config: Config; tables: Table[] } | PanelFailure;
 
 /**
- * Corre una operación bajo el candado con su lectura sin caché. Candado ocupado: `busy_retry`. Planilla
- * caída o excepción: `service_unavailable`. El aviso, si lo hay, sale después de soltar el candado.
+ * Runs an operation under the lock with its uncached read. Lock busy: `busy_retry`. Spreadsheet
+ * down or exception: `service_unavailable`. The notice, if any, goes out after releasing the lock.
  */
 async function operate<T extends object>(
   deps: BookingDeps,
@@ -78,7 +78,7 @@ async function operate<T extends object>(
   return { ok: true, data: { ...v.data, mailSent } };
 }
 
-/** Solo las celdas que cambian (AD-14). */
+/** Only the cells that change (AD-14). */
 function differences(before: Booking, after: Booking): BookingChanges {
   const fields = ["date", "time", "partySize", "name", "phone", "email", "note", "tableId", "shared", "forced", "arrivedAt", "releasedAt", "reminderSentAt", "status", "noticeError"] as const;
   const changes: Record<string, unknown> = {};
@@ -87,8 +87,8 @@ function differences(before: Booking, after: Booking): BookingChanges {
 }
 
 /**
- * Escribe la reserva cambiada (solo lo que cambió, más `actualizado_en`) si entra en el presupuesto del candado:
- * relectura de la celda id + escritura (AD-3).
+ * Writes the changed booking (only what changed, plus `updatedAt`) if it fits in the lock budget:
+ * reread of the id cell + write (AD-3).
  */
 async function save(deps: BookingDeps, start: number, before: Booking, after: Booking): Promise<PanelFailure | null> {
   const changes = differences(before, after);
@@ -104,7 +104,7 @@ async function save(deps: BookingDeps, start: number, before: Booking, after: Bo
 const isSamePanelRequest = (r: Booking, e: PanelBookingInput) =>
   r.source === "panel" && r.date === e.date && r.time === e.time && r.partySize === e.partySize && r.email.trim().toLowerCase() === e.email.trim().toLowerCase();
 
-/** Datos de la hora y la fecha de una reserva del panel: `fecha ≥ hoy` y una hora de Horarios de ese día. */
+/** Date and time checks for a panel booking: `date ≥ today` and a Horarios time for that day. */
 function validateDateTime(l: FullRead, date: string, time: string, now: Date): PanelFailure | null {
   const fields = [];
   if (!isDate(date) || date < chaltenDate(now)) fields.push("date");
@@ -113,8 +113,8 @@ function validateDateTime(l: FullRead, date: string, time: string, now: Date): P
 }
 
 /**
- * createPanelBooking: reserva que llegó por teléfono o WhatsApp. Sin anticipación ni tope de personas; la mesa la
- * propone `assignTable` (canal panel) o la elige el equipo, con forzar. Siempre manda el mail de confirmación.
+ * createPanelBooking: a booking that came in by phone or WhatsApp. No lead time or party-size cap; the table is
+ * suggested by `assignTable` (panel channel) or chosen by the team, with force. Always sends the confirmation mail.
  */
 export async function createPanelBooking(input: PanelBookingInput, deps: BookingDeps): Promise<PanelResult<PanelBookingResult & { isNew: boolean }>> {
   const now = clock(deps);
@@ -122,7 +122,7 @@ export async function createPanelBooking(input: PanelBookingInput, deps: Booking
     const config = buildConfig(l.config);
     const previous = l.bookings.find((r) => r.id === input.requestId);
     if (previous) {
-      // Doble toque o reintento: la misma reserva, sin otro mail.
+      // Double tap or retry: the same booking, no second mail.
       if (!isSamePanelRequest(previous, input)) return error("invalid_data");
       return { ok: true, data: { booking: previous, previousTable: previous.tableId, tableChanged: false, isNew: false, conflict: false }, config, tables: l.tables };
     }
@@ -152,7 +152,7 @@ export async function createPanelBooking(input: PanelBookingInput, deps: Booking
     };
     const written = await deps.repo.addBooking(booking);
     if (!written.ok) {
-      // La fila pudo llegar aunque la respuesta no (timeout): se relee antes de rendirse, como la web.
+      // The row may have landed even if the response did not (timeout): reread before giving up, like the web.
       const reread = await deps.repo.readForWrite().catch(() => fail("service_unavailable" as const));
       if (!reread.ok || !reread.data.bookings.some((r) => r.id === booking.id)) return error("service_unavailable");
     }
@@ -162,10 +162,10 @@ export async function createPanelBooking(input: PanelBookingInput, deps: Booking
 }
 
 /**
- * changeBooking (AD-20): cambia fecha, hora, personas, mesa y datos del cliente de una reserva `confirmada`.
- * Si cambian fecha, hora o personas, revalida la mesa actual sin contarse a sí misma y, si no alcanza, asigna otra.
- * Cambiar el día vacía Llegaron, Mesa liberada y el recordatorio. Avisa `modificacion` si cambian fecha, hora o
- * personas. "Cambiar mesa" es esta misma operación con `tableIds`.
+ * changeBooking (AD-20): changes date, time, party size, table and customer details of a `confirmada` booking.
+ * If date, time or party size change, it rechecks the current table without counting itself and, if it no longer fits, assigns another.
+ * Changing the day clears Arrived, Released and the reminder. Sends `modificacion` if date, time or
+ * party size change. "Cambiar mesa" is this same operation with `tableIds`.
  */
 export async function changeBooking(id: string, changes: PanelChanges, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
@@ -174,7 +174,7 @@ export async function changeBooking(id: string, changes: PanelChanges, deps: Boo
     const r = l.bookings.find((x) => x.id === id);
     if (!r) return error("not_found");
     if (r.status !== "confirmada") return error("invalid_transition");
-    // Una reserva de un día que ya pasó no se edita (ni se le manda un mail de cambio).
+    // A booking on a past day is not edited (nor sent a change mail).
     if (r.date < chaltenDate(now)) return error("outside_service");
     const date = changes.date ?? r.date;
     const time = changes.time ?? r.time;
@@ -215,9 +215,9 @@ export async function changeBooking(id: string, changes: PanelChanges, deps: Boo
 export type PanelStatus = "confirmada" | "cancelada" | "no_vino";
 
 /**
- * changeStatus (AD-5): `confirmada → cancelada` (avisa `cancelacion`), `confirmada → no_vino` (hoy o ayer) y
- * `cancelada | no_vino → confirmada` ("Restaurar" y "Sí vino", sin mail): revalida la misma mesa sin contarse a
- * sí misma; si no está libre, `assignTable` con canal panel; si no hay, `no_availability` salvo forzar.
+ * changeStatus (AD-5): `confirmada → cancelada` (sends `cancelacion`), `confirmada → no_vino` (today or yesterday) and
+ * `cancelada | no_vino → confirmada` ("Restaurar" and "Sí vino", no mail): rechecks the same table without counting
+ * itself; if it is not free, `assignTable` with the panel channel; if none, `no_availability` unless forced.
  */
 export async function changeStatus(id: string, status: PanelStatus, choice: TableChoice, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
@@ -238,13 +238,13 @@ export async function changeStatus(id: string, status: PanelStatus, choice: Tabl
     const failed = await save(deps, start, r, after);
     if (failed) return failed;
     const data = { booking: after, previousTable: r.tableId, tableChanged: after.tableId !== r.tableId, conflict: false };
-    // Cancelar una reserva que ya pasó (misma regla que isOver de la web) se guarda, pero no se le avisa al cliente.
+    // Cancelling a booking that is already past (same rule as the web's isOver) is saved, but the customer is not notified.
     const notify = status === "cancelada" && !isPast(r.date, r.time, now, { minutos_anticipacion_min: 0 });
     return notify ? { ok: true, data, notice: { event: "cancelacion", booking: after }, config, tables: l.tables } : { ok: true, data, config, tables: l.tables };
   });
 }
 
-/** markArrival (AD-5): "Llegaron" escribe `llego_en`; deshacer la vacía (y también `liberada_en`). */
+/** markArrival (AD-5): "Llegaron" writes `arrivedAt`; undo clears it (and `releasedAt` too). */
 export async function markArrival(id: string, { undo = false }: { undo?: boolean }, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
   return operate(deps, undo ? "panel_arrival_undone" : "panel_arrival", async (l, start) => {
@@ -263,8 +263,8 @@ export async function markArrival(id: string, { undo = false }: { undo?: boolean
 }
 
 /**
- * releaseTable (AD-5): "Mesa liberada" escribe `liberada_en` y exige `llego_en`. Deshacer ("Volver a ocupar la
- * mesa") la vacía y puede dejar la reserva en conflicto si otra tomó la mesa: se informa en `conflicto`.
+ * releaseTable (AD-5): "Mesa liberada" writes `releasedAt` and requires `arrivedAt`. Undo ("Volver a ocupar la
+ * mesa") clears it and may leave the booking in conflict if another took the table: reported in `conflict`.
  */
 export async function releaseTable(id: string, { undo = false }: { undo?: boolean }, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
@@ -284,7 +284,7 @@ export async function releaseTable(id: string, { undo = false }: { undo?: boolea
   });
 }
 
-/** resolveNotice (AD-6): "Ya le avisé" vacía `aviso_error`. */
+/** resolveNotice (AD-6): "Ya le avisé" clears `aviso_error`. */
 export async function resolveNotice(id: string, deps: BookingDeps): Promise<PanelResult<PanelBookingResult>> {
   const now = clock(deps);
   return operate(deps, "panel_notice_resolved", async (l, start) => {
@@ -297,19 +297,19 @@ export async function resolveNotice(id: string, deps: BookingDeps): Promise<Pane
   });
 }
 
-// ── Bloqueos (AD-19) ─────────────────────────────────────────────────────────────────────────────────────
+// ── Closures (AD-19) ────────────────────────────────────────────────────────────────────────────────────
 
 export type ClosureResult = { closures: Closure[]; revoked: string[]; affected: Booking[] };
 
 const wholeDay = (b: Closure) => !b.fromTime && !b.toTime;
 
-/** Reservas `confirmada` que un bloqueo deja en un día u horario cerrado (pasan a Avisos; nada se cancela solo). */
+/** `confirmada` bookings that a closure leaves on a closed day or time (they go to Notices; nothing is cancelled automatically). */
 const affectedBy = (b: Pick<Closure, "from" | "to" | "fromTime" | "toTime">, bookings: Booking[]) =>
   bookings.filter((r) => r.status === "confirmada" && closureCovers({ ...b, id: "", status: "activo" }, r.date, r.time));
 
 async function writeClosures(deps: BookingDeps, start: number, add: Closure[], revoke: string[]): Promise<PanelFailure | null> {
   if (!add.length && !revoke.length) return null;
-  // Una sola escritura: con anulaciones, relectura de las celdas id + escritura; si no, solo la escritura.
+  // A single write: with revocations, reread of the id cells + write; otherwise just the write.
   if (!hasTimeToWrite(deps, start, revoke.length ? UPDATE_MS : WRITE_MS)) {
     log({ event: "panel_budget_exhausted", sheet: "Bloqueos" });
     return error("service_unavailable");
@@ -339,7 +339,7 @@ const newClosure = (b: NewClosure, createdBy: string, now: Date): Closure => ({
   createdAt: now.toISOString(),
 });
 
-/** createClosure: cerrar varios días o unas horas. Uno igual y activo no se repite. */
+/** createClosure: close several days or some hours. An identical active one is not duplicated. */
 export async function createClosure(input: NewClosure, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
   const now = clock(deps);
   return operate(deps, "panel_closure_created", async (l, start) => {
@@ -358,7 +358,7 @@ export async function createClosure(input: NewClosure, createdBy: string, deps: 
   });
 }
 
-/** revokeClosure: "Abrir estas horas" (o cualquier bloqueo). Si ya está anulado, no hace nada. */
+/** revokeClosure: "Abrir estas horas" (or any closure). If already revoked, does nothing. */
 export async function revokeClosure(id: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
   return operate(deps, "panel_closure_revoked", async (l, start) => {
     const b = l.closures.find((x) => x.id === id);
@@ -371,7 +371,7 @@ export async function revokeClosure(id: string, deps: BookingDeps): Promise<Pane
   });
 }
 
-/** closeDay (AD-19): idempotente; si un bloqueo activo de día entero ya lo cubre, no crea otro. */
+/** closeDay (AD-19): idempotent; if an active whole-day closure already covers it, does not create another. */
 export async function closeDay(date: string, reason: string | undefined, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
   const now = clock(deps);
   return operate(deps, "panel_day_closed", async (l, start) => {
@@ -388,8 +388,8 @@ export async function closeDay(date: string, reason: string | undefined, created
 }
 
 /**
- * openDay (AD-19): anula los bloqueos activos de día entero que cubren la fecha y, en la misma escritura, recrea
- * como bloqueos nuevos los tramos del rango que quedan antes y después. Las horas cerradas de ese día no se tocan.
+ * openDay (AD-19): revokes the active whole-day closures covering the date and, in the same write, recreates
+ * the parts of the range before and after it as new closures. That day's closed hours are left untouched.
  */
 export async function openDay(date: string, createdBy: string, deps: BookingDeps): Promise<PanelResult<ClosureResult>> {
   const now = clock(deps);

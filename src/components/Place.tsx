@@ -6,9 +6,9 @@ import type { Locale } from "@/lib/i18n";
 import { Carousel } from "./Carousel";
 import { Photo, PhotoMark } from "./Photo";
 
-// El lugar: postales de la casa en un carrusel. La primera es la foto real del salón; las demás son marcos
-// "Foto pendiente" con la indicación para la sesión de fotos, hasta que El Muro las haga.
-// Para sumar una foto: agregarla en fotos/ y en images.ts, correr `npm run images` y poner su clave en `foto`.
+// The place: postcards of the house in a carousel. The first is the real photo of the dining room; the rest are
+// "Foto pendiente" frames with the brief for the photo shoot, until El Muro takes them.
+// To add a photo: put it in fotos/ and in images.ts, run `npm run images` and set its key in `photo`.
 const POSTCARDS: { n: 1 | 2 | 3 | 4 | 5; shape: "h" | "v"; photo?: ImageKey; tone?: "peach" | "pink" | "paper" }[] = [
   { n: 1, shape: "h", photo: "salon" },
   { n: 2, shape: "v", tone: "peach" },

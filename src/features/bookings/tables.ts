@@ -1,5 +1,5 @@
-// Cupo por inventario de mesas (AD-4) y ventana del widget (AD-15). Funciones puras, sin E/S: las usan la
-// página (vía servidor), createBooking y, más adelante, el panel. No hay otra implementación.
+// Availability from the table inventory (AD-4) and the widget window (AD-15). Pure functions, no I/O: used by the
+// page (via the server), createBooking and, later on, the panel. There is no other implementation.
 import { weekday, instant, dateRange } from "@/lib/dates";
 import { fail, ok, type Result } from "@/lib/result";
 import {
@@ -16,7 +16,7 @@ import {
 } from "./contract";
 import type { Closure, Channel, Table, Booking, Snapshot } from "./types";
 
-/** Ids de mesa de una reserva ("5,7" → ["5", "7"]). */
+/** Table ids of a booking ("5,7" → ["5", "7"]). */
 export const tableIdsOf = (r: Pick<Booking, "tableId">): string[] =>
   r.tableId
     .split(",")
@@ -24,9 +24,9 @@ export const tableIdsOf = (r: Pick<Booking, "tableId">): string[] =>
     .filter(Boolean);
 
 /**
- * Una reserva `confirmada` de esa fecha ocupa sus mesas en `h` salvo que tenga `liberada_en` anterior (o igual)
- * al instante de `h`. Sin `liberada_en` ocupa toda la fecha, también los horarios anteriores a su hora.
- * `cancelada` y `no_vino` nunca ocupan.
+ * A `confirmada` booking on that date occupies its tables at `h` unless its `releasedAt` is before (or equal to)
+ * the instant of `h`. Without `releasedAt` it occupies the whole date, including times before its own.
+ * `cancelada` and `no_vino` never occupy.
  */
 export function occupies(booking: Booking, date: string, h: string): boolean {
   if (booking.status !== "confirmada" || booking.date !== date) return false;
@@ -36,7 +36,7 @@ export function occupies(booking: Booking, date: string, h: string): boolean {
   return released > instant(date, h).getTime();
 }
 
-/** Mesa propia: `max_personas` si nadie la ocupa en `h`, si no 0. Compartida: lo que queda. */
+/** Own table: `maxPartySize` if nobody occupies it at `h`, otherwise 0. Shared: whatever is left. */
 export function freeSeats(table: Table, date: string, h: string, bookings: Booking[]): number {
   const atTable = bookings.filter((r) => tableIdsOf(r).includes(table.id) && occupies(r, date, h));
   if (!table.shared) return atTable.length ? 0 : table.maxPartySize;
@@ -44,8 +44,8 @@ export function freeSeats(table: Table, date: string, h: string, bookings: Booki
 }
 
 /**
- * Hasta qué hora una mesa queda libre para quien llega sin reservar (tablero del panel): la hora de la primera
- * reserva confirmada sin liberar de esa fecha. null: libre toda la noche.
+ * Until what time a table is free for walk-ins (panel board): the time of the first unreleased
+ * confirmed booking on that date. null: free all night.
  */
 export function freeUntil(table: Table, date: string, bookings: Booking[]): string | null {
   const times = bookings
@@ -55,7 +55,7 @@ export function freeUntil(table: Table, date: string, bookings: Booking[]): stri
   return times[0] ?? null;
 }
 
-/** Un bloqueo `activo` cubre `h` si desde ≤ fecha ≤ hasta y, con horas, hora_desde ≤ h < hora_hasta (AD-19). */
+/** An `activo` closure covers `h` if from ≤ date ≤ to and, with times, fromTime ≤ h < toTime (AD-19). */
 export function closureCovers(b: Closure, date: string, h?: string): boolean {
   if (b.status !== "activo" || date < b.from || date > b.to) return false;
   if (!b.fromTime && !b.toTime) return true;
@@ -67,15 +67,15 @@ export const isClosed = (closures: Closure[], date: string, h: string) => closur
 
 const fits = (m: Table, p: number, channel: Channel) => m.active && (channel !== "web" || m.web) && m.minPartySize <= p && p <= m.maxPartySize;
 
-/** ¿Alguna mesa activa (web, si el canal es web) admite `p` personas? Si no, es `large_group`. */
+/** Does any active table (web, if the channel is web) fit `p` guests? If not, it is `large_group`. */
 export const anyTableFits = (p: number, channel: Channel, tables: Table[]) => tables.some((m) => fits(m, p, channel));
 
 export type AssignmentError = "no_availability" | "large_group";
 
 /**
- * Mesa para `p` personas en (fecha, h). Primero las propias, por `max − min`, `max` y `orden`, todo ascendente;
- * si no hay, la compartida con menos lugares libres que alcance, y a igualdad por `orden`.
- * Ningún bloqueo activo puede cubrir la fecha y hora.
+ * Table for `p` guests at (date, h). Own tables first, by `max − min`, `max` and `order`, all ascending;
+ * if none, the shared table with the fewest free seats that still fits, ties broken by `order`.
+ * No active closure may cover the date and time.
  */
 export function assignTable(p: number, date: string, h: string, channel: Channel, snapshot: Snapshot): Result<Table, AssignmentError> {
   const { tables, bookings, closures } = snapshot;
@@ -97,9 +97,9 @@ export function assignTable(p: number, date: string, h: string, channel: Channel
 export type AvailabilityContext = { schedules: Schedule[]; config: BookingConfig; now: Date; snapshot: Snapshot };
 
 /**
- * queryAvailability(personas): por cada día de la ventana, su estado y el de cada horario. Corre solo en el
- * servidor. Como una reserva ocupa su mesa toda la fecha, las horas de un día solo difieren por bloqueos por
- * hora, la anticipación o Horarios. `foto` es la clave de la foto de la mesa compartida que se asignaría.
+ * queryAvailability(partySize): for each day in the window, its status and that of each time. Runs only on the
+ * server. Since a booking occupies its table for the whole date, a day's times only differ by time-range
+ * closures, the lead time or Horarios. `photo` is the photo key of the shared table that would be assigned.
  */
 export function queryAvailability(partySize: number, { schedules, config, now, snapshot }: AvailabilityContext): PartyAvailability {
   const largeGroup = !anyTableFits(partySize, "web", snapshot.tables);
@@ -124,8 +124,8 @@ export function queryAvailability(partySize: number, { schedules, config, now, s
 }
 
 /**
- * La ventana de 1 a `max_personas_reserva` personas que la página manda al widget, sin pasar de la mesa web
- * activa más grande: para más personas ninguna mesa admite y el widget ya ofrece WhatsApp (large_group).
+ * Availability for 1 to `max_personas_reserva` guests that the page sends to the widget, capped at the largest
+ * active web table: no table fits larger parties and the widget already offers WhatsApp (large_group).
  */
 export function availabilityByPartySize(ctx: AvailabilityContext): AvailabilityByPartySize {
   const largest = Math.max(0, ...ctx.snapshot.tables.filter((m) => m.active && m.web).map((m) => m.maxPartySize));

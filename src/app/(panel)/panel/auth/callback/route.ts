@@ -1,6 +1,6 @@
-// Vuelta del login de Google (AD-8): verifica `state` con la cookie temporal (que se borra acá), cambia el código
-// por el id_token con PKCE, valida aud, iss, exp y email_verified, y revisa la lista de mails. Fuera de la
-// lista, no se crea la cookie de sesión.
+// Google login callback (AD-8): checks `state` against the temporary cookie (deleted here), exchanges the code
+// for the id_token with PKCE, validates aud, iss, exp and email_verified, and checks the mail allowlist. Off the
+// list, no session cookie is created.
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode, redirectUri, validateIdToken, verifyLoginState } from "@/features/panel/session";
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const jar = await cookies();
   const name = cookieNames().loginState;
   const loginState = verifyLoginState(jar.get(name)?.value, panelSecret(), Date.now());
-  // Borrada en el callback. Con los mismos atributos (Secure, Path=/), que `__Host-` exige también para borrarla.
+  // Deleted in the callback. With the same attributes (Secure, Path=/), which `__Host-` also requires to delete it.
   jar.set(name, "", cookieOptions(0));
 
   const q = request.nextUrl.searchParams;

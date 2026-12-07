@@ -1,8 +1,8 @@
 "use client";
-// Formulario de Nueva y Editar (EXPERIENCE.md): personas sin tope, día, hora de Horarios, datos del cliente,
-// idioma (solo en Nueva) y nota. Con personas, día y hora, propone una mesa con la misma lógica que el servidor
-// (resolveTable → assignTable canal panel) en una fila con "Cambiar". Los errores van debajo de cada campo y el
-// foco va al primero.
+// New and Edit form (EXPERIENCE.md): uncapped party size, day, time from Horarios, customer details,
+// locale (New only) and note. With party size, day and time, it proposes a table with the same logic as the server
+// (resolveTable → assignTable, panel channel) in a row with "Cambiar". Errors go under each field and
+// focus goes to the first one.
 import { useMemo, useRef, useState } from "react";
 import { ulid } from "ulid";
 import { editAction, newBookingAction, type ActionErrorCode, type PanelResponse } from "@/app/(panel)/panel/actions";
@@ -58,12 +58,12 @@ export function BookingForm(props: Props) {
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState<{ booking: Booking; mail: boolean | null } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  /** Datos del último intento que falló (para saber si un reintento es el mismo pedido). */
+  /** Data from the last failed attempt (to know whether a retry is the same request). */
   const failed = useRef<string | null>(null);
   const messageRef = useRef<HTMLParagraphElement>(null);
   const idf = props.mode === "edit" ? `ed-${initial?.id}` : "new";
 
-  // Vacío o 0 no es "1": se marca el campo al guardar. Para proponer mesa mientras se escribe, al menos 1.
+  // Empty or 0 isn't "1": the field is flagged on save. To propose a table while typing, at least 1.
   const validPartySize = Number.parseInt(partySize, 10) || 0;
   const p = Math.max(1, validPartySize);
   const snap = snapshotOf(context, initial?.id);
@@ -108,8 +108,8 @@ export function BookingForm(props: Props) {
     setSending(true);
     const data = { date, time, partySize: p, name, phone, email, note, tableIds: chosen.length ? chosen : undefined, force: force || undefined };
     let r: PanelResponse<PanelBookingResult & { mailSent: boolean | null }>;
-    // La misma clave solo para reintentar el mismo pedido (respuesta perdida): si después de un intento fallido
-    // cambió algún dato, es otro pedido y lleva otra clave (si no, el servidor lo toma por un duplicado distinto).
+    // Same key only to retry the same request (lost response): if any data changed after a failed attempt,
+    // it's a different request and gets a new key (otherwise the server takes it for a mismatched duplicate).
     const signature = JSON.stringify({ ...data, locale });
     let usedRequestId = requestId;
     if (props.mode === "new" && failed.current !== null && failed.current !== signature) {
@@ -118,7 +118,7 @@ export function BookingForm(props: Props) {
     }
     if (props.mode === "new") r = await execute(newBookingAction({ ...data, requestId: usedRequestId, locale }));
     else {
-      // Solo lo que cambió: un dato viejo que no se tocó (un teléfono cargado a mano) no frena la edición.
+      // Only what changed: an old untouched value (a hand-entered phone) doesn't block the edit.
       const before = props.booking;
       const changes = Object.fromEntries(
         Object.entries(data).filter(([k, v]) => k === "tableIds" || k === "force" || String(v ?? "") !== String((before as Record<string, unknown>)[k] ?? "")),
@@ -195,7 +195,7 @@ export function BookingForm(props: Props) {
         </div>
         <div className="pn-field">
           <label htmlFor={`${idf}-date`}>Día</label>
-          <input id={`${idf}-date`} name="date" type="date" min={context.today} value={date} onChange={(e) => setDate(e.target.value)} {...aria("date", changesDay ? `${idf}-aviso-dia` : undefined)} />
+          <input id={`${idf}-date`} name="date" type="date" min={context.today} value={date} onChange={(e) => setDate(e.target.value)} {...aria("date", changesDay ? `${idf}-day-notice` : undefined)} />
           {errorFor("date")}
         </div>
         <div className="pn-field">
@@ -236,7 +236,7 @@ export function BookingForm(props: Props) {
           {proposal.error === "day_closed" ? DAY_CLOSED : errorText(proposal.error, proposal.detail, props.mode === "new" ? "new" : "edit")}
         </p>
       ) : null}
-      {showSelector && time ? <TablePicker date={date} time={time} partySize={p} snap={snap} chosen={chosen} onChange={setChosen} legendId={`${idf}-mesa-leyenda`} /> : null}
+      {showSelector && time ? <TablePicker date={date} time={time} partySize={p} snap={snap} chosen={chosen} onChange={setChosen} legendId={`${idf}-table-legend`} /> : null}
 
       <div className="pn-field">
         <label htmlFor={`${idf}-name`}>Nombre</label>
@@ -245,7 +245,7 @@ export function BookingForm(props: Props) {
       </div>
       <div className="pn-field">
         <label htmlFor={`${idf}-phone`}>Teléfono</label>
-        <input id={`${idf}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} {...aria("phone", `${idf}-tel-ayuda`)} />
+        <input id={`${idf}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} {...aria("phone", `${idf}-phone-help`)} />
         <p className="pn-help" id={`${idf}-phone-help`}>
           Con código de país si no es de Argentina, por ejemplo +44 7911 123456.
         </p>

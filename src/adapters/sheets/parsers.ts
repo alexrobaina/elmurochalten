@@ -1,6 +1,6 @@
-// Un único parser zod por hoja (AD-13). Las filas se leen con UNFORMATTED_VALUE: números y
-// casillas llegan como number y boolean. Las columnas se ubican por encabezado, nunca por posición (AD-14).
-// Las filas inválidas se saltean, se registran y quedan en `problemas` (para "Filas con problemas" del panel).
+// A single zod parser per tab (AD-13). Rows are read with UNFORMATTED_VALUE: numbers and
+// checkboxes arrive as number and boolean. Columns are found by header, never by position (AD-14).
+// Invalid rows are skipped, logged and kept in `problems` (for the panel's "Filas con problemas").
 import { z } from "zod";
 import type { Dish, MenuSection } from "@/features/menu/types";
 import type { ConfigRow } from "@/features/config/types";
@@ -63,12 +63,12 @@ export const SHEETS = {
 
 export type SheetName = keyof typeof SHEETS;
 
-/** Columnas que pueden faltar: traducciones, descripciones, foto y casillas (toman su valor por defecto). */
+/** Columns that may be missing: translations, descriptions, photo and checkboxes (they take their default value). */
 const OPTIONAL_COLUMNS = new Set<string>(["nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "foto", "veggie", "visible", "activo"]);
 
 /**
- * Columnas nuevas de Reservas (spec de reservas por mesas). Una hoja vieja a la que solo le faltan estas se lee
- * igual, pero queda en "Filas con problemas" hasta que se corra `npm run sheet-template -- --migrate` (AD-2).
+ * New Reservas columns (table bookings spec). An old sheet missing only these is still read,
+ * but stays in "Filas con problemas" until `npm run sheet-template -- --migrate` is run (AD-2).
  */
 export const NEW_COLUMNS: Partial<Record<SheetName, readonly string[]>> = {
   Reservas: ["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"],
@@ -84,13 +84,13 @@ const slug = z
 const optionalText = z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().optional());
 const requiredText = z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string());
 
-/** Entero sin formato: 40000 o "40000". "$ 40.000" no es válido (AD-13). */
+/** Unformatted integer: 40000 or "40000". "$ 40.000" isn't valid (AD-13). */
 const integer = z.preprocess(
   (v) => (typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : v),
   z.number().int().nonnegative(),
 );
 
-/** Casilla de verificación: TRUE/FALSE. Vacía toma el valor por defecto. */
+/** Checkbox: TRUE/FALSE. Empty takes the default value. */
 const checkbox = (fallback: boolean) =>
   z.preprocess((v) => {
     if (isEmpty(v)) return fallback;
@@ -104,7 +104,7 @@ const checkbox = (fallback: boolean) =>
 
 const time = z.preprocess((v) => {
   if (typeof v === "number") return fractionToTime(v) ?? v;
-  // "9:00" → "09:00"; "19:30:00" (celda con formato de hora) → "19:30".
+  // "9:00" → "09:00"; "19:30:00" (cell with time format) → "19:30".
   if (typeof v === "string") return v.trim().replace(/^(\d):/, "0$1:").replace(/^(\d{2}:\d{2}):\d{2}$/, "$1");
   return v;
 }, z.string().refine(isTime, "hora HH:mm"));
@@ -154,7 +154,7 @@ const scheduleSchema = z
   })
   .transform((h): Schedule => ({ weekday: h.dia_semana, time: h.hora, active: h.activo }));
 
-/** Texto escrito por personas que puede llegar como número (`Mesas.id` = 1). */
+/** Text typed by people that may arrive as a number (`Mesas.id` = 1). */
 const id = z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().min(1).max(64));
 const optionalId = z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().optional());
 const date = z.preprocess((v) => (typeof v === "string" ? v.trim() : v), z.string().refine(isDate, "fecha YYYY-MM-DD"));
@@ -190,7 +190,7 @@ const tableSchema = z
     }),
   );
 
-/** Deshace el ' que safeCell antepone al texto libre que empieza con = + - @. */
+/** Undoes the ' that safeCell prepends to free text starting with = + - @. */
 const stripQuote = (s: string) => s.replace(/^'(?=[=+\-@])/, "");
 const stripQuoteOptional = (s: string | undefined) => (s === undefined ? s : stripQuote(s));
 
@@ -276,8 +276,8 @@ const configSchema = z.object({
 }) satisfies z.ZodType<ConfigRow>;
 
 /**
- * Encabezado + filas → objetos por nombre de columna. Se ignoran las filas vacías y las de la plantilla que
- * solo tienen casillas sin datos (sus únicos valores son booleanos).
+ * Header + rows → objects by column name. Empty rows are ignored, as are template rows that
+ * only have checkboxes with no data (their only values are booleans).
  */
 export function rowsToObjects(values: SheetValues): { row: number; data: Record<string, Cell> }[] {
   const [header = [], ...rows] = values;
@@ -332,8 +332,8 @@ export const parseBookings = (v: SheetValues) => parse("Reservas", v, bookingSch
 export const parseClosures = (v: SheetValues) => parse("Bloqueos", v, closureSchema, (b) => b.id);
 
 /**
- * Texto libre para escribir con RAW (AD-13): lo que empieza con = + - @ lleva un ' adelante para que Sheets
- * nunca lo tome como fórmula. Fechas, horas, teléfonos e ids van como texto en columnas con formato texto.
+ * Free text to write with RAW (AD-13): anything starting with = + - @ gets a leading ' so Sheets
+ * never takes it as a formula. Dates, times, phones and ids go as text in text-formatted columns.
  */
 export function safeCell(v: string | number | boolean | undefined | null): string | number | boolean {
   if (v === undefined || v === null) return "";
@@ -341,7 +341,7 @@ export function safeCell(v: string | number | boolean | undefined | null): strin
   return /^[=+\-@]/.test(v) ? `'${v}` : v;
 }
 
-/** Una Reserva en celdas, por nombre de columna (el adaptador las ordena según el encabezado real). */
+/** A booking as cells, by column name (the adapter orders them by the real header). */
 export function bookingToCells(r: Booking): Record<(typeof SHEETS)["Reservas"][number], string | number | boolean> {
   return {
     id: r.id,
@@ -349,7 +349,7 @@ export function bookingToCells(r: Booking): Record<(typeof SHEETS)["Reservas"][n
     hora: r.time,
     personas: r.partySize,
     nombre: safeCell(r.name),
-    // E.164 validado: no es texto libre (y la columna tiene formato texto).
+    // Validated E.164: not free text (and the column is text-formatted).
     telefono: r.phone,
     email: safeCell(r.email),
     idioma: r.locale,
@@ -368,7 +368,7 @@ export function bookingToCells(r: Booking): Record<(typeof SHEETS)["Reservas"][n
   };
 }
 
-/** Columna de Reservas de cada campo que se puede cambiar. */
+/** Reservas column of each field that can be changed. */
 export const BOOKING_COLUMN = {
   status: "estado",
   noticeError: "aviso_error",
@@ -389,13 +389,13 @@ export const BOOKING_COLUMN = {
 } as const satisfies Record<keyof BookingChanges, (typeof SHEETS)["Reservas"][number]>;
 
 /**
- * Texto libre de Reservas: lo escribe una persona y puede empezar con = + - @, así que pasa por safeCell
- * (AD-13). El resto (fecha, hora, teléfono E.164, ids, timestamps, casillas, enteros) es estructurado y va tal
- * cual: un `'` adelante rompería, por ejemplo, el `+54…` del teléfono.
+ * Reservas free text: typed by a person and may start with = + - @, so it goes through safeCell
+ * (AD-13). The rest (date, time, E.164 phone, ids, timestamps, checkboxes, integers) is structured and goes
+ * as is: a leading `'` would break, for example, the phone's `+54…`.
  */
 const BOOKING_FREE_TEXT = new Set<keyof BookingChanges>(["name", "email", "note", "noticeError"]);
 
-/** Los cambios de una reserva como celdas por nombre de columna. `undefined` y `""` vacían la celda. */
+/** A booking's changes as cells by column name. `undefined` and `""` clear the cell. */
 export function changesToCells(changes: BookingChanges): Record<string, string | number | boolean> {
   const cells: Record<string, string | number | boolean> = {};
   for (const [field, value] of Object.entries(changes) as [keyof BookingChanges, string | number | boolean | undefined][]) {
@@ -406,7 +406,7 @@ export function changesToCells(changes: BookingChanges): Record<string, string |
   return cells;
 }
 
-/** Un Bloqueo en celdas, por nombre de columna. `motivo` es texto libre. */
+/** A closure as cells, by column name. `motivo` is free text. */
 export function closureToCells(b: Closure): Record<(typeof SHEETS)["Bloqueos"][number], string> {
   return {
     id: b.id,

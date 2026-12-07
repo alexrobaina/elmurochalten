@@ -4,9 +4,9 @@ import { emphasis } from "@/lib/emphasis";
 import type { Locale } from "@/lib/i18n";
 import { Photo } from "./Photo";
 
-// Dónde estamos: El Muro sobre la San Martín, a pasos de los senderos. A la izquierda el texto y cómo llegar;
-// a la derecha la foto del Torre (Lenga Studio) en su tamaño, entonada al rosa del atardecer, con un cartel
-// de sendero de madera como los del pueblo. Los nombres de las lagunas son nombres propios: no se traducen.
+// Where we are: El Muro on San Martín, steps from the trails. On the left the text and directions;
+// on the right the photo of the Torre (Lenga Studio) at its own size, toned to the sunset pink, with a wooden
+// trail sign like the ones in town. The lagoon names are proper nouns: they are not translated.
 const TRAILS = ["Laguna Torre", "Laguna de los Tres"];
 
 export function Mountain({ locale, t }: { locale: Locale; t: T }) {

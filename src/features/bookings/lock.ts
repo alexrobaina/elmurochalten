@@ -1,5 +1,5 @@
-// Candado único de las escrituras de Reservas y Bloqueos (AD-3), compartido por la web (service.ts) y el panel
-// (panel.ts): `lock:<entorno>:reservas`, presupuesto de 8 s y avisos después de soltar el candado (AD-6).
+// Single lock for Reservas and Bloqueos writes (AD-3), shared by the web (service.ts) and the panel
+// (panel.ts): `lock:<env>:reservas`, 8 s budget and notices after releasing the lock (AD-6).
 import { createNotices, type NoticeEvent, type NoticeTable } from "@/features/notices/service";
 import type { Mailer } from "@/features/notices/port";
 import type { Config } from "@/features/config/types";
@@ -11,13 +11,13 @@ import type { Table, Booking } from "./types";
 
 export const LOCK_TTL_MS = 10_000;
 export const BUDGET_MS = 8_000;
-/** Tope de una escritura en la planilla (el adaptador de Sheets usa este timeout para escribir). */
+/** Cap on a spreadsheet write (the Sheets adapter uses this timeout for writes). */
 export const WRITE_MS = 4_000;
-/** Tope de la relectura de la celda `id` antes de cambiar una fila (AD-14; mismo timeout en el adaptador). */
+/** Cap on rereading the `id` cell before changing a row (AD-14; same timeout in the adapter). */
 export const REREAD_MS = 1_500;
-/** Lo que cuesta cambiar celdas de una fila existente: relectura de la celda `id` + escritura. */
+/** Cost of changing cells of an existing row: reread of the `id` cell + write. */
 export const UPDATE_MS = REREAD_MS + WRITE_MS;
-/** Aire entre el fin de la escritura y el vencimiento del candado. */
+/** Slack between the end of the write and the lock expiring. */
 const MARGIN_MS = 1_000;
 const LOCK_WAIT_MS = 3_000;
 
@@ -25,18 +25,18 @@ export type BookingDeps = {
   repo: BookingsRepo;
   lock: Lock;
   mailer: Mailer;
-  /** Prefijo del candado: producción y preview usan candados distintos (AD-12). */
+  /** Lock prefix: production and preview use different locks (AD-12). */
   environment: string;
   secret: string;
-  /** Dominio del sitio, para los links de los mails. */
+  /** Site domain, for links in the mails. */
   base: string;
   mailPhotoUrl: (key: string) => string | undefined;
-  /** Reloj de negocio (fecha y hora de la reserva). */
+  /** Business clock (booking date and time). */
   now?: () => Date;
-  /** Reloj del presupuesto, en ms. */
+  /** Budget clock, in ms. */
   ms?: () => number;
   budgetMs?: number;
-  /** Timeout de una escritura (WRITE_MS). */
+  /** Timeout for one write (WRITE_MS). */
   writeMs?: number;
   lockWaitMs?: number;
 };
@@ -45,7 +45,7 @@ export const lockKey = (environment: string) => `lock:${environment}:reservas`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Corre `fn` con el candado tomado. `tomado: false`: no se obtuvo a tiempo. Lo suelta siempre (compare-and-delete). */
+/** Runs `fn` holding the lock. `acquired: false`: not obtained in time. Always releases it (compare-and-delete). */
 export async function withLock<T>(deps: BookingDeps, fn: (start: number) => Promise<T>): Promise<{ acquired: false } | { acquired: true; value: T }> {
   const clock = deps.ms ?? Date.now;
   const key = lockKey(deps.environment);
@@ -70,9 +70,9 @@ export async function withLock<T>(deps: BookingDeps, fn: (start: number) => Prom
 }
 
 /**
- * ¿Queda tiempo para escribir sin que el candado venza a mitad de la escritura? Se escribe solo si lo que
- * pasó desde que se tomó el candado, más lo que cuestan todas las escrituras y relecturas que faltan (`costMs`;
- * por defecto una escritura) y un margen, entra en el TTL, y si no se pasó el presupuesto de 8 s (AD-3).
+ * Is there time to write without the lock expiring mid-write? It writes only if the time elapsed since
+ * the lock was taken, plus the cost of all remaining writes and rereads (`costMs`; one write by
+ * default) and a margin, fits in the TTL, and the 8 s budget has not been exceeded (AD-3).
  */
 export function hasTimeToWrite(deps: BookingDeps, start: number, costMs?: number): boolean {
   const elapsed = (deps.ms ?? Date.now)() - start;
@@ -84,12 +84,12 @@ export function hasTimeToWrite(deps: BookingDeps, start: number, costMs?: number
 
 const bookingTable = (r: Booking, tables: Table[]) => tables.find((m) => tableIdsOf(r).includes(m.id));
 
-/** `{ compartida, foto }` del aviso, desde el mismo snapshot que usó la operación (AD-6). */
+/** The notice's `{ shared, photo }`, from the same snapshot the operation used (AD-6). */
 export const noticeTable = (r: Booking, tables: Table[]): NoticeTable => ({ shared: r.shared, photo: r.shared ? bookingTable(r, tables)?.photo : undefined });
 
 /**
- * Avisa después de soltar el candado; si el mail falla, la reserva queda y se escribe `aviso_error` (AD-6), con
- * su propia lectura bajo el candado. Devuelve true si el mail salió.
+ * Notifies after releasing the lock; if the mail fails, the booking stays and `aviso_error` is written (AD-6), with
+ * its own read under the lock. Returns true if the mail went out.
  */
 export async function notifyAndRecord(deps: BookingDeps, event: NoticeEvent, booking: Booking, table: NoticeTable, config: Config): Promise<boolean> {
   const notices = createNotices({
@@ -103,7 +103,7 @@ export async function notifyAndRecord(deps: BookingDeps, event: NoticeEvent, boo
   log({ event: "notice_error", bookingId: booking.id, notice: event });
   try {
     const written = await withLock(deps, async (start) => {
-      // La fila se ubica con una lectura de esta misma operación (AD-14).
+      // The row is located with a read from this same operation (AD-14).
       const read = await deps.repo.readForWrite();
       if (!read.ok || !read.data.bookings.some((x) => x.id === booking.id)) return read.ok ? { ok: false as const } : read;
       if (!hasTimeToWrite(deps, start, UPDATE_MS)) return { ok: false as const };

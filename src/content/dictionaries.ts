@@ -1,6 +1,6 @@
-// Único diccionario de textos fijos (AD-9). Las mismas claves en los tres idiomas (lo verifica un test).
-// Tono: voseo en español, "vous" en francés. `*texto*` se muestra en itálica (ver src/lib/emphasis.tsx).
-// Los textos entre [corchetes] son borradores: la guarda de build los bloquea en producción (AD-11).
+// The single dictionary of fixed copy (AD-9). The same keys in all three locales (a test checks it).
+// Tone: voseo in Spanish, "vous" in French. `*text*` renders in italics (see src/lib/emphasis.tsx).
+// Texts in [brackets] are drafts: the build's draft guard blocks them in production (AD-11).
 import type { Locale } from "@/lib/i18n";
 
 const es = {
@@ -181,7 +181,7 @@ const es = {
   "wa.nota": "Pedido especial: {nota}",
   "wa.grupo": "Hola El Muro, somos más de {max} personas y queremos reservar una mesa.",
   "wa.simple": "Hola El Muro, quiero reservar una mesa.",
-  // WhatsApp desde el panel, al teléfono del cliente y en el idioma de la reserva (AD-6, EXPERIENCE.md).
+  // WhatsApp from the panel, to the customer's phone and in the booking's locale (AD-6, EXPERIENCE.md).
   "wa.p.confirmacion": "Hola {nombre}, te escribimos de El Muro. Tenés mesa para {personas} el {dia} a las {hora}. Te guardamos la mesa {tolerancia_min} minutos.",
   "wa.p.recordatorio": "Hola {nombre}, te recordamos tu mesa en El Muro para {personas}, el {dia} a las {hora}. Si no podés venir, avisanos por acá.",
   "wa.p.cerrado": "Hola {nombre}, te escribimos de El Muro. El {dia} a las {hora} vamos a estar cerrados y no podemos recibirte. Perdón por el cambio. ¿Te buscamos otro día?",
@@ -606,7 +606,7 @@ const fr: Dictionary = {
 
 export const dictionaries: Record<Locale, Dictionary> = { es, en, fr };
 
-/** Texto con reemplazos: t("w.grupo", { max: 8 }). */
+/** Text with substitutions: t("w.grupo", { max: 8 }). */
 export function localize(locale: Locale, key: TextKey, vars?: Record<string, string | number>): string {
   const base = dictionaries[locale][key] ?? dictionaries.es[key];
   if (!vars) return base;

@@ -4,8 +4,8 @@ import { structuredData } from "./structuredData";
 import { DEFAULT_CONFIG } from "@/features/config/types";
 import type { SiteData } from "./site-data";
 
-describe("metadatos por idioma", () => {
-  it("canonical y hreflang a los tres idiomas", () => {
+describe("metadata per locale", () => {
+  it("canonical and hreflang to the three locales", () => {
     for (const [locale, path] of [["es", "/"], ["en", "/en"], ["fr", "/fr"]] as const) {
       const m = buildMetadata(locale);
       expect(m.alternates?.canonical).toBe(path);
@@ -25,7 +25,7 @@ describe("JSON-LD Restaurant", () => {
     bookingsEnabled: true,
   };
 
-  it("lleva la carta (hasMenu) con precios en ARS y no inventa un horario", () => {
+  it("includes the menu (hasMenu) with prices in ARS and doesn't make up opening hours", () => {
     const g = structuredData("fr", data)["@graph"][0] as unknown as {
       "@type": string;
       telephone: string;
@@ -39,14 +39,14 @@ describe("JSON-LD Restaurant", () => {
     expect(g.openingHoursSpecification).toBeUndefined();
   });
 
-  it("sin carta no inventa un menú", () => {
+  it("without a menu it doesn't make one up", () => {
     const g = structuredData("es", { ...data, menu: null })["@graph"][0] as Record<string, unknown>;
     expect(g.hasMenu).toBeUndefined();
   });
 });
 
-describe("página de la reserva", () => {
-  it("no se indexa, no se sigue y no manda el link firmado como referrer", () => {
+describe("booking page", () => {
+  it("isn't indexed or followed and doesn't send the signed link as referrer", () => {
     const m = bookingMetadata("es");
     expect(m.robots).toEqual({ index: false, follow: false });
     expect(m.referrer).toBe("no-referrer");

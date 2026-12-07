@@ -5,7 +5,7 @@ import { formatPrice } from "@/lib/money";
 import type { Locale } from "@/lib/i18n";
 import { Photo, PhotoMark } from "./Photo";
 
-/** El plato de la casa: sale de `plato_destacado` en Config. Si no hay, la sección no se muestra. */
+/** The signature dish: comes from `plato_destacado` in Config. If there is none, the section isn't shown. */
 export function SignatureDish({ locale, t, dish }: { locale: Locale; t: T; dish: SiteData["featured"] }) {
   if (!dish) return null;
   const photo = dish.photo as ImageKey | undefined;

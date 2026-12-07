@@ -1,6 +1,6 @@
-// Reservas y bloqueos de ejemplo para DATA_SOURCE=local, relativos a hoy, para recorrer el panel: el servicio de
-// la noche, una reserva para revisar, un mail que falló, un día cerrado con reservas, un cierre de varios días y
-// unas horas cerradas. Solo en desarrollo: nunca llegan a una planilla real (AD-1).
+// Sample bookings and closures for DATA_SOURCE=local, relative to today, to walk through the panel: the evening
+// service, a booking to review, a failed email, a closed day with bookings, a multi-day closure and
+// some closed hours. Development only: they never reach a real spreadsheet (AD-1).
 import { ulid } from "ulid";
 import { closureToCells, bookingToCells, type SheetValues } from "@/adapters/sheets/parsers";
 import { orderRow } from "@/adapters/sheets/rows";
@@ -28,22 +28,22 @@ export function panelSamples(bookingsHeader: SheetValues[number], closuresHeader
   });
 
   const bookings: Booking[] = [
-    // Hoy: el servicio de la noche (Flujo 3).
+    // Today: the evening service (Flow 3).
     r({ date: today, time: "18:00", partySize: 2, name: "Dupont", tableId: "1", locale: "fr", phone: "+33612345678", note: "C’est notre anniversaire" }),
     r({ date: today, time: "18:00", partySize: 3, name: "Rossi", tableId: "6", arrivedAt: a(today, "17:58"), source: "panel" }),
     r({ date: today, time: "19:00", partySize: 4, name: "Müller", tableId: "5", locale: "en", phone: "+447911123401" }),
     r({ date: today, time: "18:00", partySize: 2, name: "García", tableId: "7", arrivedAt: a(today, "18:05") }),
     r({ date: today, time: "20:00", partySize: 2, name: "Camille", tableId: "8", locale: "fr", phone: "+33698765432", createdAt: ago(90), updatedAt: ago(90) }),
-    // En una mesa que no está en Mesas: "Sin mesa · revisar".
+    // On a table that isn't in Mesas: "Sin mesa · revisar".
     r({ date: today, time: "20:00", partySize: 2, name: "Sosa", tableId: "3" }),
     r({ date: today, time: "19:00", partySize: 2, name: "Pérez", tableId: "6", status: "cancelada", updatedAt: ago(120) }),
-    // Ayer.
+    // Yesterday.
     r({ date: day(-1), time: "20:00", partySize: 2, name: "Brown", tableId: "7", locale: "en", arrivedAt: a(day(-1), "20:02"), releasedAt: a(day(-1), "21:40") }),
-    // Mañana: Okafor pasa de 3 a 4 (Flujo 7) con la mesa 2 ocupada.
+    // Tomorrow: Okafor goes from 3 to 4 (Flow 7) with table 2 taken.
     r({ date: day(1), time: "19:00", partySize: 3, name: "Okafor", tableId: "6", locale: "en", phone: "+447911123402", createdAt: ago(30), updatedAt: ago(30) }),
     r({ date: day(1), time: "19:00", partySize: 4, name: "Lee", tableId: "2", locale: "en", phone: "+447911123403" }),
     r({ date: day(1), time: "20:00", partySize: 2, name: "Tanaka", tableId: "1", locale: "en", phone: "+447911123404", noticeError: "confirmacion" }),
-    // Un día cerrado que tiene reservas (Flujo 5).
+    // A closed day that has bookings (Flow 5).
     r({ date: day(3), time: "19:00", partySize: 2, name: "Novak", tableId: "1", locale: "en", phone: "+447911123405" }),
     r({ date: day(4), time: "20:00", partySize: 3, name: "Ibarra", tableId: "6" }),
   ];

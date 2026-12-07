@@ -13,7 +13,7 @@ const LIMITS: Record<(typeof INTEGERS)[number], [number, number]> = {
 
 const isKey = (c: string): c is ConfigKey => (CONFIG_KEYS as readonly string[]).includes(c);
 
-/** Arma la Config desde las filas de la hoja; lo que falta o es inválido toma el valor por defecto. */
+/** Builds the Config from the sheet rows; anything missing or invalid takes the default value. */
 export function buildConfig(rows: ConfigRow[]): Config {
   const config: Config = { ...DEFAULT_CONFIG, panel_emails: [] };
   for (const { clave: key, valor: value } of rows) {
@@ -33,14 +33,14 @@ export function buildConfig(rows: ConfigRow[]): Config {
     }
     switch (key) {
       case "whatsapp": {
-        // E.164 sin el "+" (lo que pide wa.me), con Argentina como país por defecto.
+        // E.164 without the "+" (what wa.me expects), with Argentina as the default country.
         const n = parsePhoneNumberFromString(v, "AR");
         if (n?.isValid()) config.whatsapp = n.number.slice(1);
         else log({ event: "config_invalid_value", key });
         break;
       }
       case "instagram": {
-        // Acepta "@usuario", "usuario" o la URL del perfil (con o sin https:// y www.).
+        // Accepts "@user", "user" or the profile URL (with or without https:// and www.).
         const user = v
           .replace(/^https?:\/\//i, "")
           .replace(/^www\./i, "")
@@ -52,7 +52,7 @@ export function buildConfig(rows: ConfigRow[]): Config {
         break;
       }
       case "panel_emails":
-        // En minúsculas: la lista del panel se compara sin importar cómo se escribió el mail (AD-8).
+        // Lowercased: the panel list is matched regardless of how the email was typed (AD-8).
         config.panel_emails = v.toLowerCase().split(/[\s,;]+/).filter(Boolean);
         break;
       default:
@@ -62,7 +62,7 @@ export function buildConfig(rows: ConfigRow[]): Config {
   return config;
 }
 
-/** Config con valores por defecto aunque la planilla no responda. */
+/** Config with default values even if the spreadsheet does not respond. */
 export async function getConfig(repo: ConfigRepo): Promise<{ config: Config; available: boolean }> {
   const r = await repo.readConfig();
   if (!r.ok) return { config: { ...DEFAULT_CONFIG }, available: false };

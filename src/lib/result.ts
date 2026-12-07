@@ -1,5 +1,5 @@
-// Convención de resultados de los servicios (ver arquitectura, "Resultados"):
-// { ok: true, data } | { ok: false, error }, con los códigos cerrados de AD-15.
+// Service result convention (see architecture, "Resultados"):
+// { ok: true, data } | { ok: false, error }, with the closed codes of AD-15.
 export type Result<T, E extends string = string> = { ok: true; data: T } | { ok: false; error: E };
 
 export const ok = <T>(data: T): { ok: true; data: T } => ({ ok: true, data });

@@ -10,14 +10,14 @@ const html = `<html><body><picture data-photo="goulash" data-origin="reference">
 <picture data-photo="salon" data-origin="el-muro"><img></picture><p>[texto a escribir]</p>
 <script>self.__next_f.push([1,"[\\"x\\"]"])</script><p>Hola</p></body></html>`;
 
-describe("guarda de borradores", () => {
-  it("lista las fotos de referencia y los textos de borrador visibles", () => {
+describe("draft guard", () => {
+  it("lists reference photos and visible draft texts", () => {
     const r = checkPages({ "/": html });
     expect(r.photos).toEqual(["goulash"]);
     expect(r.texts).toEqual(["[texto a escribir]"]);
     expect(checkPages({ "/": "<p>Demo del boceto</p>" }).texts.length).toBeGreaterThan(0);
   });
-  it("bloquea en Vercel salvo ALLOW_DRAFT=1; local solo avisa", () => {
+  it("blocks on Vercel unless ALLOW_DRAFT=1; local only warns", () => {
     expect(guardMode({ VERCEL_ENV: "production" })).toEqual({ strict: true, allowed: false });
     expect(guardMode({ VERCEL_ENV: "production", ALLOW_DRAFT: "1" })).toEqual({ strict: true, allowed: true });
     expect(guardMode({})).toEqual({ strict: false, allowed: false });
@@ -27,8 +27,8 @@ describe("guarda de borradores", () => {
   });
 });
 
-describe("guarda sobre el HTML real de <Foto>", () => {
-  it("reporta solo las fotos de referencia", () => {
+describe("guard on the real <Photo> HTML", () => {
+  it("reports only reference photos", () => {
     const html = renderToStaticMarkup(
       createElement("main", null, createElement(Photo, { photoKey: "lentejas", locale: "es", sizes: "100vw" }), createElement(Photo, { photoKey: "salon", locale: "es", sizes: "100vw" })),
     );
@@ -36,15 +36,15 @@ describe("guarda sobre el HTML real de <Foto>", () => {
   });
 });
 
-describe("guarda sobre el manifiesto", () => {
-  it("lista todas las fotos de referencia de src/content/images.ts, usadas o no", () => {
+describe("guard on the manifest", () => {
+  it("lists every reference photo in src/content/images.ts, used or not", () => {
     const source = fs.readFileSync(new URL("../src/content/images.ts", import.meta.url), "utf8");
     const expected = Object.entries(images).filter(([, i]) => i.origin === "reference").map(([k]) => k).sort();
     expect(expected.length).toBeGreaterThan(0);
     expect(manifestReferencePhotos(source)).toEqual(expected);
   });
 
-  it("sin fotos de referencia no lista nada", () => {
+  it("lists nothing when there are no reference photos", () => {
     expect(manifestReferencePhotos(`export const images = {\n  salon: {\n    origin: "el-muro",\n  },\n};`)).toEqual([]);
   });
 });

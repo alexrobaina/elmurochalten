@@ -1,6 +1,6 @@
-// avisar(evento, reserva, mesa) (AD-6): al cliente, por mail y en el idioma de la reserva.
-// `mesa` ({ compartida, foto }) la resuelve features/bookings desde el mismo snapshot que usó la operación.
-// Un fallo de mail no deshace nada: devuelve mail_failed y quien llama escribe `aviso_error`.
+// notify(event, booking, table) (AD-6): to the customer, by email and in the booking's locale.
+// `table` ({ shared, photo }) is resolved by features/bookings from the same snapshot the operation used.
+// A mail failure undoes nothing: it returns mail_failed and the caller writes `aviso_error`.
 import type { Config } from "@/features/config/types";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
 import type { Booking } from "@/features/bookings/types";
@@ -19,13 +19,13 @@ export type NoticeTable = { shared: boolean; photo?: string };
 export type NoticeDeps = {
   mailer: Mailer;
   config: Pick<Config, "tolerancia_min" | "whatsapp" | "mail_restaurante">;
-  /** cancelLink(reserva), ya con secreto y dominio. */
+  /** cancelLink(booking), already with secret and domain. */
   bookingLink: (r: Booking) => string;
-  /** URL absoluta del JPEG de 600 px de una foto del manifiesto. */
+  /** Absolute URL of the 600 px JPEG of a manifest photo. */
   mailPhotoUrl: (key: string) => string | undefined;
 };
 
-/** Mensaje de WhatsApp del cliente a El Muro sobre su reserva (mail, ticket y página de la reserva). */
+/** WhatsApp message from the customer to El Muro about their booking (mail, ticket and booking page). */
 export function bookingReplyWhatsappLink(number: string, r: Pick<Booking, "date" | "time" | "name" | "locale">): string {
   const day = formatDate(r.date, INTL_LOCALE[r.locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
   return linkWhatsapp(number, localize(r.locale, "wa.tengo", { dia: day, hora: r.time, nombre: r.name }));

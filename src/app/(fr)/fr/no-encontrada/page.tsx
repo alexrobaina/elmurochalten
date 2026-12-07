@@ -1,9 +1,9 @@
 import { NotFoundView } from "@/components/NotFoundView";
 import { notFoundMetadata } from "@/lib/metadata";
 
-// Destino de las rutas desconocidas de este idioma (src/proxy.ts la sirve con estado 404).
-// Es una página estática y no un notFound(): con layouts raíz por idioma, el not-found
-// del segmento sale sin contenido en el HTML, y la página tiene que verse sin JS.
+// Target for this locale's unknown routes (src/proxy.ts serves it with a 404 status).
+// It is a static page, not a notFound(): with one root layout per locale, the segment's
+// not-found ships with no content in the HTML, and the page has to work without JS.
 export const metadata = notFoundMetadata("fr");
 
 export default function Page() {

@@ -1,4 +1,4 @@
-// Adaptador de Google Sheets: implementa los puertos de carta, config, horarios y reservas.
+// Google Sheets adapter: implements the menu, config, schedules and bookings ports.
 import type { MenuRepo } from "@/features/menu/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
@@ -49,10 +49,10 @@ export const schedulesRepo: SchedulesRepo = {
 };
 
 /**
- * Reservas y Bloqueos de la última lectura sin caché: la de la misma operación, bajo el candado (AD-3). Las
- * escrituras ubican la fila por `id` con esta lectura y releen solo la celda `id` antes de escribir (AD-14), así
- * la relectura es una llamada corta que entra en el presupuesto del candado. Solo para usar bajo el candado:
- * el candado es único, así que nunca hay dos operaciones usándola a la vez.
+ * Reservas and Bloqueos from the last uncached read: the one from the same operation, under the lock (AD-3).
+ * Writes find the row by `id` with this read and re-read only the `id` cell before writing (AD-14), so
+ * the re-read is a short call that fits in the lock budget. Only for use under the lock:
+ * the lock is single, so there are never two operations using it at once.
  */
 let last: { Reservas: SheetValues; Bloqueos: SheetValues } | null = null;
 
@@ -60,7 +60,7 @@ async function valuesOf(sheet: "Reservas" | "Bloqueos"): Promise<SheetValues> {
   return last?.[sheet] ?? (await batchGet([sheet]))[sheet];
 }
 
-/** Fila (1 = encabezado) del id según la última lectura, confirmada releyendo su celda `id`. null: no está o se movió. */
+/** Row (1 = header) of the id per the last read, confirmed by re-reading its `id` cell. null: missing or moved. */
 async function confirmedRow(sheet: "Reservas" | "Bloqueos", values: SheetValues, id: string): Promise<number | null> {
   const row = rowOfId(values, id);
   if (row === null) return null;
@@ -97,7 +97,7 @@ export const bookingsRepo: BookingsRepo = {
 
   async readForWrite() {
     try {
-      // El sheetId de Bloqueos (para writeClosures) se pide una vez por proceso, junto con la lectura.
+      // The Bloqueos sheetId (for writeClosures) is fetched once per process, along with the read.
       const [h] = await Promise.all([batchGet(WRITE_SHEETS), sheetIds().catch(() => null)]);
       last = { Reservas: h.Reservas, Bloqueos: h.Bloqueos };
       const l = {
@@ -144,11 +144,11 @@ export const bookingsRepo: BookingsRepo = {
       const header = values[0] ?? [];
       const cells = Object.entries(changesToCells(changes)).map(([name, value]) => {
         const col = column(header, name);
-        if (col < 0) throw new Error(`falta la columna ${name}`);
+        if (col < 0) throw new Error(`column ${name} is missing`);
         return { col, value };
       });
       if (!cells.length) return ok(null);
-      // La fila se ubica por id y la columna por encabezado; antes de escribir se relee la celda id (AD-14).
+      // The row is found by id and the column by header; the id cell is re-read before writing (AD-14).
       const row = await confirmedRow("Reservas", values, id);
       if (row === null) {
         log({ event: "sheets_row_not_found", bookingId: id });
@@ -183,7 +183,7 @@ export const bookingsRepo: BookingsRepo = {
       const colId = column(header, "id");
       const rows = revoke.map((id) => rowOfId(values, id));
       if (rows.some((f) => f === null)) return unavailable;
-      // Una sola relectura para todas las celdas id (AD-14) y una sola escritura para todo (AD-19).
+      // A single re-read for all the id cells (AD-14) and a single write for everything (AD-19).
       const current = await rereadCells("Bloqueos", rows.map((f) => `${letter(colId + 1)}${f}`));
       if (current.some((v, i) => v !== revoke[i])) {
         log({ event: "sheets_row_not_found", sheet: "Bloqueos" });

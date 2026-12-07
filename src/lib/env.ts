@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-// Variables de entorno validadas (AD-12). En env van solo secretos e ids de servicios;
-// los datos que cambian van en la hoja Config (AD-16) y lo fijo en src/content/site.ts.
+// Validated environment variables (AD-12). Only secrets and service ids go in env;
+// data that changes goes in the Config tab (AD-16) and fixed data in src/content/site.ts.
 const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const text = z.preprocess(emptyToUndefined, z.string().optional());
 
@@ -12,25 +12,25 @@ const schema = z
     GOOGLE_SERVICE_ACCOUNT_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
     GOOGLE_PRIVATE_KEY: text,
     VERCEL_ENV: z.preprocess(emptyToUndefined, z.enum(["production", "preview", "development"]).optional()),
-    // Reservas (AD-3, AD-6, AD-12): candado en Upstash, mails con Resend, firma de los links de cancelación.
+    // Bookings (AD-3, AD-6, AD-12): lock in Upstash, emails with Resend, signing of cancellation links.
     UPSTASH_REDIS_REST_URL: z.preprocess(emptyToUndefined, z.url().optional()),
     UPSTASH_REDIS_REST_TOKEN: text,
     RESEND_API_KEY: text,
-    /** Remitente, por ejemplo "El Muro <reservas@dominio>". */
+    /** Sender, for example "El Muro <reservas@domain>". */
     MAIL_FROM: text,
-    /** En preview, todos los mails van acá (Lenga), nunca al cliente. */
+    /** In preview, every email goes here (Lenga), never to the customer. */
     MAIL_REDIRECT: z.preprocess(emptyToUndefined, z.email().optional()),
-    RESERVAS_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "al menos 32 caracteres").optional()),
-    // Panel del equipo (AD-8): login de Google propio con cookie firmada y lista de mails.
+    RESERVAS_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "at least 32 characters").optional()),
+    // Team panel (AD-8): own Google login with a signed cookie and an email allowlist.
     GOOGLE_OAUTH_CLIENT_ID: text,
     GOOGLE_OAUTH_CLIENT_SECRET: text,
-    /** Firma la cookie de sesión del panel (HMAC-SHA256). */
-    PANEL_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "al menos 32 caracteres").optional()),
-    /** Mails de Lenga con acceso al panel, además de `panel_emails` de Config. Separados por coma. */
+    /** Signs the panel session cookie (HMAC-SHA256). */
+    PANEL_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "at least 32 characters").optional()),
+    /** Lenga emails with panel access, in addition to `panel_emails` from Config. Comma-separated. */
     PANEL_EMAILS_ADMIN: text,
-    /** Reloj de desarrollo del panel (solo DATA_SOURCE=local): "HH:mm" de hoy o un instante ISO. Desde ahí corre. */
+    /** Panel development clock (DATA_SOURCE=local only): "HH:mm" today or an ISO instant. It runs from there. */
     PANEL_AHORA: text,
-    // Marcas que pone cada host al compilar y servir. Sin ninguna, es una máquina de desarrollo.
+    // Flags each host sets when building and serving. With none, it's a development machine.
     VERCEL: text,
     NETLIFY: text,
     CF_PAGES: text,
@@ -38,37 +38,37 @@ const schema = z
   .superRefine((e, ctx) => {
     if (e.DATA_SOURCE === "sheets") {
       for (const key of ["GOOGLE_SHEET_ID", "GOOGLE_SERVICE_ACCOUNT_EMAIL", "GOOGLE_PRIVATE_KEY"] as const) {
-        if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: "obligatoria con DATA_SOURCE=sheets" });
+        if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: "required with DATA_SOURCE=sheets" });
       }
     }
     if (e.DATA_SOURCE === "sheets") {
       for (const key of ["PANEL_SECRET", "GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"] as const) {
-        if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: "obligatoria con DATA_SOURCE=sheets (panel, AD-8)" });
+        if (!e[key]) ctx.addIssue({ code: "custom", path: [key], message: "required with DATA_SOURCE=sheets (panel, AD-8)" });
       }
     }
-    // AD-1: producción usa siempre la planilla real.
+    // AD-1: production always uses the real spreadsheet.
     if (e.VERCEL_ENV === "production" && e.DATA_SOURCE !== "sheets") {
-      ctx.addIssue({ code: "custom", path: ["DATA_SOURCE"], message: "producción usa siempre DATA_SOURCE=sheets" });
+      ctx.addIssue({ code: "custom", path: ["DATA_SOURCE"], message: "production always uses DATA_SOURCE=sheets" });
     }
   });
 
 export type Env = z.infer<typeof schema>;
 
-/** Entorno para el prefijo del candado (AD-12): producción y preview nunca comparten candado. */
+/** Environment for the lock prefix (AD-12): production and preview never share a lock. */
 export const environment = (e: Env) => (e.DATA_SOURCE === "local" ? "local" : (e.VERCEL_ENV ?? "development"));
 
 /**
- * Datos de ejemplo en una máquina de desarrollo: DATA_SOURCE=local y ningún host (Vercel, Netlify, Cloudflare
- * Pages). Solo así existe el login simulado del panel, el reloj PANEL_AHORA y la cookie sin `Secure`.
+ * Sample data on a development machine: DATA_SOURCE=local and no host (Vercel, Netlify, Cloudflare
+ * Pages). Only then do the panel's simulated login, the PANEL_AHORA clock and the non-`Secure` cookie exist.
  */
 export const isLocalDevMachine = (e: Env) => e.DATA_SOURCE === "local" && !e.VERCEL && !e.NETLIFY && !e.CF_PAGES;
 
-/** Mails con acceso al panel que vienen del entorno (Lenga), en minúsculas. */
+/** Emails with panel access that come from the environment (Lenga), lowercased. */
 export const adminEmails = (e: Env) => (e.PANEL_EMAILS_ADMIN ?? "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
 
 /**
- * Lo que falta para tomar reservas con la planilla real. Sin esto el widget no escribe y ofrece WhatsApp
- * (AD-18): mejor eso que un candado en memoria que no protege entre instancias o un mail que nunca sale.
+ * What's missing to take bookings with the real spreadsheet. Without it the widget doesn't write and offers WhatsApp
+ * (AD-18): better that than an in-memory lock that doesn't protect across instances or an email that never goes out.
  */
 export function missingForBookings(e: Env): string[] {
   if (e.DATA_SOURCE === "local") return [];
@@ -82,11 +82,11 @@ export function readEnv(source: Record<string, string | undefined> = process.env
   const r = schema.safeParse(source);
   if (!r.success) {
     const detail = r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
-    throw new Error(`Variables de entorno inválidas: ${detail}`);
+    throw new Error(`Invalid environment variables: ${detail}`);
   }
   return {
     ...r.data,
-    // La clave privada suele cargarse con los saltos de línea escapados.
+    // The private key is usually set with escaped line breaks.
     GOOGLE_PRIVATE_KEY: r.data.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
   };
 }

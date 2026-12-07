@@ -1,10 +1,10 @@
-// Guarda de build (AD-11): el build de producción falla si quedan fotos de "referencia" (en las páginas
-// generadas o en el manifiesto src/content/images.ts, de donde la planilla puede elegirlas después) o textos
-// de borrador ([…], "Demo", "boceto") en las páginas generadas. Corre después de `next build`.
-//   - Bloquea en Vercel (VERCEL_ENV=production o preview) o con GUARDA_BORRADORES=estricta.
-//   - ALLOW_DRAFT=1 la deja pasar (previews mientras no esté la sesión de fotos).
-//   - En builds locales solo avisa.
-// Uso suelto: node scripts/draft-guard.mjs   (sobre el último build)
+// Build guard (AD-11): the production build fails if "reference" photos remain (in the generated pages
+// or in the src/content/images.ts manifest, from which the spreadsheet can pick them later) or draft
+// texts ([…], "Demo", "boceto") remain in the generated pages. Runs after `next build`.
+//   - Blocks on Vercel (VERCEL_ENV=production or preview) or with GUARDA_BORRADORES=estricta.
+//   - ALLOW_DRAFT=1 lets it pass (previews until the photo shoot happens).
+//   - In local builds it only warns.
+// Standalone use: node scripts/draft-guard.mjs   (on the last build)
 import fs from "node:fs";
 import path from "node:path";
 import { guardMode, manifestReferencePhotos, checkPages } from "./draft-guard-lib.mjs";
@@ -13,13 +13,13 @@ const DIR = path.resolve(".next/server/app");
 const PAGES = { "/": "index.html", "/en": "en.html", "/fr": "fr.html" };
 
 const pages = {};
-for (const [path, file] of Object.entries(PAGES)) {
+for (const [route, file] of Object.entries(PAGES)) {
   const f = path.join(DIR, file);
   if (!fs.existsSync(f)) {
-    console.error(`✗ Guarda: falta ${path.relative(process.cwd(), f)}. ¿Corriste next build?`);
+    console.error(`✗ Draft guard: ${path.relative(process.cwd(), f)} is missing. Did you run next build?`);
     process.exit(1);
   }
-  pages[path] = fs.readFileSync(f, "utf8");
+  pages[route] = fs.readFileSync(f, "utf8");
 }
 
 const inPages = checkPages(pages);
@@ -29,17 +29,17 @@ const { texts } = inPages;
 const { strict, allowed } = guardMode(process.env);
 
 if (!photos.length && !texts.length) {
-  console.log("✓ Guarda de borradores: sin fotos de referencia ni textos de borrador.");
+  console.log("✓ Draft guard: no reference photos or draft texts.");
   process.exit(0);
 }
 
 const lines = [];
-if (photos.length) lines.push(`Fotos de referencia (${photos.length}, en las páginas o en src/content/images.ts): ${photos.join(", ")}`);
-if (texts.length) lines.push(`Textos de borrador (${texts.length}):\n  - ${texts.join("\n  - ")}`);
+if (photos.length) lines.push(`Reference photos (${photos.length}, in the pages or in src/content/images.ts): ${photos.join(", ")}`);
+if (texts.length) lines.push(`Draft texts (${texts.length}):\n  - ${texts.join("\n  - ")}`);
 const detail = lines.join("\n");
 
 if (strict && !allowed) {
-  console.error(`✗ Guarda de borradores: el build de producción no puede publicar borradores (AD-11).\n${detail}\nReemplazalos, o usá ALLOW_DRAFT=1 solo en un preview.`);
+  console.error(`✗ Draft guard: the production build can't publish drafts (AD-11).\n${detail}\nReplace them, or use ALLOW_DRAFT=1 only on a preview.`);
   process.exit(1);
 }
-console.warn(`⚠ Guarda de borradores (${allowed ? "ALLOW_DRAFT=1" : "build local"}): quedan borradores.\n${detail}`);
+console.warn(`⚠ Draft guard (${allowed ? "ALLOW_DRAFT=1" : "local build"}): drafts remain.\n${detail}`);

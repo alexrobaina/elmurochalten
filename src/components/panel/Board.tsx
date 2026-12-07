@@ -1,7 +1,7 @@
 "use client";
-// Tablero de Hoy (EXPERIENCE.md): un <table> real, con <caption>, una columna por hora de Horarios y una fila por
-// mesa activa. Una reserva es un <td colspan> desde su hora hasta el final o hasta que se libera. La columna de
-// mesas queda fija al deslizar. Las celdas tienen ids estables para devolverles el foco al cerrar la hoja.
+// Today's board (EXPERIENCE.md): a real <table>, with <caption>, one column per Horarios time and one row per
+// active table. A booking is a <td colspan> from its time to the end or until it's released. The tables
+// column stays fixed on swipe. Cells have stable ids to get focus back when the sheet closes.
 import { capacity, capacityLong, accessibleName, type BoardDay, type BookingItem } from "@/features/bookings/board";
 
 export const cellId = (bookingId: string, table: string) => `cell-${bookingId}-${table.replace(/\W/g, "")}`;

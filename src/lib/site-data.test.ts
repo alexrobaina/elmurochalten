@@ -1,4 +1,4 @@
-// Matriz "Sheets caído": sin planilla y sin caché previa, la página sale sin carta y el widget ofrece WhatsApp.
+// "Sheets down" matrix: with no spreadsheet and no previous cache, the page renders without the menu and the widget offers WhatsApp.
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "@/features/config/types";
 import { fail } from "@/lib/result";
@@ -14,8 +14,8 @@ vi.mock("./availability", () => ({ loadAvailability: async () => null }));
 
 const { loadSite } = await import("./site-data");
 
-describe("cargarSitio con la planilla caída", () => {
-  it("carta null, sin plato destacado, Config por defecto y reservas no disponibles", async () => {
+describe("loadSite with the spreadsheet down", () => {
+  it("null menu, no featured dish, default Config and bookings unavailable", async () => {
     expect(await loadSite("fr")).toEqual({
       menu: null,
       featured: null,

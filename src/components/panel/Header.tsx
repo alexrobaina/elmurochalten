@@ -1,4 +1,4 @@
-// Encabezado de cada pantalla del panel: la marca chica, el título y "Salir" (un POST).
+// Header of each panel screen: the small logo, the title and "Salir" (a POST).
 export function Header({ title, signOut = true }: { title: string; signOut?: boolean }) {
   return (
     <header className="pn-head">
@@ -17,7 +17,7 @@ export function Header({ title, signOut = true }: { title: string; signOut?: boo
   );
 }
 
-/** Lo que se ve mientras la página verifica la sesión y lee la planilla. */
+/** What shows while the page verifies the session and reads the spreadsheet. */
 export function Loading({ title }: { title: string }) {
   return (
     <div className="pn-app">
@@ -29,7 +29,7 @@ export function Loading({ title }: { title: string }) {
   );
 }
 
-/** Banda fija de error cuando la planilla (o Config) no responde al abrir una pantalla. */
+/** Fixed error banner when the spreadsheet (or Config) doesn't respond on opening a screen. */
 export function ReadBanner() {
   return (
     <div className="pn-banner pn-banner-fixed" role="alert">

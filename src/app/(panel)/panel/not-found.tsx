@@ -1,4 +1,4 @@
-// 404 dentro del panel, con su layout (sin esto, un 404 bajo /panel sale vacío: hay un layout raíz por grupo).
+// 404 inside the panel, with its layout (without it, a 404 under /panel comes out empty: one root layout per group).
 import Link from "next/link";
 import { Header } from "@/components/panel/Header";
 

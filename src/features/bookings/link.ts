@@ -1,5 +1,5 @@
-// Link de la página de la reserva, para cancelarla desde el mail (AD-5). Solo servidor.
-// Lo arma únicamente cancelLink: HMAC del id con RESERVAS_SECRET. Ruta: prefijo del idioma + reserva/{id}?f={firma}.
+// Link to the booking page, to cancel it from the mail (AD-5). Server only.
+// Built only by cancelLink: HMAC of the id with RESERVAS_SECRET. Path: locale prefix + reserva/{id}?f={signature}.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Locale } from "@/lib/i18n";
 import type { Booking } from "./types";
@@ -15,10 +15,10 @@ export function isValidSignature(id: string, signature: string, secret: string):
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Ruta relativa de la página de la reserva, en el idioma de la reserva. */
+/** Relative path of the booking page, in the booking's locale. */
 export const bookingPath = (r: Pick<Booking, "id" | "locale">, secret: string) =>
   `${LOCALE_PREFIX[r.locale]}/reserva/${encodeURIComponent(r.id)}?f=${sign(r.id, secret)}`;
 
-/** URL absoluta para el mail y el ticket. */
+/** Absolute URL for the mail and the ticket. */
 export const cancelLink = (r: Pick<Booking, "id" | "locale">, { secret, base }: { secret: string; base: string }) =>
   `${base.replace(/\/+$/, "")}${bookingPath(r, secret)}`;

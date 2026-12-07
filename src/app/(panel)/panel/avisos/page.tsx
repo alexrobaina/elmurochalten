@@ -1,5 +1,5 @@
-// Panel · Avisos: mails que fallaron, reservas en días cerrados, para revisar, filas con problemas, nuevas y
-// cancelaciones.
+// Panel · Avisos (Notices): failed mails, bookings on closed days, to review, rows with problems, new ones and
+// cancellations.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Notices } from "@/components/panel/Notices";

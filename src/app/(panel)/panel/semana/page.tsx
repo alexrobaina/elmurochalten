@@ -1,4 +1,4 @@
-// Panel · Semana (AD-19, Flujo 5): abrir y cerrar días, cerrar varios días y cerrar unas horas.
+// Panel · Semana (Week, AD-19, Flow 5): open and close days, close several days and close a few hours.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PanelBar } from "@/components/panel/PanelBar";

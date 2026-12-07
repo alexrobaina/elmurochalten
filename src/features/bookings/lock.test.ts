@@ -1,5 +1,5 @@
-// notifyAndRecord (AD-6, AD-14): si el mail falla, escribe `aviso_error` con su propia lectura bajo el candado.
-// En Sheets la fila se ubica con la lectura de la misma operación: sin esa lectura, la escritura no tiene dónde ir.
+// notifyAndRecord (AD-6, AD-14): if the mail fails, it writes `aviso_error` with its own read under the lock.
+// In Sheets the row is located with the same operation's read: without that read, the write has nowhere to go.
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetLocal, bookingsRepo } from "@/adapters/local";
 import { memoryLock } from "@/adapters/lock/memory";
@@ -10,7 +10,7 @@ import { CONFIG, booking } from "./fixtures.test-utils";
 import { createPanelBooking } from "./panel";
 import type { BookingsRepo } from "./port";
 
-/** Un repo como el de Sheets: cada escritura exige una lectura bajo el candado después de la escritura anterior. */
+/** A repo like the Sheets one: each write requires a read under the lock after the previous write. */
 function repoRequiringRead() {
   let read = false;
   const writes: string[] = [];
@@ -54,8 +54,8 @@ function deps(repo: BookingsRepo): BookingDeps {
 
 beforeEach(() => resetLocal());
 
-describe("avisarYRegistrar", () => {
-  it("con el mail caído, lee bajo el candado y después escribe aviso_error", async () => {
+describe("notifyAndRecord", () => {
+  it("with mail down, reads under the lock and then writes aviso_error", async () => {
     const { repo, writes } = repoRequiringRead();
     const r = await createPanelBooking(
       { requestId: "01JDQ8Z6V3X9K2M4N5P6Q7R8S9", date: "2026-11-28", time: "19:00", partySize: 2, name: "Smith", phone: "+447911123456", email: "s@example.com", locale: "en" },
@@ -67,9 +67,9 @@ describe("avisarYRegistrar", () => {
     expect(l.ok && l.data.bookings[0].noticeError).toBe("confirmacion");
   });
 
-  it("si la reserva ya no está en la lectura, no escribe", async () => {
+  it("if the booking is no longer in the read, does not write", async () => {
     const { repo, writes } = repoRequiringRead();
-    const ghost = booking({ id: "NOESTA" });
+    const ghost = booking({ id: "MISSING" });
     expect(await notifyAndRecord(deps(repo), "confirmacion", ghost, { shared: false }, CONFIG)).toBe(false);
     expect(writes).toEqual([]);
   });
