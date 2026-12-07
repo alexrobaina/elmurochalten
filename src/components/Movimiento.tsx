@@ -122,7 +122,6 @@ function montar(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, verLabel
         },
       });
       $$(".panel").forEach((pnl, k) => {
-        G.fromTo(pnl.querySelector(".pmedia img"), { xPercent: -3 }, { xPercent: 3, ease: "none", scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left right", end: "right left", scrub: true } });
         if (k === 0) return;
         G.from(pnl.querySelectorAll(".sol, .ptime, .plabel, h3, .pcopy p"), { y: 36, autoAlpha: 0, stagger: 0.08, ease: "expo.out", duration: 1.2, scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left 65%", toggleActions: "play none none reverse" } });
       });

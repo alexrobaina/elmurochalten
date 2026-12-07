@@ -34,6 +34,15 @@ export const imagenes = {
       fr: "La façade d’El Muro à la tombée du jour : la maison en bois éclairée, l’enseigne sculptée et les collines derrière",
     },
   },
+  // El asador del patio con el cordero en la cruz (sesión del 5/12/2026). Foto de "La casa".
+  "asador-patio": {
+    origen: "el-muro",
+    alt: {
+      es: "Cordero en la cruz sobre las brasas en el patio de El Muro; al lado, el asador mira el fuego y detrás asoma el cerro",
+      en: "Lamb on the cross over the embers in El Muro's yard; beside it, the cook watches the fire with the mountain behind",
+      fr: "Agneau à la croix sur les braises dans la cour d’El Muro ; à côté, l’asador surveille le feu, la montagne derrière",
+    },
+  },
   "torre-atardecer": {
     origen: "lenga",
     credito: "Lenga Studio · El Chaltén",

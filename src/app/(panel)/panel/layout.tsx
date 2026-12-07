@@ -17,7 +17,7 @@ export const viewport: Viewport = { themeColor: "#2E1E15", width: "device-width"
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={fuentes}>
-      <body className="pn-body">
+      <body className="pn-body" suppressHydrationWarning>
         <PanelCliente>{children}</PanelCliente>
       </body>
     </html>

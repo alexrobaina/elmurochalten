@@ -1,4 +1,15 @@
 {
+  "asador-patio": {
+    "width": 1600,
+    "height": 1067,
+    "widths": [
+      480,
+      800,
+      1200,
+      1600
+    ],
+    "blur": "data:image/webp;base64,UklGRmYAAABXRUJQVlA4IFoAAADQAwCdASoYABAALrV2u12jqampiYC0SygE6AEyIdrXCmPKrO8zygAA/u7CQAMyUntbsb2/T2crcOSuKa8PFgINDMnEEO78AhSyyA6zfJ3hw3r9Fi9rNT2MAAA="
+  },
   "bife": {
     "width": 1280,
     "height": 1920,

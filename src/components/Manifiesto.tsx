@@ -6,7 +6,7 @@ import { Foto } from "./Foto";
 import { Arco } from "./Logo";
 
 // "La casa": la historia de El Muro contada como una carta de la casa, no como un párrafo gigante.
-// A la izquierda, la foto real del atardecer sobre el cordón del Torre con el arco del logo detrás
+// A la izquierda, la foto del asador en el patio (horizontal, entera) con el arco del logo detrás
 // (salvia y azul petróleo, sus colores); a la derecha, la frase como titular, la bajada y la firma.
 export function Manifiesto({ idioma, t }: { idioma: Idioma; t: T }) {
   return (
@@ -15,7 +15,7 @@ export function Manifiesto({ idioma, t }: { idioma: Idioma; t: T }) {
         <figure className="casa-foto">
           <Arco className="casa-arco" />
           <div className="casa-marco">
-            <Foto clave="torre-atardecer" idioma={idioma} sizes="(min-width: 901px) 38vw, 90vw" />
+            <Foto clave="asador-patio" idioma={idioma} sizes="(min-width: 901px) 44vw, 92vw" />
           </div>
           <figcaption>{t("m.cap")}</figcaption>
         </figure>
@@ -28,7 +28,7 @@ export function Manifiesto({ idioma, t }: { idioma: Idioma; t: T }) {
           <div className="msign">
             <span className="hand">{t("m.sign")}</span>
             <span>{t("m.note")}</span>
-            {hayReferencias(["torre-atardecer"]) && <span>{t("refs")}</span>}
+            {hayReferencias(["asador-patio"]) && <span>{t("refs")}</span>}
           </div>
         </div>
       </div>

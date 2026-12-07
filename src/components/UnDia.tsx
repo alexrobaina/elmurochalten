@@ -9,10 +9,10 @@ import { Foto, MarcaFoto } from "./Foto";
 // De 12:00 a 22:30, el horario de El Muro. Detrás de la ventana asoma el sol: alto al mediodía, de costado a la tarde,
 // bajo al atardecer y de noche es la luna.
 const PANELES: { hora: string; n: 1 | 2 | 3 | 4; foto: ClaveImagen }[] = [
-  { hora: "12:00", n: 1, foto: "locro" },
-  { hora: "14:00", n: 2, foto: "goulash" },
-  { hora: "18:00", n: 3, foto: "cordero-asador" },
-  { hora: "21:00", n: 4, foto: "bife" },
+  { hora: "12:00", n: 1, foto: "goulash" },
+  { hora: "14:00", n: 2, foto: "cordero-asador" },
+  { hora: "18:00", n: 3, foto: "bife" },
+  { hora: "21:00", n: 4, foto: "locro" },
 ];
 
 // "12:00" → la hora grande y los minutos chicos, como en un horario impreso.
@@ -46,7 +46,7 @@ export function UnDia({ idioma, t }: { idioma: Idioma; t: T }) {
             <div className="pventana">
               <span className="sol" aria-hidden="true" />
               <div className="pmedia">
-                <Foto clave={p.foto} idioma={idioma} sizes="(max-width: 900px) 84vw, 36vw" />
+                <Foto clave={p.foto} idioma={idioma} sizes="(max-width: 900px) 92vw, 34vw" />
                 <MarcaFoto clave={p.foto} idioma={idioma} />
               </div>
             </div>
