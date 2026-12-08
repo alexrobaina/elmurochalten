@@ -109,12 +109,17 @@ const time = z.preprocess((v) => {
   return v;
 }, z.string().refine(isTime, "hora HH:mm"));
 
+/** Undoes the ' that safeCell prepends to free text starting with = + - @. */
+export const stripQuote = (s: string) => s.replace(/^'(?=[=+\-@])/, "");
+const stripQuoteOptional = (s: string | undefined) => (s === undefined ? s : stripQuote(s));
+
 const sectionSchema = z
   .object({ id: slug, orden: integer, nombre_es: requiredText, nombre_en: optionalText, nombre_fr: optionalText, visible: checkbox(true) })
   .transform((s): MenuSection => ({
     id: s.id,
     order: s.orden,
-    name: { es: s.nombre_es, en: s.nombre_en, fr: s.nombre_fr },
+    // Free text: people and the panel write it, and the panel goes through safeCell (AD-13).
+    name: { es: stripQuote(s.nombre_es), en: stripQuoteOptional(s.nombre_en), fr: stripQuoteOptional(s.nombre_fr) },
     visible: s.visible,
   }));
 
@@ -138,8 +143,10 @@ const dishSchema = z
     id: p.id,
     sectionId: p.seccion_id,
     order: p.orden,
-    name: { es: p.nombre_es, en: p.nombre_en, fr: p.nombre_fr },
-    description: p.descripcion_es ? { es: p.descripcion_es, en: p.descripcion_en, fr: p.descripcion_fr } : undefined,
+    name: { es: stripQuote(p.nombre_es), en: stripQuoteOptional(p.nombre_en), fr: stripQuoteOptional(p.nombre_fr) },
+    description: p.descripcion_es
+      ? { es: stripQuote(p.descripcion_es), en: stripQuoteOptional(p.descripcion_en), fr: stripQuoteOptional(p.descripcion_fr) }
+      : undefined,
     price: p.precio,
     photo: p.foto,
     veggie: p.veggie,
@@ -189,10 +196,6 @@ const tableSchema = z
       photo: m.foto,
     }),
   );
-
-/** Undoes the ' that safeCell prepends to free text starting with = + - @. */
-const stripQuote = (s: string) => s.replace(/^'(?=[=+\-@])/, "");
-const stripQuoteOptional = (s: string | undefined) => (s === undefined ? s : stripQuote(s));
 
 const bookingSchema = z
   .object({
@@ -339,6 +342,14 @@ export function safeCell(v: string | number | boolean | undefined | null): strin
   if (v === undefined || v === null) return "";
   if (typeof v !== "string") return v;
   return /^[=+\-@]/.test(v) ? `'${v}` : v;
+}
+
+/**
+ * Secciones and Carta cells written from the panel (AD-21): every text goes through safeCell. Ids are slugs and `foto`
+ * a key or URL, so they never start with = + - @ and stay as they are.
+ */
+export function menuCellsToSheet(cells: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
+  return Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, safeCell(v)]));
 }
 
 /** A booking as cells, by column name (the adapter orders them by the real header). */

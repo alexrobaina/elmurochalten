@@ -1,6 +1,7 @@
 import type { LocalizedText } from "@/lib/i18n";
 
-// Secciones and Carta sheets (see architecture, data model). People edit them; the app only reads (AD-2).
+// Secciones and Carta sheets (see architecture, data model). People edit them in the spreadsheet and in the panel's
+// "Carta" screen (AD-2, AD-21).
 export type MenuSection = { id: string; order: number; name: LocalizedText; visible: boolean };
 
 export type Dish = {
@@ -11,7 +12,7 @@ export type Dish = {
   description?: LocalizedText;
   /** Integer, in pesos. */
   price: number;
-  /** Key in the src/content/images.ts manifest. */
+  /** Key in the src/content/images.ts manifest or URL of a photo uploaded from the panel (AD-11, AD-21). Unvalidated. */
   photo?: string;
   veggie: boolean;
   visible: boolean;
@@ -26,6 +27,7 @@ export type DishView = {
   /** Below the name: the description, or the name in the other locales. */
   subtitle: string;
   price: number;
+  /** Manifest key or uploaded photo URL (already validated): see `Photo`. */
   photo?: string;
   veggie: boolean;
 };

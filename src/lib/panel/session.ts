@@ -76,15 +76,40 @@ export async function createSession(email: string) {
   await saveSession(newSession(email, Date.now()));
 }
 
+export type MenuAccess = "yes" | "no" | "config_down";
+
+/**
+ * Can this email edit the menu (AD-21)? `carta_emails` (Config) + `PANEL_EMAILS_ADMIN` (env), checked on every request
+ * like panel access. They also need panel access (`panel_emails`) to get in. If Config doesn't respond: `config_down`
+ * (the error band, never "no access").
+ */
+export async function canEditMenu(email: string): Promise<MenuAccess> {
+  const e = env();
+  const admin = adminEmails(e);
+  if (isLocalDevMachine(e)) admin.push(SIMULATED_EMAIL);
+  if (hasAccess(email, panelAllowlist([], admin))) return "yes";
+  try {
+    const { config, available } = await getConfig((await getRepos()).config);
+    if (!available) return "config_down";
+    return hasAccess(email, panelAllowlist(config.carta_emails, admin)) ? "yes" : "no";
+  } catch (error) {
+    log({ event: "panel_config_down", error });
+    return "config_down";
+  }
+}
+
 /**
  * For pages: with no session, to Entrar with the return to this screen; with no access, to Entrar with the notice.
- * If Config doesn't respond, returns `config_down` and the page shows the error band.
+ * If Config doesn't respond, returns `config_down` and the page shows the error band. `menu`: shows the Carta tab
+ * (`menuAccess` tells the Carta page "no" apart from Config down).
  */
-export async function requireSession(path: string): Promise<{ email: string; configDown: false } | { email: string; configDown: true }> {
+export async function requireSession(path: string): Promise<{ email: string; configDown: boolean; menu: boolean; menuAccess: MenuAccess }> {
   const s = await readSession();
   if (s.status === "no_session") redirect(`/panel/entrar?vuelta=${encodeURIComponent(path)}`);
   if (s.status === "no_access") redirect("/panel/entrar?error=acceso");
-  return { email: s.email, configDown: s.status === "config_down" };
+  const configDown = s.status === "config_down";
+  const menuAccess: MenuAccess = configDown ? "config_down" : await canEditMenu(s.email);
+  return { email: s.email, configDown, menu: menuAccess === "yes", menuAccess };
 }
 
 /**

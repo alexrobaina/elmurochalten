@@ -12,6 +12,7 @@ export const CONFIG_KEYS = [
   "horario_atencion_fr",
   "plato_destacado",
   "panel_emails",
+  "carta_emails",
 ] as const;
 
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
@@ -35,6 +36,8 @@ export type Config = {
   horario_atencion_fr: string;
   plato_destacado: string;
   panel_emails: string[];
+  /** Who edits the menu from the panel (AD-21), besides PANEL_EMAILS_ADMIN. Lowercase. */
+  carta_emails: string[];
 };
 
 export const DEFAULT_CONFIG: Config = {
@@ -50,4 +53,5 @@ export const DEFAULT_CONFIG: Config = {
   horario_atencion_fr: "",
   plato_destacado: "",
   panel_emails: [],
+  carta_emails: [],
 };

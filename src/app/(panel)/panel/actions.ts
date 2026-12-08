@@ -2,7 +2,7 @@
 // Panel server actions (AD-3, AD-8, AD-10). Each one checks the session and the mail allowlist, calls a
 // features/bookings write (under the lock) and, if it wrote, expires `sheet:bookings` and `sheet:closures` with
 // updateTag: the site's widget and the other phone see the change on their next load.
-import { refresh, updateTag } from "next/cache";
+import { refresh } from "next/cache";
 import { z } from "zod";
 import {
   openDay,
@@ -27,24 +27,13 @@ import type { BookingDeps } from "@/features/bookings/service";
 import { normalizePhone } from "@/features/bookings/validation";
 import { isDate, isTime } from "@/lib/dates";
 import { LOCALES } from "@/lib/i18n";
-import { log } from "@/lib/log";
 import { panelDeps } from "@/lib/panel/data";
+import { expireTags } from "@/lib/panel/expire";
 import { actionSession } from "@/lib/panel/session";
 import { TAGS } from "@/lib/tags";
 
 export type ActionErrorCode = PanelErrorCode | "session_expired";
 export type PanelResponse<T> = { ok: true; data: T } | { ok: false; error: ActionErrorCode; detail?: PanelErrorDetail };
-
-/** Changes show up on the next load (AD-10). Outside Next (tests) it does nothing. */
-function expireTags(tags: string[]) {
-  for (const t of tags) {
-    try {
-      updateTag(t);
-    } catch (error) {
-      log({ event: "update_tag_failed", error });
-    }
-  }
-}
 
 async function withSession<T>(fn: (email: string, deps: BookingDeps) => Promise<PanelResult<T>>): Promise<PanelResponse<T>> {
   const s = await actionSession();

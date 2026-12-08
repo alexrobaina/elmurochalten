@@ -56,6 +56,14 @@ describe("menu", () => {
     expect(view[0].veggie).toBe(true);
   });
 
+  it("uploaded photos (Blob host + our path layout) are kept; someone else's URL is dropped", () => {
+    const uploaded = "https://abc123xyz.public.blob.vercel-storage.com/carta/guiso/01JDQ8Z6V3X9K2M4N5P6Q7R8S9-1200.webp";
+    const withUpload: RawMenu = { ...menu, dishes: menu.dishes.map((p) => (p.id === "guiso" ? { ...p, photo: uploaded } : p.id === "lomo" ? { ...p, photo: "https://example.com/lomo.jpg" } : p)) };
+    const view = buildMenu(withUpload, "es");
+    expect(view[0].dishes[0].photo).toBe(uploaded);
+    expect(view[1].dishes.find((p) => p.id === "lomo")?.photo).toBeUndefined();
+  });
+
   it("does not show reference photos in the menu", () => {
     const withReference: RawMenu = { ...menu, dishes: menu.dishes.map((p) => (p.id === "guiso" ? { ...p, photo: "lentejas" } : p)) };
     expect(buildMenu(withReference, "es")[0].dishes[0].photo).toBeUndefined();

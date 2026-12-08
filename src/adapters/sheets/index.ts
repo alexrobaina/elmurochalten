@@ -1,10 +1,10 @@
-// Google Sheets adapter: implements the menu, config, schedules and bookings ports.
-import type { MenuRepo } from "@/features/menu/port";
+// Google Sheets adapter: implements the menu, menu writer, config, schedules and bookings ports.
+import type { MenuKind, MenuRepo, MenuWriter } from "@/features/menu/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import { log } from "@/lib/log";
 import { fail, ok } from "@/lib/result";
-import { addRow, addAndChange, batchGet, writeCells, letter, rereadCells, sheetIds } from "./client";
+import { addRow, addAndChange, batchGet, deleteRow, writeCells, letter, readRanges, rereadCells, sheetIds } from "./client";
 import { WRITE_SHEETS, readPublicSheets, readBookingSheets, type PublicSheets, type BookingSheets } from "./cached-reads";
 import {
   closureToCells,
@@ -17,10 +17,11 @@ import {
   parseBookings,
   parseSections,
   bookingToCells,
+  menuCellsToSheet,
   type SheetValues,
 } from "./parsers";
 import { withFallback } from "./fallback";
-import { column, missingColumns, rowOfId, orderRow } from "./rows";
+import { column, missingColumns, nextFreeRow, rowOfId, orderRow } from "./rows";
 
 const sheets = () => withFallback<PublicSheets>(readPublicSheets, "public-sheets");
 const bookingSheets = () => withFallback<BookingSheets>(readBookingSheets, "booking-sheets");
@@ -31,6 +32,124 @@ export const menuRepo: MenuRepo = {
     const h = await sheets();
     if (!h) return unavailable;
     return ok({ sections: parseSections(h.Secciones).rows, dishes: parseMenu(h.Carta).rows });
+  },
+};
+
+// ── Menu writes from the panel (AD-21) ────────────────────────────────────────────────────────────────
+
+const MENU_SHEET = { section: "Secciones", dish: "Carta" } as const satisfies Record<MenuKind, "Secciones" | "Carta">;
+type MenuSheet = (typeof MENU_SHEET)[MenuKind];
+
+/**
+ * Secciones and Carta from the last uncached read, under the `carta` lock (single per environment, like `last` for
+ * bookings). Writes find rows with it and re-read only the `id` cells.
+ */
+let lastMenu: Record<MenuSheet, SheetValues> | null = null;
+
+async function menuValuesOf(sheet: MenuSheet): Promise<SheetValues> {
+  return lastMenu?.[sheet] ?? (await batchGet([sheet]))[sheet];
+}
+
+/**
+ * Rows (1 = header) of those ids, confirmed by re-reading their `id` cells (AD-14). If someone moved rows meanwhile,
+ * the `id` column is read again and they are located there. null: an id is no longer in the sheet.
+ */
+async function confirmedRows(sheet: MenuSheet, values: SheetValues, ids: string[]): Promise<number[] | null> {
+  const colId = column(values[0] ?? [], "id");
+  if (colId < 0) throw new Error(`${sheet} has no id column`);
+  const idLetter = letter(colId + 1);
+  const rows = ids.map((id) => rowOfId(values, id));
+  if (rows.every((r) => r !== null)) {
+    const current = await rereadCells(sheet, rows.map((r) => `${idLetter}${r}`));
+    if (current.every((v, i) => v === ids[i])) return rows as number[];
+  }
+  const [idColumn] = await readRanges([`'${sheet}'!${idLetter}:${idLetter}`]);
+  const fresh = ids.map((id) => idColumn.findIndex((c, i) => i > 0 && String(c?.[0] ?? "").trim() === id));
+  if (fresh.some((i) => i < 0)) return null;
+  log({ event: "sheets_menu_rows_moved", sheet });
+  return fresh.map((i) => i + 1);
+}
+
+/** Column index of each cell; throws if the sheet lacks one (it needs `npm run sheet-template -- --migrate`). */
+function columnsFor(sheet: MenuSheet, header: unknown[], cells: Record<string, unknown>) {
+  return Object.entries(menuCellsToSheet(cells as Record<string, string | number | boolean>)).map(([name, value]) => {
+    const col = column(header, name);
+    if (col < 0) throw new Error(`column ${name} is missing in ${sheet}`);
+    return { col, value };
+  });
+}
+
+export const menuWriter: MenuWriter = {
+  async readForWrite() {
+    try {
+      const h = await batchGet(["Secciones", "Carta"] as const);
+      lastMenu = h;
+      return ok({ sections: parseSections(h.Secciones).rows, dishes: parseMenu(h.Carta).rows });
+    } catch (error) {
+      lastMenu = null;
+      log({ event: "sheets_read_failed", sheet: "Carta", error });
+      return unavailable;
+    }
+  },
+
+  async addRow(kind, cells) {
+    const sheet = MENU_SHEET[kind];
+    try {
+      const values = await menuValuesOf(sheet);
+      const header = values[0] ?? [];
+      const target = columnsFor(sheet, header, cells);
+      const row = nextFreeRow(values);
+      if (row > values.length) {
+        // No empty template rows left: appended at the end.
+        await addRow(sheet, orderRow(header, menuCellsToSheet(cells)));
+        return ok(null);
+      }
+      // An empty template row (only checkboxes): its `id` is re-read first so nobody's row is overwritten (AD-14).
+      const colId = column(header, "id");
+      const [current] = await rereadCells(sheet, [`${letter(colId + 1)}${row}`]);
+      if (current !== "") {
+        log({ event: "sheets_menu_row_taken", sheet });
+        return unavailable;
+      }
+      await writeCells(sheet, target.map((c) => ({ a1: `${letter(c.col + 1)}${row}`, value: c.value })));
+      return ok(null);
+    } catch (error) {
+      log({ event: "sheets_write_failed", sheet, error });
+      return unavailable;
+    }
+  },
+
+  async updateRows(kind, changes) {
+    const sheet = MENU_SHEET[kind];
+    try {
+      const values = await menuValuesOf(sheet);
+      const header = values[0] ?? [];
+      const targets = changes.map((c) => columnsFor(sheet, header, c.cells));
+      const rows = await confirmedRows(sheet, values, changes.map((c) => c.id));
+      if (!rows) return fail("not_found" as const);
+      await writeCells(
+        sheet,
+        targets.flatMap((cells, i) => cells.map((c) => ({ a1: `${letter(c.col + 1)}${rows[i]}`, value: c.value }))),
+      );
+      return ok(null);
+    } catch (error) {
+      log({ event: "sheets_write_failed", sheet, error });
+      return unavailable;
+    }
+  },
+
+  async deleteRow(kind, id) {
+    const sheet = MENU_SHEET[kind];
+    try {
+      const values = await menuValuesOf(sheet);
+      const rows = await confirmedRows(sheet, values, [id]);
+      if (!rows) return fail("not_found" as const);
+      await deleteRow(sheet, rows[0]);
+      return ok(null);
+    } catch (error) {
+      log({ event: "sheets_write_failed", sheet, error });
+      return unavailable;
+    }
   },
 };
 

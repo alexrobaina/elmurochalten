@@ -28,6 +28,11 @@ const schema = z
     PANEL_SECRET: z.preprocess(emptyToUndefined, z.string().min(32, "at least 32 characters").optional()),
     /** Lenga emails with panel access, in addition to `panel_emails` from Config. Comma-separated. */
     PANEL_EMAILS_ADMIN: text,
+    /**
+     * Vercel Blob store for dish photos uploaded from the panel (AD-21). Optional: without it, text editing of the
+     * menu works the same and photo upload is off. DATA_SOURCE=local doesn't use it (photos go to public/uploads-local/).
+     */
+    BLOB_READ_WRITE_TOKEN: text,
     /** Panel development clock (DATA_SOURCE=local only): "HH:mm" today or an ISO instant. It runs from there. */
     PANEL_AHORA: text,
     // Flags each host sets when building and serving. With none, it's a development machine.

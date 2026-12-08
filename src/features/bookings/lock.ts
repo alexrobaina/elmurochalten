@@ -1,5 +1,7 @@
 // Single lock for Reservas and Bloqueos writes (AD-3), shared by the web (service.ts) and the panel
 // (panel.ts): `lock:<env>:reservas`, 8 s budget and notices after releasing the lock (AD-6).
+// The menu editor (features/menu/editor.ts, AD-21) reuses withLock and the budgets with its own lock,
+// `lock:<env>:carta`.
 import { createNotices, type NoticeEvent, type NoticeTable } from "@/features/notices/service";
 import type { Mailer } from "@/features/notices/port";
 import type { Config } from "@/features/config/types";
@@ -21,18 +23,11 @@ export const UPDATE_MS = REREAD_MS + WRITE_MS;
 const MARGIN_MS = 1_000;
 const LOCK_WAIT_MS = 3_000;
 
-export type BookingDeps = {
-  repo: BookingsRepo;
+/** What withLock and hasTimeToWrite need: the lock, its prefix and the clocks. */
+export type LockDeps = {
   lock: Lock;
-  mailer: Mailer;
   /** Lock prefix: production and preview use different locks (AD-12). */
   environment: string;
-  secret: string;
-  /** Site domain, for links in the mails. */
-  base: string;
-  mailPhotoUrl: (key: string) => string | undefined;
-  /** Business clock (booking date and time). */
-  now?: () => Date;
   /** Budget clock, in ms. */
   ms?: () => number;
   budgetMs?: number;
@@ -41,14 +36,35 @@ export type BookingDeps = {
   lockWaitMs?: number;
 };
 
-export const lockKey = (environment: string) => `lock:${environment}:reservas`;
+export type BookingDeps = LockDeps & {
+  repo: BookingsRepo;
+  mailer: Mailer;
+  secret: string;
+  /** Site domain, for links in the mails. */
+  base: string;
+  mailPhotoUrl: (key: string) => string | undefined;
+  /** Business clock (booking date and time). */
+  now?: () => Date;
+};
+
+/** Lock names: one for Reservas and Bloqueos (AD-3), one for Secciones and Carta (AD-21). */
+export type LockName = "reservas" | "carta";
+
+export const lockKey = (environment: string, name: LockName = "reservas") => `lock:${environment}:${name}`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Runs `fn` holding the lock. `acquired: false`: not obtained in time. Always releases it (compare-and-delete). */
-export async function withLock<T>(deps: BookingDeps, fn: (start: number) => Promise<T>): Promise<{ acquired: false } | { acquired: true; value: T }> {
+/**
+ * Runs `fn` holding the lock (`reservas` by default). `acquired: false`: not obtained in time. Always releases it
+ * (compare-and-delete).
+ */
+export async function withLock<T>(
+  deps: LockDeps,
+  fn: (start: number) => Promise<T>,
+  name: LockName = "reservas",
+): Promise<{ acquired: false } | { acquired: true; value: T }> {
   const clock = deps.ms ?? Date.now;
-  const key = lockKey(deps.environment);
+  const key = lockKey(deps.environment, name);
   const limit = clock() + (deps.lockWaitMs ?? LOCK_WAIT_MS);
   let token: string | null = null;
   for (let attempt = 0; ; attempt++) {
@@ -74,7 +90,7 @@ export async function withLock<T>(deps: BookingDeps, fn: (start: number) => Prom
  * the lock was taken, plus the cost of all remaining writes and rereads (`costMs`; one write by
  * default) and a margin, fits in the TTL, and the 8 s budget has not been exceeded (AD-3).
  */
-export function hasTimeToWrite(deps: BookingDeps, start: number, costMs?: number): boolean {
+export function hasTimeToWrite(deps: LockDeps, start: number, costMs?: number): boolean {
   const elapsed = (deps.ms ?? Date.now)() - start;
   const budget = deps.budgetMs ?? BUDGET_MS;
   const write = deps.writeMs ?? WRITE_MS;

@@ -15,7 +15,7 @@ const isKey = (c: string): c is ConfigKey => (CONFIG_KEYS as readonly string[]).
 
 /** Builds the Config from the sheet rows; anything missing or invalid takes the default value. */
 export function buildConfig(rows: ConfigRow[]): Config {
-  const config: Config = { ...DEFAULT_CONFIG, panel_emails: [] };
+  const config: Config = { ...DEFAULT_CONFIG, panel_emails: [], carta_emails: [] };
   for (const { clave: key, valor: value } of rows) {
     const v = value.trim();
     if (!isKey(key)) {
@@ -52,8 +52,9 @@ export function buildConfig(rows: ConfigRow[]): Config {
         break;
       }
       case "panel_emails":
-        // Lowercased: the panel list is matched regardless of how the email was typed (AD-8).
-        config.panel_emails = v.toLowerCase().split(/[\s,;]+/).filter(Boolean);
+      case "carta_emails":
+        // Lowercased: the panel lists are matched regardless of how the email was typed (AD-8, AD-21).
+        config[key] = v.toLowerCase().split(/[\s,;]+/).filter(Boolean);
         break;
       default:
         config[key as "mail_restaurante"] = v;

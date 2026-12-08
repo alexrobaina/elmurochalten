@@ -1,4 +1,5 @@
 import { isImageKey, image } from "@/content/images";
+import { isUploadedPhoto } from "@/features/photos/urls";
 import { LOCALES, translate, type Locale } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import { fail, ok, type Result } from "@/lib/result";
@@ -16,12 +17,18 @@ function subtitle(dish: Dish, locale: Locale): string {
   return [...new Set(names)].filter((n) => n !== own).join(" · ");
 }
 
+/** A valid `Carta.foto`: a manifest key or a photo uploaded from the panel (AD-11, AD-21). */
+export const isMenuPhoto = (v: string) => isImageKey(v) || isUploadedPhoto(v);
+
 export function dishView(dish: Dish, locale: Locale): DishView {
   let photo: string | undefined;
   if (dish.photo) {
     // Reference (stock) photos are not used in the menu: a dish without its own photo gets no thumbnail.
     if (isImageKey(dish.photo)) photo = image(dish.photo).origin === "reference" ? undefined : dish.photo;
-    else log({ event: "menu_photo_unknown", dish: dish.id, photo: dish.photo });
+    // An uploaded photo is El Muro's own (origin el-muro).
+    else if (isUploadedPhoto(dish.photo)) photo = dish.photo;
+    // Any other value (an unknown key or someone else's URL) is dropped and logged, without the value: it may be a long URL.
+    else log({ event: "menu_photo_unknown", dish: dish.id });
   }
   return {
     id: dish.id,

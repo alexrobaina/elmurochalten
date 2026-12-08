@@ -1,0 +1,289 @@
+"use client";
+// Generic form built from a content schema (AD-21, features/content/schema.ts): ES/EN/FR tabs for the localized fields,
+// then the rest (integer, select, photo, checkboxes). Reused by the menu and, later, by the site texts. It doesn't save:
+// it hands the values and the pending photo to whoever opened it.
+import { useEffect, useId, useRef, useState } from "react";
+import { columnOf, missingTranslations, type EntitySchema, type Field, type Values } from "@/features/content/schema";
+import { LOCALES, type Locale } from "@/lib/i18n";
+import { shrinkPhoto } from "./shrink-photo";
+
+export type PendingPhoto = { blob: Blob; preview: string };
+export type SelectOption = { value: string; label: string };
+
+const TAB: Record<Locale, string> = { es: "ES", en: "EN", fr: "FR" };
+const TAB_NAME: Record<Locale, string> = { es: "español", en: "inglés", fr: "francés" };
+
+type Props = {
+  schema: EntitySchema;
+  initial: Values;
+  /** Options of each select, by its `options` name. */
+  options?: Record<string, SelectOption[]>;
+  /** Preview of the current photo (480 px). */
+  photoThumb?: string;
+  /** false: no photo store configured; the photo field only shows the current one. */
+  photoUpload: boolean;
+  /** Invalid columns returned by the server. */
+  invalid?: string[];
+  message?: string | null;
+  sending: boolean;
+  submitLabel: string;
+  onSubmit: (values: Values, photo: PendingPhoto | null) => void;
+  /** Notice for a photo that can't be read (toast). */
+  onPhotoError: (text: string) => void;
+  children?: React.ReactNode;
+};
+
+export function EntityForm({ schema, initial, options = {}, photoThumb, photoUpload, invalid = [], message, sending, submitLabel, onSubmit, onPhotoError, children }: Props) {
+  const p = useId();
+  const [values, setValues] = useState<Values>(initial);
+  const [locale, setLocale] = useState<Locale>("es");
+  const [photo, setPhoto] = useState<PendingPhoto | null>(null);
+  const [local, setLocal] = useState<string[]>([]);
+  const errors = new Set([...invalid, ...local]);
+  const localized = schema.fields.filter((f) => f.localized);
+  const rest = schema.fields.filter((f) => !f.localized);
+  const missing = missingTranslations(schema, values);
+
+  const columnsInOrder = () => schema.fields.flatMap((f) => (f.localized ? LOCALES.map((l) => columnOf(f, l)) : [f.name]));
+  /** The first of those fields gets the focus (the sheet may be scrolled down to the Guardar button). */
+  const focusFirst = (columns: string[]) =>
+    requestAnimationFrame(() => {
+      const first = columnsInOrder().find((c) => columns.includes(c));
+      if (first) document.getElementById(`${p}-${first}`)?.focus();
+    });
+
+  // The pending photo's preview is an object URL: freed when it changes or the form closes.
+  useEffect(() => () => void (photo && URL.revokeObjectURL(photo.preview)), [photo]);
+
+  // If the server flags a field of another language, that tab opens and the first flagged field gets the focus.
+  useEffect(() => {
+    const l = LOCALES.find((x) => localized.some((f) => invalid.includes(columnOf(f, x))));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (l) setLocale(l);
+    if (invalid.length) focusFirst(invalid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invalid]);
+
+
+  const set = (c: string, v: Values[string]) => setValues((x) => ({ ...x, [c]: v }));
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    // Only what the browser can tell for sure; the server validates everything again.
+    const empty = schema.fields
+      .filter((f) => f.required && f.type !== "checkbox")
+      .map((f) => columnOf(f, "es"))
+      .filter((c) => String(values[c] ?? "").trim() === "");
+    setLocal(empty);
+    if (empty.length) {
+      if (localized.some((f) => empty.includes(columnOf(f, "es")))) setLocale("es");
+      focusFirst(empty);
+      return;
+    }
+    onSubmit(values, photo);
+  }
+
+  const field = (f: Field, l?: Locale) => {
+    const c = columnOf(f, l);
+    const id = `${p}-${c}`;
+    const bad = errors.has(c);
+    const a11y = { id, "aria-invalid": bad ? (true as const) : undefined, "aria-describedby": bad || f.help ? `${id}-help` : undefined };
+    const help = bad ? (
+      <p className="pn-field-error" id={`${id}-help`}>
+        {errorOf(f, l)}
+      </p>
+    ) : f.help && (!l || l === "es") ? (
+      <p className="pn-help" id={`${id}-help`}>
+        {f.help}
+      </p>
+    ) : null;
+    const label = (
+      <label htmlFor={id}>
+        {f.label}
+        {l && l !== "es" ? <span className="pn-optional"> en {TAB_NAME[l]}</span> : null}
+        {!f.required && f.type !== "checkbox" && f.type !== "photo" && (!l || l === "es") ? <span className="pn-optional"> (opcional)</span> : null}
+      </label>
+    );
+    switch (f.type) {
+      case "text":
+        return (
+          <div className="pn-field" key={c}>
+            {label}
+            <input {...a11y} value={String(values[c] ?? "")} maxLength={f.max} onChange={(e) => set(c, e.target.value)} placeholder={l && l !== "es" ? String(values[columnOf(f, "es")] ?? "") : undefined} />
+            {help}
+          </div>
+        );
+      case "longtext":
+        return (
+          <div className="pn-field" key={c}>
+            {label}
+            <textarea {...a11y} rows={3} value={String(values[c] ?? "")} maxLength={f.max} onChange={(e) => set(c, e.target.value)} />
+            {help}
+          </div>
+        );
+      case "integer":
+        return (
+          <div className="pn-field pn-field-short" key={c}>
+            {label}
+            <input {...a11y} inputMode="numeric" autoComplete="off" value={String(values[c] ?? "")} onChange={(e) => set(c, e.target.value.replace(/[^\d.]/g, ""))} />
+            {help}
+          </div>
+        );
+      case "select":
+        return (
+          <div className="pn-field" key={c}>
+            {label}
+            <select {...a11y} value={String(values[c] ?? "")} onChange={(e) => set(c, e.target.value)}>
+              {/* A value that isn't among the options (a dish whose section is gone): nothing shows as chosen. */}
+              {!(f.options ? options[f.options] : [])?.some((o) => o.value === values[c]) ? (
+                <option value="" disabled>
+                  Elegí una sección
+                </option>
+              ) : null}
+              {(f.options ? options[f.options] : [])?.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            {help}
+          </div>
+        );
+      case "checkbox":
+        return (
+          <label className="pn-check" key={c}>
+            <input type="checkbox" id={id} checked={values[c] === true} onChange={(e) => set(c, e.target.checked)} />
+            <span>{f.label}</span>
+          </label>
+        );
+      case "photo":
+        return (
+          <PhotoField
+            key={c}
+            id={id}
+            label={f.label}
+            current={values[c] ? photoThumb : undefined}
+            pending={photo}
+            upload={photoUpload}
+            onPick={async (file) => {
+              try {
+                const blob = await shrinkPhoto(file);
+                setPhoto({ blob, preview: URL.createObjectURL(blob) });
+              } catch {
+                onPhotoError("No pudimos leer esa foto. Probá con otra (JPG o PNG).");
+              }
+            }}
+            onRemove={() => {
+              if (photo) setPhoto(null);
+              else set(c, "");
+            }}
+          />
+        );
+    }
+  };
+
+  const tabs = localized.length > 0;
+  return (
+    <form className="pn-form" noValidate onSubmit={submit}>
+      {tabs ? (
+        <div className="pn-tabs" role="group" aria-label="Idioma">
+          {LOCALES.map((l) => (
+            <button key={l} type="button" aria-pressed={locale === l} className={missing.includes(l) ? "pn-tab-missing" : undefined} onClick={() => setLocale(l)}>
+              {TAB[l]}
+              {missing.includes(l) ? <span className="sr-only"> (falta traducir)</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {tabs ? (
+        <div className="pn-tab-panel">
+          {locale !== "es" ? <p className="pn-help">Si lo dejás vacío, la web muestra el texto en español.</p> : null}
+          {localized.map((f) => field(f, locale))}
+        </div>
+      ) : null}
+      {rest.map((f) => field(f))}
+      {message ? (
+        <p className="pn-message" role="alert">
+          {message}
+        </p>
+      ) : null}
+      <div className="pn-button-row">
+        <button type="submit" className="pn-button pn-button-main" aria-disabled={sending || undefined}>
+          {sending ? "Guardando…" : submitLabel}
+        </button>
+      </div>
+      {children}
+    </form>
+  );
+}
+
+function errorOf(f: Field, l?: Locale): string {
+  if (f.type === "integer") return "Un número entero en pesos, sin $ ni centavos.";
+  if (f.type === "photo") return "Esa foto no sirve: elegí otra.";
+  if (f.type === "select") return "Elegí una opción.";
+  if (f.required && (!l || l === "es")) return "Completá este dato.";
+  return `Revisá este dato${f.max ? ` (hasta ${f.max} letras)` : ""}.`;
+}
+
+/** Photo: preview (current or pending), take one, choose one, remove. Uploaded on save. */
+function PhotoField({
+  id,
+  label,
+  current,
+  pending,
+  upload,
+  onPick,
+  onRemove,
+}: {
+  id: string;
+  label: string;
+  current?: string;
+  pending: PendingPhoto | null;
+  upload: boolean;
+  onPick: (f: File) => void;
+  onRemove: () => void;
+}) {
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const shown = pending?.preview ?? current;
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) onPick(f);
+  };
+  return (
+    <fieldset className="pn-field pn-photo-field" aria-describedby={`${id}-help`}>
+      <legend>{label}</legend>
+      <div className="pn-photo-box">
+        {shown ? (
+          // eslint-disable-next-line @next/next/no-img-element -- panel preview (object URL or stored variant)
+          <img src={shown} alt={pending ? "Foto nueva, sin guardar" : "Foto actual"} />
+        ) : (
+          <span>Sin foto</span>
+        )}
+      </div>
+      <p className="pn-help" id={`${id}-help`}>
+        {!upload ? "Para subir fotos falta configurar dónde se guardan. Escribile a Lenga." : pending ? "La foto se sube al guardar." : "Horizontal y con buena luz. Se achica sola antes de subir."}
+      </p>
+      <div className="pn-button-row">
+        {upload ? (
+          <>
+            <button type="button" className="pn-button pn-button-light pn-button-small" onClick={() => camera.current?.click()}>
+              Sacar foto
+            </button>
+            <button type="button" className="pn-button pn-button-light pn-button-small" onClick={() => gallery.current?.click()}>
+              Elegir foto
+            </button>
+            <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
+            <input ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,image/*" hidden onChange={pick} />
+          </>
+        ) : null}
+        {shown ? (
+          <button type="button" className="pn-link-button" onClick={onRemove}>
+            {pending ? "Descartar la nueva" : "Quitar foto"}
+          </button>
+        ) : null}
+      </div>
+    </fieldset>
+  );
+}

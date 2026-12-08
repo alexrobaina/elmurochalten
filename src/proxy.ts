@@ -33,6 +33,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Everything that isn't a known page or file. `/`, `/en` and `/fr` (and their server actions) don't go through here,
   // nor does each locale's booking page (`/reserva/{id}`, `/en/reserva/{id}`, `/fr/reserva/{id}`),
-  // nor the panel (`/panel`, `/panel/…`), which has its own root layout and its own not-found.
-  matcher: ["/((?!_next/|img/|en$|fr$|panel$|panel/|reserva/[^/]+$|en/reserva/[^/]+$|fr/reserva/[^/]+$|og\\.jpg$|favicon\\.svg$|robots\\.txt$|sitemap\\.xml$).+)"],
+  // nor the panel (`/panel`, `/panel/…`), which has its own root layout and its own not-found, nor the dish photos
+  // uploaded in development (`/uploads-local/…`, AD-21).
+  matcher: ["/((?!_next/|img/|uploads-local/|en$|fr$|panel$|panel/|reserva/[^/]+$|en/reserva/[^/]+$|fr/reserva/[^/]+$|og\\.jpg$|favicon\\.svg$|robots\\.txt$|sitemap\\.xml$).+)"],
 };

@@ -27,7 +27,7 @@ export default function Page({ searchParams }: Props) {
 async function Today({ searchParams }: Props) {
   const { dia: day } = await searchParams;
   const requestedDate = typeof day === "string" && isDate(day) ? day : null;
-  const { configDown } = await requireSession(requestedDate ? `/panel?dia=${requestedDate}` : "/panel");
+  const { configDown, menu } = await requireSession(requestedDate ? `/panel?dia=${requestedDate}` : "/panel");
   const read = configDown ? ({ ok: false } as const) : await loadPanel();
   if (!read.ok) {
     return (
@@ -36,7 +36,7 @@ async function Today({ searchParams }: Props) {
         <main className="pn-main">
           <Header title="Hoy" />
         </main>
-        <PanelBar current="today" hasNotices={false} />
+        <PanelBar current="today" hasNotices={false} menu={menu} />
       </div>
     );
   }
@@ -54,7 +54,7 @@ async function Today({ searchParams }: Props) {
         <Header title={title} />
         <TodayScreen day={dayData} context={contextOf(d)} title={title} days={{ yesterday, today, tomorrow, current }} />
       </main>
-      <PanelBar current="today" hasNotices={hasNotices(noticesOf(d))} />
+      <PanelBar current="today" hasNotices={hasNotices(noticesOf(d))} menu={menu} />
       <SyncRecent items={recentOf(d)} today={today} />
     </div>
   );

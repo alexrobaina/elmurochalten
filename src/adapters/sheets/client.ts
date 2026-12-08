@@ -1,6 +1,6 @@
 // Service account client. The only place that imports googleapis (AD-1).
-// Reads with UNFORMATTED_VALUE and writes with RAW (AD-13). Writes are called only by the booking service,
-// under the lock (AD-3).
+// Reads with UNFORMATTED_VALUE and writes with RAW (AD-13). Writes are called only by the booking service (under the
+// `reservas` lock, AD-3) and the menu editor (under the `carta` lock, AD-21).
 import { google, type sheets_v4 } from "googleapis";
 import { env } from "@/lib/env";
 import type { SheetName, SheetValues } from "./parsers";
@@ -134,4 +134,17 @@ export function letter(n: number): string {
   let s = "";
   for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
   return s;
+}
+
+/** Deletes one row (1 = header, as in the spreadsheet) of a sheet. Only for Secciones and Carta (AD-21). */
+export async function deleteRow(sheet: SheetName, row: number): Promise<void> {
+  const sheetId = (await sheetIds())[sheet];
+  if (sheetId === undefined) throw new Error(`sheet ${sheet} doesn't exist`);
+  await sheets().spreadsheets.batchUpdate(
+    {
+      spreadsheetId: env().GOOGLE_SHEET_ID,
+      requestBody: { requests: [{ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: row - 1, endIndex: row } } }] },
+    },
+    WRITE,
+  );
 }

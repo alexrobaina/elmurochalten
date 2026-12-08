@@ -25,7 +25,7 @@ export default function Page({ searchParams }: Props) {
 
 async function Content({ searchParams }: Props) {
   const { dia: day } = await searchParams;
-  const { configDown } = await requireSession("/panel/nueva");
+  const { configDown, menu } = await requireSession("/panel/nueva");
   const read = configDown ? ({ ok: false } as const) : await loadPanel();
   if (!read.ok) {
     return (
@@ -34,7 +34,7 @@ async function Content({ searchParams }: Props) {
         <main className="pn-main">
           <Header title="Nueva reserva" />
         </main>
-        <PanelBar current="new" hasNotices={false} />
+        <PanelBar current="new" hasNotices={false} menu={menu} />
       </div>
     );
   }
@@ -47,7 +47,7 @@ async function Content({ searchParams }: Props) {
         <Header title="Nueva reserva" />
         <BookingForm mode="new" context={context} initialDate={date} />
       </main>
-      <PanelBar current="new" hasNotices={hasNotices(noticesOf(d))} />
+      <PanelBar current="new" hasNotices={hasNotices(noticesOf(d))} menu={menu} />
       <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );

@@ -3,7 +3,7 @@
 // 60 s and on returning to the tab, the new-booking notice and the optional sound (Web Audio).
 // Lives in the layout: it doesn't read the session (each page and each action verifies it on the server).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { refreshAction, type PanelResponse } from "@/app/(panel)/panel/actions";
+import { refreshAction } from "@/app/(panel)/panel/actions";
 import { ERROR_BANNER, SESSION_BANNER, relativeDay } from "./texts";
 import type { RecentBooking } from "./types";
 
@@ -17,13 +17,15 @@ export type Toast = {
   priority?: boolean;
 };
 type QueuedToast = Toast & { id: number };
+/** Any panel action's response (bookings or menu): `{ ok, data } | { ok: false, error, detail? }`. */
+type ActionResponse = { ok: true } | { ok: false; error: string };
 type Banner = { type: "error" | "session"; text: string } | null;
 
 type Panel = {
   notify: (t: Toast) => void;
   showBanner: (b: Banner) => void;
   /** Runs an action: on expired session or spreadsheet down it shows the banner; the caller handles other errors. */
-  execute: <T>(p: Promise<PanelResponse<T>>) => Promise<PanelResponse<T>>;
+  execute: <R extends ActionResponse>(p: Promise<R>) => Promise<R>;
   /** While a sheet is open, the refresh waits (its content doesn't change). */
   openSheet: (isOpen: boolean) => void;
   sound: boolean;
@@ -104,7 +106,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
   }, []);
 
   const execute = useCallback(
-    async <T,>(p: Promise<PanelResponse<T>>): Promise<PanelResponse<T>> => {
+    async <R extends ActionResponse>(p: Promise<R>): Promise<R> => {
       try {
         const r = await p;
         if (!r.ok && r.error === "session_expired") showBanner({ type: "session", text: SESSION_BANNER });
@@ -114,7 +116,7 @@ export function PanelClient({ children }: { children: React.ReactNode }) {
       } catch {
         // Offline: nothing is marked as done.
         showBanner({ type: "error", text: ERROR_BANNER });
-        return { ok: false, error: "service_unavailable" };
+        return { ok: false, error: "service_unavailable" } as R;
       }
     },
     [showBanner],

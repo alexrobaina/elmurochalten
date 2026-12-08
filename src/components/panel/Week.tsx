@@ -39,7 +39,7 @@ export function Week({ days, context }: { days: WeekDay[]; context: PanelContext
     const r = await execute(isDay ? closeDayAction(c.from, c.reason) : closeAction(c));
     setSending(null);
     if (!r.ok) {
-      if (r.error === "invalid_data") setMessage(errorText(r.error, r.detail));
+      if (r.error === "invalid_data") setMessage(errorText(r.error, "detail" in r ? r.detail : undefined));
       return false;
     }
     setSheet(null);

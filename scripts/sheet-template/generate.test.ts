@@ -75,6 +75,14 @@ describe("migrate-spreadsheet.gs", () => {
     expect(code).toContain(`const CONFIG_KEYS = ${JSON.stringify(CONFIG_KEYS)};`);
   });
 
+  it("Carta.foto accepts values outside the list (uploaded photos), also when migrating; Mesas.foto doesn't", () => {
+    expect(code).toContain('if (name === "Carta" && c === "foto") setDishPhotoValidation(r);');
+    expect(code).toMatch(/function setDishPhotoValidation\(r\) \{\n\s+r\.setDataValidation\(SpreadsheetApp\.newDataValidation\(\)\.requireValueInList\(PHOTOS, true\)\.setAllowInvalid\(true\)/);
+    expect(code).toMatch(/if \(name === "Carta"\) \{\n\s+const photoCol = header\.indexOf\("foto"\) \+ 1;/);
+    expect(code).toContain('if (name === "Mesas" && c === "foto") r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(PHOTOS, true).setAllowInvalid(false)');
+    expect(code).toContain('"carta_emails"');
+  });
+
   it("migrates an old spreadsheet without touching rows, reports old keys and changes nothing the second time", () => {
     const oldBookings = SHEETS.Reservas.filter((c) => !["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"].includes(c));
     const row = oldBookings.map((c) => (c === "id" ? "R1" : c === "estado" ? "confirmada" : "x"));

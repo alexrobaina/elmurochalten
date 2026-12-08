@@ -1,10 +1,10 @@
 import type { T } from "@/content/dictionaries";
-import { isImageKey, hasReferencePhotos, image, defaultImageUrl, type ImageKey } from "@/content/images";
+import { isImageKey, hasReferencePhotos } from "@/content/images";
 import type { MenuSectionView } from "@/features/menu/types";
 import { formatPrice } from "@/lib/money";
 import { emphasis } from "@/lib/emphasis";
 import type { Locale } from "@/lib/i18n";
-import { Photo } from "./Photo";
+import { DishPhoto, dishPhotoOrigin, dishPreviewUrl } from "./Photo";
 import { ActiveMenuIndex } from "./ActiveMenuIndex";
 
 const twoDigits = (n: number) => String(n).padStart(2, "0");
@@ -43,15 +43,15 @@ export function Menu({ locale, t, sections }: { locale: Locale; t: T; sections: 
                     {s.name}
                   </h3>
                   {s.dishes.map((p) => {
-                    const photo = p.photo as ImageKey | undefined;
+                    const photo = p.photo;
                     return (
                       <div
                         className={`dish${photo ? " has-photo" : ""}`}
                         key={p.id}
-                        data-img={photo ? defaultImageUrl(photo) : undefined}
-                        data-origin={photo ? image(photo).origin : undefined}
+                        data-img={photo ? dishPreviewUrl(photo) : undefined}
+                        data-origin={photo ? dishPhotoOrigin(photo) : undefined}
                       >
-                        <span className="thumb">{photo && <Photo photoKey={photo} locale={locale} sizes="84px" alt="" />}</span>
+                        <span className="thumb">{photo && <DishPhoto photo={photo} locale={locale} sizes="84px" alt="" />}</span>
                         <span className="dn">
                           {p.name}
                           {p.veggie && <span className="tag">{t("c.veggie")}</span>}

@@ -22,7 +22,7 @@ export default function Page() {
 }
 
 async function Content() {
-  const { configDown } = await requireSession("/panel/avisos");
+  const { configDown, menu } = await requireSession("/panel/avisos");
   const read = configDown ? ({ ok: false } as const) : await loadPanel();
   if (!read.ok) {
     return (
@@ -31,7 +31,7 @@ async function Content() {
         <main className="pn-main">
           <Header title="Avisos" />
         </main>
-        <PanelBar current="notices" hasNotices={false} />
+        <PanelBar current="notices" hasNotices={false} menu={menu} />
       </div>
     );
   }
@@ -44,7 +44,7 @@ async function Content() {
         <Header title="Avisos" />
         <Notices notices={notices} context={context} />
       </main>
-      <PanelBar current="notices" hasNotices={hasNotices(notices)} />
+      <PanelBar current="notices" hasNotices={hasNotices(notices)} menu={menu} />
       <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );

@@ -1,6 +1,6 @@
 # El Muro's spreadsheet
 
-Google Sheets is the site's only database (AD-1). The menu, schedules, tables and configuration are edited in the spreadsheet; the site only reads them (AD-2). Bookings and closures are written only by the site, always under a lock in Upstash (AD-3).
+Google Sheets is the site's only database (AD-1). Schedules, tables and configuration are edited in the spreadsheet; the site only reads them (AD-2). The menu (Secciones and Carta) is edited in the spreadsheet or from the panel's Carta screen (AD-21); uploaded dish photos live in Vercel Blob and the spreadsheet keeps their URL. Bookings and closures are written only by the site, always under a lock in Upstash (AD-3).
 
 ## How to create it
 
@@ -28,6 +28,8 @@ It adds the missing tabs (with their launch data), appends the missing columns a
 
 While a tab isn't migrated, the site still reads it and flags it in "Filas con problemas"; Reservas without the new columns doesn't accept bookings (the widget offers WhatsApp). If the Mesas tab is missing, reading the public tabs fails: that's why you migrate before publishing.
 
+Since the panel's Carta screen (AD-21), the migration also adds the `carta_emails` key to Config and relaxes the `Carta.foto` dropdown so it accepts the URLs of uploaded photos (Sheets shows a small warning triangle on those cells; that's expected). Run it before publishing that version.
+
 The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the migration doesn't delete them (it doesn't touch rows), so it's best to delete them by hand.
 
 ## Rules for editors
@@ -38,11 +40,12 @@ The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the m
 - **Checkboxes**: `visible`, `veggie`, `activo`, `compartida` and `web` are checkboxes.
 - **Translations**: if `nombre_en` or `nombre_fr` is missing, the site shows the Spanish name.
 - **ids**: lowercase, with hyphens, no spaces or accents (`goulash-de-cordero`). Don't repeat them.
-- Changes show on the site in about 10 minutes (600 s cache, AD-10). Bookings and closures, in a minute.
+- Changes made in the spreadsheet show on the site in about 10 minutes (600 s cache, AD-10); changes saved from the panel's Carta screen, within seconds. Bookings and closures, in a minute.
+- **Text starting with `=`, `+`, `-` or `@`** saved from the panel is stored with a leading `'` so Sheets doesn't take it as a formula; the site shows it without the `'`.
 
 ## Tabs
 
-### Secciones (edited by people)
+### Secciones (edited by people and the panel)
 
 | Column | Format | Notes |
 | --- | --- | --- |
@@ -53,7 +56,7 @@ The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the m
 
 Sides and drinks come loaded but hidden: El Muro decides whether to show them.
 
-### Carta (edited by people)
+### Carta (edited by people and the panel)
 
 | Column | Format | Notes |
 | --- | --- | --- |
@@ -63,7 +66,7 @@ Sides and drinks come loaded but hidden: El Muro decides whether to show them.
 | `nombre_es`, `nombre_en`, `nombre_fr` | text | `nombre_es` required |
 | `descripcion_es`, `descripcion_en`, `descripcion_fr` | text | optional. Without a description, the other languages go under the name |
 | `precio` | integer | in pesos, unformatted |
-| `foto` | text | photo manifest key (`src/content/images.ts`), dropdown. Empty: no photo |
+| `foto` | text | photo manifest key (`src/content/images.ts`, dropdown) or the URL the panel writes when a photo is uploaded. Any other URL is ignored. Empty: no photo |
 | `veggie` | checkbox | |
 | `visible` | checkbox | |
 
@@ -110,6 +113,7 @@ Only these keys (AD-16); any other is ignored. Empty = default value.
 | `horario_atencion_es`, `_en`, `_fr` | — | footer text |
 | `plato_destacado` | — | Carta id for "El plato de la casa" |
 | `panel_emails` | — | team emails for the panel (comma-separated) |
+| `carta_emails` | — | emails that edit the menu from the panel (comma-separated; they also need to be in `panel_emails`). `PANEL_EMAILS_ADMIN` can always |
 
 ### Reservas and Bloqueos (site only)
 

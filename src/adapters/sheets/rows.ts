@@ -24,3 +24,15 @@ export function rowOfId(values: SheetValues, id: string): number | null {
 
 /** Index (0 = A) of a column by its header, or -1. */
 export const column = (header: unknown[], name: string) => header.findIndex((e) => normal(e) === name);
+
+const hasData = (row: unknown[] | undefined) => (row ?? []).some((c) => typeof c !== "boolean" && String(c ?? "").trim() !== "");
+
+/**
+ * Row number (1 = header) where a new row goes: right after the last one with data. Template rows that only carry
+ * checkboxes count as empty, so a new dish lands under the others and not at row 1001.
+ */
+export function nextFreeRow(values: SheetValues): number {
+  let last = 1;
+  for (let i = 1; i < values.length; i++) if (hasData(values[i])) last = i + 1;
+  return last + 1;
+}

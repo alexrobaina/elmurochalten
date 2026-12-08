@@ -21,7 +21,7 @@ export default function Page() {
 }
 
 async function Content() {
-  const { configDown } = await requireSession("/panel/semana");
+  const { configDown, menu } = await requireSession("/panel/semana");
   const read = configDown ? ({ ok: false } as const) : await loadPanel();
   if (!read.ok) {
     return (
@@ -30,7 +30,7 @@ async function Content() {
         <main className="pn-main">
           <Header title="Semana" />
         </main>
-        <PanelBar current="week" hasNotices={false} />
+        <PanelBar current="week" hasNotices={false} menu={menu} />
       </div>
     );
   }
@@ -43,7 +43,7 @@ async function Content() {
         <p className="pn-text pn-subtitle">Los próximos {d.config.dias_reserva_max} días. La web lo ve en su próxima carga.</p>
         <Week days={buildWeek(d.schedules, d.snapshot, d.config, d.now)} context={context} />
       </main>
-      <PanelBar current="week" hasNotices={hasNotices(noticesOf(d))} />
+      <PanelBar current="week" hasNotices={hasNotices(noticesOf(d))} menu={menu} />
       <SyncRecent items={recentOf(d)} today={context.today} />
     </div>
   );

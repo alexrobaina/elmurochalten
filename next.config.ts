@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_SITE_URL: siteUrl, EL_MURO_TEMPORADAS: String(new Date().getFullYear() - site.openedIn) },
   // googleapis es grande: se deja fuera del bundle del servidor.
   serverExternalPackages: ["googleapis"],
+  // Dish photos uploaded from the panel (AD-21): the browser shrinks them to ≤ 2000 px (≈ 1 MB) and the server accepts up
+  // to 4 MB, under Vercel's 4.5 MB function body.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
 };
 
 // Marca el build para el adaptador de Sheets: sin planilla y sin caché previa, durante el build la página

@@ -1,0 +1,159 @@
+// Declarative content schemas (AD-21): what fields an editable entity has, from which the panel builds its form
+// and the server its zod validation. The field `name` is the spreadsheet column (`nombre`); a localized field
+// becomes three columns (`nombre_es`, `nombre_en`, `nombre_fr`). Reused by the menu editor (part 1), the site texts
+// (part 2) and other clients. Plain data with no server code: client components import it too.
+import { z } from "zod";
+import { LOCALES, type Locale } from "@/lib/i18n";
+
+export type FieldType = "text" | "longtext" | "integer" | "checkbox" | "select" | "photo";
+
+export type Field = {
+  /** Column name, or its base if `localized` (`nombre` → `nombre_es`, `nombre_en`, `nombre_fr`). */
+  name: string;
+  /** Label in the panel (Spanish, AD-8). */
+  label: string;
+  type: FieldType;
+  /** One column per locale. Only the Spanish one can be required: the site falls back to it (AD-9). */
+  localized?: boolean;
+  required?: boolean;
+  /** Maximum length (text, longtext) or value (integer). */
+  max?: number;
+  /** Short hint under the field. */
+  help?: string;
+  /** Select: the name of the option list the page provides (for example, the menu sections). */
+  options?: string;
+};
+
+export type EntitySchema = { name: string; label: string; fields: Field[] };
+
+export type FieldValue = string | number | boolean;
+export type Values = Record<string, FieldValue>;
+
+/** Section of the menu (Secciones tab). `id` and `orden` are managed by the editor, not the form. */
+export const SECTION_SCHEMA: EntitySchema = {
+  name: "section",
+  label: "Sección",
+  fields: [
+    { name: "nombre", label: "Nombre", type: "text", localized: true, required: true, max: 60 },
+    { name: "visible", label: "Se ve en la carta", type: "checkbox" },
+  ],
+};
+
+/** Dish (Carta tab). `id` and `orden` are managed by the editor, not the form. */
+export const DISH_SCHEMA: EntitySchema = {
+  name: "dish",
+  label: "Plato",
+  fields: [
+    { name: "nombre", label: "Nombre", type: "text", localized: true, required: true, max: 80 },
+    {
+      name: "descripcion",
+      label: "Descripción",
+      type: "longtext",
+      localized: true,
+      max: 280,
+      help: "Opcional. Sin descripción, abajo del nombre van los otros idiomas.",
+    },
+    { name: "precio", label: "Precio", type: "integer", required: true, max: 10_000_000, help: "En pesos, sin $. Ej.: 40000 o 40.000." },
+    { name: "seccion_id", label: "Sección", type: "select", required: true, options: "sections" },
+    { name: "foto", label: "Foto", type: "photo" },
+    { name: "veggie", label: "Veggie", type: "checkbox" },
+    { name: "visible", label: "Se ve en la carta", type: "checkbox" },
+  ],
+};
+
+export const columnOf = (f: Field, locale?: Locale) => (f.localized ? `${f.name}_${locale ?? "es"}` : f.name);
+
+/** Every column the form edits, in order. */
+export const columnsOf = (schema: EntitySchema): string[] =>
+  schema.fields.flatMap((f) => (f.localized ? LOCALES.map((l) => columnOf(f, l)) : [f.name]));
+
+/** Empty values for a new entity: texts empty, checkboxes TRUE for `visible` and FALSE otherwise. */
+export function emptyValues(schema: EntitySchema): Values {
+  const v: Values = {};
+  for (const f of schema.fields) {
+    for (const c of f.localized ? LOCALES.map((l) => columnOf(f, l)) : [f.name]) {
+      v[c] = f.type === "checkbox" ? f.name === "visible" : "";
+    }
+  }
+  return v;
+}
+
+/** Text with no control characters other than line breaks (longtext) and trimmed. */
+const cleanText = (max: number, longtext: boolean) =>
+  z
+    .string()
+    .max(max * 2)
+    .transform((v) => (longtext ? v.replace(/\r\n?/g, "\n") : v.replace(/[\r\n]+/g, " ")).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim())
+    .pipe(z.string().max(max));
+
+/** Integer typed in the panel: 40000, "40000" or "40.000" (dots as thousands separators). Never negative. */
+const integerValue = (max: number) =>
+  z.preprocess((v) => {
+    if (typeof v === "number") return v;
+    if (typeof v !== "string") return v;
+    const s = v.trim().replace(/^\$\s*/, "");
+    if (s === "") return undefined;
+    return /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, "")) : /^\d+$/.test(s) ? Number(s) : v;
+  }, z.number().int().min(0).max(max));
+
+export type ValidationContext = {
+  /** Allowed values of each select, by its `options` name. */
+  options?: Record<string, readonly string[]>;
+  /** Is this a valid photo value? Empty ("") always is: no photo. */
+  isPhoto?: (v: string) => boolean;
+};
+
+/** zod object for a schema's columns. Unknown keys are dropped; every column must be present. */
+export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
+  const shape: Record<string, z.ZodType> = {};
+  for (const f of schema.fields) {
+    const columns = f.localized ? LOCALES.map((l) => [columnOf(f, l), l === "es"] as const) : ([[f.name, true]] as const);
+    for (const [column, primary] of columns) {
+      const required = !!f.required && primary;
+      switch (f.type) {
+        case "text":
+        case "longtext": {
+          const t = cleanText(f.max ?? (f.type === "text" ? 120 : 1000), f.type === "longtext");
+          shape[column] = required ? t.pipe(z.string().min(1)) : t;
+          break;
+        }
+        case "integer": {
+          const n = integerValue(f.max ?? Number.MAX_SAFE_INTEGER);
+          shape[column] = required ? n : z.union([z.literal("").transform(() => ""), n]);
+          break;
+        }
+        case "checkbox":
+          shape[column] = z.boolean();
+          break;
+        case "select": {
+          const allowed = (f.options && ctx.options?.[f.options]) ?? null;
+          const s = z.string().trim().max(64).refine((v) => (allowed ? allowed.includes(v) : true));
+          shape[column] = required ? s.pipe(z.string().min(1)) : s;
+          break;
+        }
+        case "photo":
+          shape[column] = z
+            .string()
+            .trim()
+            .max(400)
+            .refine((v) => v === "" || (ctx.isPhoto ? ctx.isPhoto(v) : false));
+          break;
+      }
+    }
+  }
+  return z.object(shape);
+}
+
+/** Columns with a problem in a zod error, without duplicates (for "Revisá 2 datos: …"). */
+export const invalidColumns = (error: z.ZodError) => [...new Set(error.issues.map((i) => String(i.path[0])))];
+
+/** Locales with a missing translation of any filled-in localized text field ("falta EN/FR"). */
+export function missingTranslations(schema: EntitySchema, values: Values): Locale[] {
+  const missing = new Set<Locale>();
+  for (const f of schema.fields) {
+    if (!f.localized || (f.type !== "text" && f.type !== "longtext")) continue;
+    if (String(values[columnOf(f, "es")] ?? "").trim() === "") continue;
+    for (const l of LOCALES) if (l !== "es" && String(values[columnOf(f, l)] ?? "").trim() === "") missing.add(l);
+  }
+  return LOCALES.filter((l) => missing.has(l));
+}

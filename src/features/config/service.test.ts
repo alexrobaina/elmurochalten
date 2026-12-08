@@ -44,10 +44,12 @@ describe("config", () => {
       { clave: "whatsapp", valor: "+54 9 2962 12-3456" },
       { clave: "instagram", valor: "@elmuro" },
       { clave: "panel_emails", valor: "A@x.com, b@X.com" },
+      { clave: "carta_emails", valor: "Duena@ElMuro.com;  otra@x.com" },
     ]);
     expect(c.whatsapp).toBe("5492962123456");
     expect(c.instagram).toBe("https://instagram.com/elmuro");
     expect(c.panel_emails).toEqual(["a@x.com", "b@x.com"]);
+    expect(c.carta_emails).toEqual(["duena@elmuro.com", "otra@x.com"]);
   });
 
   it("if the spreadsheet does not respond, uses defaults", async () => {

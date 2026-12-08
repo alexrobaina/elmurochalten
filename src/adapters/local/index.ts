@@ -1,8 +1,8 @@
 // Local adapter: the same ports with sample data, for development and tests only (AD-1).
 // Rows have the spreadsheet's shape and go through the same parsers as the Sheets adapter.
-// Reservas and Bloqueos live in memory: they're written as rows of cells, just like in the spreadsheet, and
-// are lost when the server restarts. A real spreadsheet is never touched.
-import type { MenuRepo } from "@/features/menu/port";
+// Reservas, Bloqueos, Secciones and Carta live in memory: they're written as rows of cells, just like in the
+// spreadsheet, and are lost when the server restarts. A real spreadsheet is never touched.
+import type { MenuKind, MenuRepo, MenuWriter } from "@/features/menu/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import { fail, ok } from "@/lib/result";
@@ -17,6 +17,7 @@ import {
   parseBookings,
   parseSections,
   bookingToCells,
+  menuCellsToSheet,
   type SheetValues,
 } from "@/adapters/sheets/parsers";
 import { column, rowOfId, orderRow } from "@/adapters/sheets/rows";
@@ -27,25 +28,70 @@ type SheetName = "Secciones" | "Carta" | "Horarios" | "Mesas" | "Config" | "Rese
 const sheets = spreadsheet as unknown as Record<SheetName, SheetValues>;
 
 const copy = (v: SheetValues): SheetValues => v.map((f) => [...f]);
+type Memory = { Reservas: SheetValues; Bloqueos: SheetValues; Secciones: SheetValues; Carta: SheetValues };
 // On globalThis: Next can load this module more than once (per route or per reload in development) and
-// all of them must see the same bookings.
-const global = globalThis as typeof globalThis & { __elMuroLocal?: { Reservas: SheetValues; Bloqueos: SheetValues } };
+// all of them must see the same bookings and the same menu.
+const global = globalThis as typeof globalThis & { __elMuroLocal?: Partial<Memory> };
 // Outside tests, sample bookings and closures relative to today are seeded, to walk through the panel
 // (src/adapters/local/samples.ts). Tests start with the empty tabs from spreadsheet.json.
 const memory = (global.__elMuroLocal ??= process.env.VITEST
   ? { Reservas: copy(sheets.Reservas), Bloqueos: copy(sheets.Bloqueos) }
-  : panelSamples(sheets.Reservas[0], sheets.Bloqueos[0], new Date()));
+  : panelSamples(sheets.Reservas[0], sheets.Bloqueos[0], new Date())) as Memory;
+// The menu, editable from the panel (AD-21): a copy of spreadsheet.json (also on a module kept from before this change).
+memory.Secciones ??= copy(sheets.Secciones);
+memory.Carta ??= copy(sheets.Carta);
 const unavailable = fail("service_unavailable" as const);
 
-/** Resets Reservas and Bloqueos to the spreadsheet.json state, or to the given rows (tests). */
-export function resetLocal(rows: { Reservas?: SheetValues; Bloqueos?: SheetValues } = {}) {
+/** Resets Reservas, Bloqueos, Secciones and Carta to the spreadsheet.json state, or to the given rows (tests). */
+export function resetLocal(rows: Partial<Memory> = {}) {
   memory.Reservas = copy(rows.Reservas ?? sheets.Reservas);
   memory.Bloqueos = copy(rows.Bloqueos ?? sheets.Bloqueos);
+  memory.Secciones = copy(rows.Secciones ?? sheets.Secciones);
+  memory.Carta = copy(rows.Carta ?? sheets.Carta);
 }
+
+/** The in-memory tab (tests read it to check what was written, cell by cell). */
+export const localSheet = (name: keyof Memory): SheetValues => memory[name];
+
+const readLocalMenu = () => ({ sections: parseSections(memory.Secciones).rows, dishes: parseMenu(memory.Carta).rows });
 
 export const menuRepo: MenuRepo = {
   async readMenu() {
-    return ok({ sections: parseSections(sheets.Secciones).rows, dishes: parseMenu(sheets.Carta).rows });
+    return ok(readLocalMenu());
+  },
+};
+
+const MENU_SHEET = { section: "Secciones", dish: "Carta" } as const satisfies Record<MenuKind, keyof Memory>;
+
+export const menuWriter: MenuWriter = {
+  async readForWrite() {
+    return ok(readLocalMenu());
+  },
+
+  async addRow(kind, cells) {
+    const values = memory[MENU_SHEET[kind]];
+    if (Object.keys(cells).some((c) => column(values[0], c) < 0)) return unavailable;
+    values.push(orderRow(values[0], menuCellsToSheet(cells)));
+    return ok(null);
+  },
+
+  async updateRows(kind, changes) {
+    const values = memory[MENU_SHEET[kind]];
+    const rows = changes.map((c) => rowOfId(values, c.id));
+    if (rows.some((r) => r === null)) return fail("not_found" as const);
+    // All or nothing, like a single Sheets write.
+    const writes = changes.flatMap((c, i) => Object.entries(menuCellsToSheet(c.cells)).map(([name, value]) => ({ row: rows[i]! - 1, col: column(values[0], name), value })));
+    if (writes.some((w) => w.col < 0)) return unavailable;
+    for (const w of writes) values[w.row][w.col] = w.value;
+    return ok(null);
+  },
+
+  async deleteRow(kind, id) {
+    const values = memory[MENU_SHEET[kind]];
+    const row = rowOfId(values, id);
+    if (row === null) return fail("not_found" as const);
+    values.splice(row - 1, 1);
+    return ok(null);
   },
 };
 
@@ -62,7 +108,7 @@ export const schedulesRepo: SchedulesRepo = {
 };
 
 const publicProblems = () =>
-  [parseSections(sheets.Secciones), parseMenu(sheets.Carta), parseSchedules(sheets.Horarios), parseConfig(sheets.Config), parseTables(sheets.Mesas)].flatMap(
+  [parseSections(memory.Secciones), parseMenu(memory.Carta), parseSchedules(sheets.Horarios), parseConfig(sheets.Config), parseTables(sheets.Mesas)].flatMap(
     (l) => l.problems,
   );
 

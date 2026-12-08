@@ -1,5 +1,5 @@
-// Panel bar (EXPERIENCE.md): Hoy · Semana · Nueva · Avisos, with aria-current on the current screen and a
-// dot on Avisos when any of the first four sections has something (no count).
+// Panel bar (EXPERIENCE.md): Hoy · Semana · Nueva · Avisos (· Carta, only for carta_emails, AD-21), with aria-current
+// on the current screen and a dot on Avisos when any of the first four sections has something (no count).
 import Link from "next/link";
 
 const SECTIONS = [
@@ -7,15 +7,17 @@ const SECTIONS = [
   { id: "week", href: "/panel/semana", text: "Semana" },
   { id: "new", href: "/panel/nueva", text: "Nueva" },
   { id: "notices", href: "/panel/avisos", text: "Avisos" },
+  { id: "menu", href: "/panel/carta", text: "Carta" },
 ] as const;
 
 export type PanelSection = (typeof SECTIONS)[number]["id"];
 
-export function PanelBar({ current, hasNotices }: { current: PanelSection | null; hasNotices: boolean }) {
+export function PanelBar({ current, hasNotices, menu = false }: { current: PanelSection | null; hasNotices: boolean; menu?: boolean }) {
+  const sections = SECTIONS.filter((s) => s.id !== "menu" || menu);
   return (
     <nav className="pn-bar" aria-label="Secciones">
       <ul>
-        {SECTIONS.map((s) => (
+        {sections.map((s) => (
           <li key={s.id}>
             <Link href={s.href} aria-current={current === s.id ? "page" : undefined} className={s.id === "notices" && hasNotices ? "pn-dot" : undefined}>
               {s.text}

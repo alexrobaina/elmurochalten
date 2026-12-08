@@ -46,7 +46,7 @@ describe("proxy matcher", async () => {
   const { config } = await import("./proxy");
   const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 
-  it.each(["/", "/en", "/fr", "/img/x.avif", "/_next/static/a.js", "/og.jpg", "/favicon.svg", "/robots.txt", "/sitemap.xml"])(
+  it.each(["/", "/en", "/fr", "/img/x.avif", "/uploads-local/carta/locro/01JDQ8Z6V3X9K2M4N5P6Q7R8S9-480.avif", "/_next/static/a.js", "/og.jpg", "/favicon.svg", "/robots.txt", "/sitemap.xml"])(
     "skips the proxy: %s",
     (url) => expect(matches(url)).toBe(false),
   );

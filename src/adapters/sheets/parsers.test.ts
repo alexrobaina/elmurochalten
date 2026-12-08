@@ -14,6 +14,14 @@ describe("Carta parser", () => {
     expect(rows[0]).toMatchObject({ id: "goulash", sectionId: "montana", price: 40000, name: { es: "Goulash", en: undefined }, visible: true });
   });
 
+  it("undoes the ' that safeCell adds to free text (names and descriptions, both tabs)", () => {
+    const { rows } = parseMenu([ENC, ["a", "s", 1, "'=Flan", "'+Flan", "", "'-picante", "'@x", "", 9000, "", false, true]]);
+    expect(rows[0]).toMatchObject({ name: { es: "=Flan", en: "+Flan" }, description: { es: "-picante", en: "@x" } });
+    // A quote that safeCell wouldn't have added stays.
+    expect(parseMenu([ENC, ["a", "s", 1, "'Flan'", "", "", "", "", "", 9000, "", false, true]]).rows[0].name.es).toBe("'Flan'");
+    expect(parseSections([[...SHEETS.Secciones], ["s", 1, "'-Postres", "", "", true]]).rows[0].name.es).toBe("-Postres");
+  });
+
   it('skips the row with price "$ 40.000" and shows the rest', () => {
     const { rows, problems } = parseMenu([
       ENC,

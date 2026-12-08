@@ -79,12 +79,19 @@ function prepareColumn(ss, sh, name, c, n, rows, checkboxesWithValue) {
   }
   if (c === "dia_semana") r.setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(1, 7).setAllowInvalid(false).setHelpText("1 = lunes … 7 = domingo").build());
   if (name === "Horarios" && c === "hora") r.setDataValidation(SpreadsheetApp.newDataValidation().requireFormulaSatisfied('=REGEXMATCH(TO_TEXT(' + columnLetter(n) + '2), "^([01][0-9]|2[0-3]):[0-5][0-9]$")').setAllowInvalid(false).setHelpText("Hora HH:mm, por ejemplo 20:30").build());
-  if ((name === "Carta" || name === "Mesas") && c === "foto") r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(PHOTOS, true).setAllowInvalid(false).build());
+  if (name === "Mesas" && c === "foto") r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(PHOTOS, true).setAllowInvalid(false).build());
+  if (name === "Carta" && c === "foto") setDishPhotoValidation(r);
   if (name === "Carta" && c === "seccion_id") {
     const colId = columnLetter(SHEETS.Secciones.indexOf("id") + 1);
     r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(ss.getRange("Secciones!" + colId + "2:" + colId), true).setAllowInvalid(false).build());
   }
   if (name === "Config" && c === "clave") r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(CONFIG_KEYS, true).setAllowInvalid(false).build());
+}
+
+// Carta.foto: a manifest key (dropdown) or the URL of a photo uploaded from the panel (AD-21), so values outside the
+// list are allowed (with Sheets' warning triangle).
+function setDishPhotoValidation(r) {
+  r.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(PHOTOS, true).setAllowInvalid(true).setHelpText("Clave de foto de la lista, o la URL que pone el panel al subir una foto").build());
 }
 
 function protectSheet(sh, name) {
@@ -159,6 +166,14 @@ function migrateSpreadsheet() {
       done.push(name + "." + c);
       next++;
     });
+    // Carta.foto already existed with a strict dropdown: from now on it also accepts uploaded photos (AD-21). Re-applying
+    // the validation changes no value, so it runs every time without being reported (the migration stays idempotent).
+    if (name === "Carta") {
+      const photoCol = header.indexOf("foto") + 1;
+      if (photoCol > 0) {
+        setDishPhotoValidation(sh.getRange(2, photoCol, rows - 1, 1));
+      }
+    }
     if (name === "Config") {
       const keyCol = header.indexOf("clave") + 1;
       if (keyCol > 0) {

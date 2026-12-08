@@ -8,3 +8,6 @@ next-env.d.ts
 .vercel
 .DS_Store
 scripts/sheet-template/output/
+
+# Dish photos uploaded from the panel with DATA_SOURCE=local
+public/uploads-local/
