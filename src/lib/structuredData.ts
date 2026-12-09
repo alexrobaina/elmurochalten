@@ -40,7 +40,8 @@ export function structuredData(locale: Locale, data: SiteData) {
   if (data.menu?.length) {
     restaurant.hasMenu = {
       "@type": "Menu",
-      name: localize(locale, "c.t").replace(/\*/g, ""),
+      // The menu title can be edited from the panel (AD-21): the same one the page shows.
+      name: localize(locale, "c.t", undefined, data.texts).replace(/\*/g, ""),
       inLanguage: locale,
       url: `${url}#carta`,
       hasMenuSection: data.menu.map((s) => ({

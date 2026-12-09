@@ -1,7 +1,7 @@
 // Single lock for Reservas and Bloqueos writes (AD-3), shared by the web (service.ts) and the panel
 // (panel.ts): `lock:<env>:reservas`, 8 s budget and notices after releasing the lock (AD-6).
-// The menu editor (features/menu/editor.ts, AD-21) reuses withLock and the budgets with its own lock,
-// `lock:<env>:carta`.
+// The menu and texts editors (features/menu/editor.ts, features/texts/editor.ts, AD-21) reuse withLock and the
+// budgets with their own locks, `lock:<env>:carta` and `lock:<env>:textos`.
 import { createNotices, type NoticeEvent, type NoticeTable } from "@/features/notices/service";
 import type { Mailer } from "@/features/notices/port";
 import type { Config } from "@/features/config/types";
@@ -47,8 +47,8 @@ export type BookingDeps = LockDeps & {
   now?: () => Date;
 };
 
-/** Lock names: one for Reservas and Bloqueos (AD-3), one for Secciones and Carta (AD-21). */
-export type LockName = "reservas" | "carta";
+/** Lock names: one for Reservas and Bloqueos (AD-3), one for Secciones and Carta and one for Textos (AD-21). */
+export type LockName = "reservas" | "carta" | "textos";
 
 export const lockKey = (environment: string, name: LockName = "reservas") => `lock:${environment}:${name}`;
 

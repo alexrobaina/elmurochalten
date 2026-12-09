@@ -3,6 +3,7 @@
 // spreadsheet, Upstash and Resend (AD-1, AD-12). Production with sample data (credentials still missing)
 // shows the site with online booking off.
 import type { MenuRepo, MenuWriter } from "@/features/menu/port";
+import type { TextsRepo, TextsWriter } from "@/features/texts/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import type { BookingDeps } from "@/features/bookings/service";
@@ -13,14 +14,30 @@ import { environment, env, missingForBookings } from "./env";
 import { log } from "./log";
 import { SITE_URL } from "./site-url";
 
-export type Repos = { menu: MenuRepo; menuWriter: MenuWriter; config: ConfigRepo; schedules: SchedulesRepo; bookings: BookingsRepo };
+export type Repos = {
+  menu: MenuRepo;
+  menuWriter: MenuWriter;
+  texts: TextsRepo;
+  textsWriter: TextsWriter;
+  config: ConfigRepo;
+  schedules: SchedulesRepo;
+  bookings: BookingsRepo;
+};
 
 let repos: Promise<Repos> | undefined;
 
 export function getRepos(): Promise<Repos> {
   return (repos ??= (async () => {
     const m = env().DATA_SOURCE === "sheets" ? await import("@/adapters/sheets") : await import("@/adapters/local");
-    return { menu: m.menuRepo, menuWriter: m.menuWriter, config: m.configRepo, schedules: m.schedulesRepo, bookings: m.bookingsRepo };
+    return {
+      menu: m.menuRepo,
+      menuWriter: m.menuWriter,
+      texts: m.textsRepo,
+      textsWriter: m.textsWriter,
+      config: m.configRepo,
+      schedules: m.schedulesRepo,
+      bookings: m.bookingsRepo,
+    };
   })());
 }
 

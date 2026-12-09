@@ -8,4 +8,6 @@ export const TAGS = {
   config: "sheet:config",
   closures: "sheet:closures",
   bookings: "sheet:bookings",
+  /** Textos, read on its own (never in the public batchGet): a missing tab can't take the site down. */
+  texts: "sheet:texts",
 } as const;

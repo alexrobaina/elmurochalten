@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ mailerResend: vi.fn(() => ({ send: vi.fn() })), upstashLock: vi.fn(() => ({})) }));
 vi.mock("@/adapters/mail/resend", () => ({ mailerResend: mocks.mailerResend }));
 vi.mock("@/adapters/lock/upstash", () => ({ upstashLock: mocks.upstashLock }));
-vi.mock("@/adapters/sheets", () => ({ menuRepo: {}, menuWriter: {}, configRepo: {}, schedulesRepo: {}, bookingsRepo: {} }));
+vi.mock("@/adapters/sheets", () => ({ menuRepo: {}, menuWriter: {}, textsRepo: {}, textsWriter: {}, configRepo: {}, schedulesRepo: {}, bookingsRepo: {} }));
 
 const sheets = {
   DATA_SOURCE: "sheets",

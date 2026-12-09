@@ -23,6 +23,7 @@ describe("JSON-LD Restaurant", () => {
     config: { ...DEFAULT_CONFIG, whatsapp: "5492962000000" },
     availability: { 2: { largeGroup: false, days: [{ date: "2026-11-27", status: "free", times: [{ time: "19:00", status: "free", shared: false }] }] } },
     bookingsEnabled: true,
+    texts: {},
   };
 
   it("includes the menu (hasMenu) with prices in ARS and doesn't make up opening hours", () => {
@@ -37,6 +38,11 @@ describe("JSON-LD Restaurant", () => {
     expect(g.hasMenu.inLanguage).toBe("fr");
     expect(g.hasMenu.hasMenuSection[0].hasMenuItem[0]).toMatchObject({ name: "Truite", offers: { price: 60000, priceCurrency: "ARS" } });
     expect(g.openingHoursSpecification).toBeUndefined();
+  });
+
+  it("the menu name is the one edited from the panel (Textos), like the page's", () => {
+    const g = structuredData("fr", { ...data, texts: { fr: { "c.t": "Notre *carte*" } } })["@graph"][0] as unknown as { hasMenu: { name: string } };
+    expect(g.hasMenu.name).toBe("Notre carte");
   });
 
   it("without a menu it doesn't make one up", () => {

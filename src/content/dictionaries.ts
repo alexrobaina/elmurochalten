@@ -606,12 +606,22 @@ const fr: Dictionary = {
 
 export const dictionaries: Record<Locale, Dictionary> = { es, en, fr };
 
-/** Text with substitutions: t("w.grupo", { max: 8 }). */
-export function localize(locale: Locale, key: TextKey, vars?: Record<string, string | number>): string {
-  const base = dictionaries[locale][key] ?? dictionaries.es[key];
+/**
+ * Texts saved from the panel's Textos screen (AD-21, part 2), by locale. They win over this file in their own locale
+ * only: an empty or missing one falls back to the code text of that locale. Only editable keys ever get here
+ * (src/content/editable-texts.ts; the Textos reader drops the rest).
+ */
+export type TextOverrides = Partial<Record<Locale, Partial<Record<TextKey, string>>>>;
+
+/** Text with substitutions: t("w.grupo", { max: 8 }). `overrides`: the Textos tab, if the caller has it. */
+export function localize(locale: Locale, key: TextKey, vars?: Record<string, string | number>, overrides?: TextOverrides): string {
+  const base = overrides?.[locale]?.[key] || (dictionaries[locale][key] ?? dictionaries.es[key]);
   if (!vars) return base;
   return base.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
 export type T = (key: TextKey, vars?: Record<string, string | number>) => string;
-export const translator = (locale: Locale): T => (key, vars) => localize(locale, key, vars);
+export const translator =
+  (locale: Locale, overrides?: TextOverrides): T =>
+  (key, vars) =>
+    localize(locale, key, vars, overrides);

@@ -1,13 +1,13 @@
 # El Muro's spreadsheet
 
-Google Sheets is the site's only database (AD-1). Schedules, tables and configuration are edited in the spreadsheet; the site only reads them (AD-2). The menu (Secciones and Carta) is edited in the spreadsheet or from the panel's Carta screen (AD-21); uploaded dish photos live in Vercel Blob and the spreadsheet keeps their URL. Bookings and closures are written only by the site, always under a lock in Upstash (AD-3).
+Google Sheets is the site's only database (AD-1). Schedules, tables and configuration are edited in the spreadsheet; the site only reads them (AD-2). The menu (Secciones and Carta) is edited in the spreadsheet or from the panel's Carta screen (AD-21); uploaded dish photos live in Vercel Blob and the spreadsheet keeps their URL. The site texts (Textos) are edited from the panel's Textos screen. Bookings and closures are written only by the site, always under a lock in Upstash (AD-3).
 
 ## How to create it
 
 1. With El Muro's Google account, create a new spreadsheet ("El Muro · Web"). One for production and another for previews (AD-12).
 2. `npm run sheet-template` generates `scripts/sheet-template/output/create-spreadsheet.gs` (and a CSV per tab).
-3. In the spreadsheet: **Extensions → Apps Script**, paste `create-spreadsheet.gs`, save and run `createSpreadsheet`. It builds the seven tabs with headers, formats, checkboxes, validations, protections, the menu from the PDF and the launch tables.
-   > **Only on a new spreadsheet.** `createSpreadsheet` refuses to run if any of the seven tabs already has rows below the header (so it never wipes the menu or real bookings). To redo it, create another spreadsheet.
+3. In the spreadsheet: **Extensions → Apps Script**, paste `create-spreadsheet.gs`, save and run `createSpreadsheet`. It builds the eight tabs with headers, formats, checkboxes, validations, protections, the menu from the PDF and the launch tables.
+   > **Only on a new spreadsheet.** `createSpreadsheet` refuses to run if any of the eight tabs already has rows below the header (so it never wipes the menu or real bookings). To redo it, create another spreadsheet.
 4. Share the spreadsheet with the service account's email as **Editor** (the site writes Reservas).
 5. Set in Vercel `DATA_SOURCE=sheets`, `GOOGLE_SHEET_ID` (the id in the URL), `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_PRIVATE_KEY`, plus what bookings need:
    - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (lock and per-IP limit);
@@ -30,6 +30,8 @@ While a tab isn't migrated, the site still reads it and flags it in "Filas con p
 
 Since the panel's Carta screen (AD-21), the migration also adds the `carta_emails` key to Config and relaxes the `Carta.foto` dropdown so it accepts the URLs of uploaded photos (Sheets shows a small warning triangle on those cells; that's expected). Run it before publishing that version.
 
+Since the panel's Textos screen (AD-21, part 2), the migration also adds the `Textos` tab (header only). Until it exists the site shows the code texts (menu and bookings are unaffected) and the panel's Textos screen says the spreadsheet needs migrating and saves nothing.
+
 The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the migration doesn't delete them (it doesn't touch rows), so it's best to delete them by hand.
 
 ## Rules for editors
@@ -40,7 +42,7 @@ The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the m
 - **Checkboxes**: `visible`, `veggie`, `activo`, `compartida` and `web` are checkboxes.
 - **Translations**: if `nombre_en` or `nombre_fr` is missing, the site shows the Spanish name.
 - **ids**: lowercase, with hyphens, no spaces or accents (`goulash-de-cordero`). Don't repeat them.
-- Changes made in the spreadsheet show on the site in about 10 minutes (600 s cache, AD-10); changes saved from the panel's Carta screen, within seconds. Bookings and closures, in a minute.
+- Changes made in the spreadsheet show on the site in about 10 minutes (600 s cache, AD-10); changes saved from the panel's Carta and Textos screens, within seconds. Bookings and closures, in a minute.
 - **Text starting with `=`, `+`, `-` or `@`** saved from the panel is stored with a leading `'` so Sheets doesn't take it as a formula; the site shows it without the `'`.
 
 ## Tabs
@@ -114,6 +116,17 @@ Only these keys (AD-16); any other is ignored. Empty = default value.
 | `plato_destacado` | — | Carta id for "El plato de la casa" |
 | `panel_emails` | — | team emails for the panel (comma-separated) |
 | `carta_emails` | — | emails that edit the menu from the panel (comma-separated; they also need to be in `panel_emails`). `PANEL_EMAILS_ADMIN` can always |
+
+### Textos (edited from the panel)
+
+The site's fixed texts that El Muro can change (AD-21, part 2): one row per text, created the first time it's saved from the panel. Empty cell = the text that comes with the site (`src/content/dictionaries.ts`), in that language.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `clave` | text | the text's key (`h.lede`, `m.title`…). Only the keys the panel lists count; any other row is ignored |
+| `texto_es`, `texto_en`, `texto_fr` | text | the text in each language; empty = the original one. `{n}` and `{tolerancia_min}` must stay as in the original. `*between asterisks*` is italics only in the titles whose original already has asterisks, and they go in pairs |
+
+Best edited from the panel: it checks the `{…}`, the length of each place, the italics and draft markers (`[brackets]`, "demo", "boceto", which would fail the next deploy). A text typed here by hand that breaks those rules is ignored by the site, which keeps showing the original. The tab is read on its own, so if it's missing or wrong the menu and bookings keep working.
 
 ### Reservas and Bloqueos (site only)
 

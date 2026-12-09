@@ -14,9 +14,9 @@ export const missingColumns = (sheet: SheetName, header: unknown[]) =>
 export const orderRow = (header: unknown[], cells: Record<string, Cell>): Cell[] =>
   header.map((e) => cells[normal(e)] ?? "");
 
-/** Row number (1 = header, as in the spreadsheet) of the row with that id, or null. */
-export function rowOfId(values: SheetValues, id: string): number | null {
-  const col = (values[0] ?? []).findIndex((e) => normal(e) === "id");
+/** Row number (1 = header, as in the spreadsheet) of the row with that id (or that value in `idColumn`), or null. */
+export function rowOfId(values: SheetValues, id: string, idColumn = "id"): number | null {
+  const col = (values[0] ?? []).findIndex((e) => normal(e) === idColumn);
   if (col < 0) return null;
   for (let i = 1; i < values.length; i++) if (String(values[i]?.[col] ?? "").trim() === id) return i + 1;
   return null;

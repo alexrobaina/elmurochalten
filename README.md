@@ -32,10 +32,10 @@ src/app/actions.ts            server action for the booking widget
 src/app/(panel)/panel/         team panel (its own root layout, Google login, actions); see docs/panel.md
 src/proxy.ts                   unknown routes → the locale's 404 page
 src/components/                one mockup section per file; Motion.tsx loads GSAP and Lenis late
-src/features/{menu,config,bookings,notices,panel}/   domain: types, ports and services (no external SDKs)
+src/features/{menu,texts,content,config,bookings,notices,panel}/   domain: types, ports and services (no external SDKs)
 src/adapters/sheets/           Google Sheets (the only one importing googleapis), zod parsers, tagged cache
 src/adapters/local/            the same ports with sample data (real menu from the PDF)
-src/content/                   ES/EN/FR dictionary, photo manifest with origin, site.ts
+src/content/                   ES/EN/FR dictionary, the texts editable from the panel, photo manifest with origin, site.ts
 src/lib/                       container, env, dates, metadata, JSON-LD
 scripts/                       photos, weight, draft guard, spreadsheet template
 fotos/                         original photos
@@ -46,6 +46,7 @@ fotos/                         original photos
 - `DATA_SOURCE=local` uses `src/adapters/local/spreadsheet.json`, which has the spreadsheet's shape and goes through the same parsers.
 - `DATA_SOURCE=sheets` reads the spreadsheet with a service account (`GOOGLE_*` in `.env.example`). Production always uses `sheets` (enforced by `src/lib/env.ts`).
 - Reads are cached with `'use cache: remote'` and the tags `sheet:menu`, `sheet:sections`, `sheet:schedules` and `sheet:config` (600 s). If Sheets fails, the last cached data keeps being served; if there is none (first build), the page renders without the menu and with a notice.
+- The site texts edited from the panel (the `Textos` tab, AD-21) are read on their own with the tag `sheet:texts` (600 s), never in the batch of public tabs: if the tab is missing or Sheets fails, the page shows the code texts (`src/content/dictionaries.ts`). Saving from the panel expires `sheet:texts`.
 
 ## Photos and drafts (AD-11)
 

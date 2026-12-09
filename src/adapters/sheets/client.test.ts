@@ -1,4 +1,5 @@
 // Sheets client with googleapis mocked: deleting a row sends a single deleteDimension on that row (AD-21).
+// A tab missing from the cached sheetIds is fetched once more (Textos created by --migrate on a warm instance).
 import { describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), batchUpdate: vi.fn() }));
@@ -23,5 +24,27 @@ describe("deleteRow", () => {
       spreadsheetId: "sheet-1",
       requestBody: { requests: [{ deleteDimension: { range: { sheetId: 22, dimension: "ROWS", startIndex: 2, endIndex: 3 } } }] },
     });
+  });
+});
+
+describe("sheetIds cache", () => {
+  it("a tab created after the ids were cached (Textos by --migrate): fetched once more, then written", async () => {
+    // The ids cached by the test above predate the migration: no Textos. Sheets now has it.
+    api.get.mockReset().mockResolvedValue({ data: { sheets: [{ properties: { title: "Carta", sheetId: 22 } }, { properties: { title: "Textos", sheetId: 33 } }] } });
+    api.batchUpdate.mockReset().mockResolvedValue({});
+    const { addAndChange } = await import("./client");
+    await addAndChange("Textos", [["h.lede", "Nueva", "", ""]], []);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(api.batchUpdate).toHaveBeenCalledTimes(1);
+    expect(api.batchUpdate.mock.calls[0][0].requestBody.requests[0].appendCells.sheetId).toBe(33);
+  });
+
+  it("a tab still missing after the second fetch: throws, nothing written", async () => {
+    api.get.mockReset().mockResolvedValue({ data: { sheets: [{ properties: { title: "Carta", sheetId: 22 } }] } });
+    api.batchUpdate.mockReset();
+    const { addAndChange } = await import("./client");
+    await expect(addAndChange("Bloqueos", [["x"]], [])).rejects.toThrow("sheet Bloqueos doesn't exist");
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(api.batchUpdate).not.toHaveBeenCalled();
   });
 });

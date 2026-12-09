@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dictionaries, localize } from "./dictionaries";
+import { dictionaries, localize, translator } from "./dictionaries";
 import { images } from "./images";
 import generated from "./images.generated.json";
 
@@ -20,6 +20,19 @@ describe("dictionary", () => {
 
   it("replaces variables", () => {
     expect(localize("es", "w.grupo", { max: 8 })).toBe("¿Son más de 8? Escribinos por WhatsApp");
+  });
+
+  it("overrides (Textos tab): win in their own locale only; empty or missing falls back to the code text", () => {
+    const overrides = { es: { "h.lede": "Nueva bajada", "c.t": "" }, fr: { "h.v2": "Depuis {n} saisons" } };
+    expect(localize("es", "h.lede", undefined, overrides)).toBe("Nueva bajada");
+    expect(localize("en", "h.lede", undefined, overrides)).toBe(dictionaries.en["h.lede"]);
+    expect(localize("fr", "h.lede", undefined, overrides)).toBe(dictionaries.fr["h.lede"]);
+    expect(localize("es", "c.t", undefined, overrides)).toBe(dictionaries.es["c.t"]);
+    expect(localize("fr", "h.v2", { n: 12 }, overrides)).toBe("Depuis 12 saisons");
+    expect(translator("es", overrides)("h.lede")).toBe("Nueva bajada");
+    // Without overrides, as before.
+    expect(translator("es")("h.lede")).toBe(dictionaries.es["h.lede"]);
+    expect(localize("es", "h.lede", undefined, {})).toBe(dictionaries.es["h.lede"]);
   });
 });
 

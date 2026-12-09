@@ -21,7 +21,8 @@ import { Day } from "./Day";
 const FIXED: ImageKey[] = ["fachada", "salon", "asador-patio", "locro", "goulash", "cordero-asador", "bife", "torre-bn"];
 
 export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
-  const t = translator(locale);
+  // The texts saved from the panel win over the code ones (AD-21); every section gets them through `t`.
+  const t = translator(locale, data.texts);
   const menuPhotos = (data.menu ?? []).flatMap((s) => s.dishes.map((p) => p.photo)).filter(isImageKey);
   const withReferencePhotos = hasReferencePhotos([...FIXED, ...menuPhotos]);
   const locales = <LanguageSwitcher locale={locale} label={t("lang.aria")} />;

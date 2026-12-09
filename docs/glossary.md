@@ -16,6 +16,7 @@ The product, the spreadsheet and the team speak Spanish; the code is written in 
 | plato | dish / `Dish` | One menu item. |
 | plato de la casa / destacado | signature dish / featured | The highlighted dish (`plato_destacado` in Config). |
 | sección / Secciones | menu section / `MenuSection` | A group of dishes; the Secciones tab. |
+| textos / Textos | site texts / `TextRow`, `TextOverrides` | The site's fixed texts edited from the panel; the Textos tab (`clave`, `texto_es`…). |
 | horario / Horarios | schedule / `Schedule` | An arrival time offered on a weekday; the Horarios tab. |
 | hora | time | A time of day, `HH:mm` in El Chaltén. |
 | fecha | date | A date, `YYYY-MM-DD` in El Chaltén. |
@@ -34,7 +35,7 @@ The product, the spreadsheet and the team speak Spanish; the code is written in 
 | hoja | sheet | One tab of the spreadsheet (also the bottom-sheet UI in the panel). |
 | fila / columna / celda | row / column / cell | Spreadsheet structure. |
 | encabezado | header | The first row of a tab, with the column names. |
-| candado | lock | The single write lock in Upstash (`lock:<env>:reservas`). |
+| candado | lock | A write lock in Upstash: `lock:<env>:reservas` (bookings and closures), `lock:<env>:carta` (menu) and `lock:<env>:textos` (site texts). |
 | presupuesto | budget | Time budget for a write under the lock. |
 | panel | panel | The team's private app under `/panel`. |
 | equipo | team | The restaurant staff using the panel. |
@@ -57,11 +58,11 @@ The product, the spreadsheet and the team speak Spanish; the code is written in 
 
 These are data or public contracts, not code names, so they keep their spelling:
 
-- Spreadsheet tab names (`Secciones`, `Carta`, `Horarios`, `Mesas`, `Config`, `Reservas`, `Bloqueos`), column headers (`nombre_es`, `mesa_id`, `llego_en`, …), Config keys (`plato_destacado`, `tolerancia_min`, …) and every value stored in the sheet (`confirmada`, `cancelada`, `no_vino`, `activo`, `anulado`, notice values `confirmacion` / `modificacion` / `cancelacion`).
+- Spreadsheet tab names (`Secciones`, `Carta`, `Horarios`, `Mesas`, `Config`, `Reservas`, `Bloqueos`, `Textos`), column headers (`nombre_es`, `mesa_id`, `llego_en`, …), Config keys (`plato_destacado`, `tolerancia_min`, …) and every value stored in the sheet (`confirmada`, `cancelada`, `no_vino`, `activo`, `anulado`, notice values `confirmacion` / `modificacion` / `cancelacion`).
 - Photo keys (`cordero-asador`, `salon`, …), the `fotos/` folder and the generated image files.
-- URL segments (`/reserva`, `/no-encontrada`, `/panel/entrar`, `/panel/semana`, `/panel/nueva`, `/panel/avisos`, `/panel/salir`), query parameters (`dia`, `vuelta`, `error=acceso`, `f`) and in-page anchors (`#dia`, `#carta`, `#lugar`, `#reservar`, `#cat-…`, `#lista`).
+- URL segments (`/reserva`, `/no-encontrada`, `/panel/entrar`, `/panel/semana`, `/panel/nueva`, `/panel/avisos`, `/panel/carta`, `/panel/textos`, `/panel/salir`), query parameters (`dia`, `vuelta`, `error=acceso`, `f`) and in-page anchors (`#dia`, `#carta`, `#lugar`, `#reservar`, `#cat-…`, `#lista`).
 - Environment variables, cookie names, `localStorage` / `sessionStorage` keys and the stored panel view values (`tablero`, `lista`).
-- The Upstash lock and rate-limit keys (`lock:<env>:reservas`, `limite:<env>:reservas:<ip>`).
+- The Upstash lock and rate-limit keys (`lock:<env>:reservas`, `lock:<env>:carta`, `lock:<env>:textos`, `limite:<env>:reservas:<ip>`).
 - i18n dictionary keys (`d1.t`, `w.nombre`, `wa.p.cerrado`, …) and the placeholders inside the copy (`{dia}`, `{hora}`, `{nombre}`, …); the `e.*` keys follow the English error codes.
 - Brand palette CSS variables (`--papel`, `--nogal`, `--durazno`, `--miel`, `--rosa`, `--lila`, `--ambar`), which have English aliases (`--paper`, `--ink`, `--dawn`, …).
 - All user-facing copy.

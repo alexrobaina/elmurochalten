@@ -1,6 +1,7 @@
 // Service account client. The only place that imports googleapis (AD-1).
 // Reads with UNFORMATTED_VALUE and writes with RAW (AD-13). Writes are called only by the booking service (under the
-// `reservas` lock, AD-3) and the menu editor (under the `carta` lock, AD-21).
+// `reservas` lock, AD-3), the menu editor (under the `carta` lock, AD-21) and the texts editor (under the `textos`
+// lock, AD-21).
 import { google, type sheets_v4 } from "googleapis";
 import { env } from "@/lib/env";
 import type { SheetName, SheetValues } from "./parsers";
@@ -30,6 +31,16 @@ export async function batchGet<H extends SheetName>(tabs: readonly H[]): Promise
   });
   const ranges = r.data.valueRanges ?? [];
   return Object.fromEntries(tabs.map((h, i) => [h, (ranges[i]?.values ?? []) as SheetValues])) as Record<H, SheetValues>;
+}
+
+/**
+ * Did Sheets reject the read because the tab doesn't exist? (400 "Unable to parse range: 'Textos'".) A tab added after
+ * launch (Textos) is read on its own and treated as "not migrated yet", never as Sheets being down.
+ */
+export function isMissingSheet(error: unknown): boolean {
+  const e = error as { code?: unknown; status?: unknown; message?: unknown } | null;
+  const status = Number(e?.status ?? e?.code);
+  return status === 400 && /unable to parse range/i.test(String(e?.message ?? ""));
 }
 
 /**
@@ -103,6 +114,20 @@ export function sheetIds(): Promise<Record<string, number>> {
   return ids;
 }
 
+/**
+ * The sheetId of one tab. The ids are cached per process: a tab created after that (Textos, by `--migrate`, on a warm
+ * instance) isn't in them, so on a miss the cache is dropped and fetched once more before giving up.
+ */
+async function sheetIdOf(sheet: SheetName): Promise<number> {
+  let id = (await sheetIds())[sheet];
+  if (id === undefined) {
+    ids = undefined;
+    id = (await sheetIds())[sheet];
+  }
+  if (id === undefined) throw new Error(`sheet ${sheet} doesn't exist`);
+  return id;
+}
+
 const cellValue = (v: string | number | boolean): sheets_v4.Schema$CellData => ({
   userEnteredValue: typeof v === "number" ? { numberValue: v } : typeof v === "boolean" ? { boolValue: v } : { stringValue: v },
 });
@@ -117,8 +142,7 @@ export async function addAndChange(
   rows: (string | number | boolean)[][],
   cells: { row: number; column: number; value: string | number | boolean }[],
 ): Promise<void> {
-  const sheetId = (await sheetIds())[sheet];
-  if (sheetId === undefined) throw new Error(`sheet ${sheet} doesn't exist`);
+  const sheetId = await sheetIdOf(sheet);
   const requests: sheets_v4.Schema$Request[] = [
     ...cells.map((c) => ({
       updateCells: { start: { sheetId, rowIndex: c.row, columnIndex: c.column }, rows: [{ values: [cellValue(c.value)] }], fields: "userEnteredValue" },
@@ -138,8 +162,7 @@ export function letter(n: number): string {
 
 /** Deletes one row (1 = header, as in the spreadsheet) of a sheet. Only for Secciones and Carta (AD-21). */
 export async function deleteRow(sheet: SheetName, row: number): Promise<void> {
-  const sheetId = (await sheetIds())[sheet];
-  if (sheetId === undefined) throw new Error(`sheet ${sheet} doesn't exist`);
+  const sheetId = await sheetIdOf(sheet);
   await sheets().spreadsheets.batchUpdate(
     {
       spreadsheetId: env().GOOGLE_SHEET_ID,

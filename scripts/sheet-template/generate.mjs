@@ -41,8 +41,9 @@ for (const [sheet, columns] of Object.entries(SHEETS)) {
   fs.writeFileSync(path.join(output, `${sheet}.csv`), rows.map((f) => f.map(csv).join(",")).join("\n") + "\n");
 }
 
-// Format per column: text (@), integer (0), checkbox.
-const TEXT = new Set(["id", "seccion_id", "fecha", "hora", "telefono", "desde", "hasta", "hora_desde", "hora_hasta", "creado_en", "actualizado_en", "recordatorio_enviado", "clave", "valor", "foto", "email", "idioma", "estado", "origen", "mesa_id", "llego_en", "liberada_en", "creado_por"]);
+// Format per column: text (@), integer (0), checkbox. The site texts (Textos) are text too: "22:30" typed by hand would
+// otherwise become a time and reach the site as 0.9375.
+const TEXT = new Set(["texto_es", "texto_en", "texto_fr", "id", "seccion_id", "fecha", "hora", "telefono", "desde", "hasta", "hora_desde", "hora_hasta", "creado_en", "actualizado_en", "recordatorio_enviado", "clave", "valor", "foto", "email", "idioma", "estado", "origen", "mesa_id", "llego_en", "liberada_en", "creado_por"]);
 const INTEGER = new Set(["orden", "precio", "personas", "dia_semana", "min_personas", "max_personas"]);
 const CHECKBOX = new Set(["visible", "veggie", "activo", "compartida", "web", "forzada"]);
 const formats = Object.fromEntries(

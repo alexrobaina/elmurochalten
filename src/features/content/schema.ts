@@ -67,6 +67,20 @@ export const columnOf = (f: Field, locale?: Locale) => (f.localized ? `${f.name}
 export const columnsOf = (schema: EntitySchema): string[] =>
   schema.fields.flatMap((f) => (f.localized ? LOCALES.map((l) => columnOf(f, l)) : [f.name]));
 
+/**
+ * Columns to write (AD-14): those the person changed in the form (`next` differs from `base`, the values the form
+ * opened with) and that differ from the spreadsheet now (`current`). A column changed in the spreadsheet meanwhile and
+ * left alone in the form keeps the spreadsheet's value.
+ */
+export function changedCells(schema: EntitySchema, current: Values, next: Values, base: Values): Values {
+  const cells: Values = {};
+  for (const c of columnsOf(schema)) {
+    if (!(c in next)) continue;
+    if (next[c] !== base[c] && next[c] !== current[c]) cells[c] = next[c];
+  }
+  return cells;
+}
+
 /** Empty values for a new entity: texts empty, checkboxes TRUE for `visible` and FALSE otherwise. */
 export function emptyValues(schema: EntitySchema): Values {
   const v: Values = {};
@@ -101,7 +115,18 @@ export type ValidationContext = {
   options?: Record<string, readonly string[]>;
   /** Is this a valid photo value? Empty ("") always is: no photo. */
   isPhoto?: (v: string) => boolean;
+  /**
+   * Reference text of a text column, by column (the site texts: the code text in that locale). A non-empty value must
+   * carry exactly its `{placeholders}`.
+   */
+  reference?: Record<string, string>;
 };
+
+/** The `{placeholders}` of a text, sorted, with repeats ("Hace {n} temporadas" → ["{n}"]). */
+export const placeholderMarks = (text: string): string[] => (text.match(/\{\w+\}/g) ?? []).sort();
+
+/** Does `text` carry exactly the placeholders of `reference` (same ones, same count, any order)? */
+export const sameMarks = (text: string, reference: string) => placeholderMarks(text).join() === placeholderMarks(reference).join();
 
 /** zod object for a schema's columns. Unknown keys are dropped; every column must be present. */
 export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
@@ -114,7 +139,9 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
         case "text":
         case "longtext": {
           const t = cleanText(f.max ?? (f.type === "text" ? 120 : 1000), f.type === "longtext");
-          shape[column] = required ? t.pipe(z.string().min(1)) : t;
+          const reference = ctx.reference?.[column];
+          const marked = reference === undefined ? t : t.refine((v) => v === "" || sameMarks(v, reference));
+          shape[column] = required ? marked.pipe(z.string().min(1)) : marked;
           break;
         }
         case "integer": {

@@ -6,6 +6,7 @@ import type { Dish, MenuSection } from "@/features/menu/types";
 import type { ConfigRow } from "@/features/config/types";
 import type { Schedule } from "@/features/bookings/contract";
 import type { BookingChanges } from "@/features/bookings/port";
+import type { TextRow } from "@/features/texts/port";
 import { CLOSURE_STATUSES, BOOKING_STATUSES, SOURCES, type Closure, type Table, type RowProblem, type Booking } from "@/features/bookings/types";
 import { isDate, isTime, fractionToTime } from "@/lib/dates";
 import { LOCALES } from "@/lib/i18n";
@@ -59,6 +60,8 @@ export const SHEETS = {
     "actualizado_en",
   ],
   Bloqueos: ["id", "desde", "hasta", "hora_desde", "hora_hasta", "motivo", "estado", "creado_por", "creado_en"],
+  // Site texts edited from the panel (AD-21, part 2): one row per dictionary key, empty = the code text.
+  Textos: ["clave", "texto_es", "texto_en", "texto_fr"],
 } as const;
 
 export type SheetName = keyof typeof SHEETS;
@@ -273,6 +276,19 @@ const closureSchema = z
     }),
   );
 
+/** A Textos row: the key as written and its three texts ("" = the code text). Unknown keys are dropped later (service). */
+const textSchema = z
+  .object({ clave: z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().min(1).max(64)), texto_es: optionalText, texto_en: optionalText, texto_fr: optionalText })
+  .transform(
+    (t): TextRow => ({
+      key: t.clave,
+      // Free text: the panel writes it through safeCell (AD-13).
+      es: stripQuote(t.texto_es ?? ""),
+      en: stripQuote(t.texto_en ?? ""),
+      fr: stripQuote(t.texto_fr ?? ""),
+    }),
+  );
+
 const configSchema = z.object({
   clave: z.string().trim().min(1),
   valor: z.preprocess((v) => (isEmpty(v) ? "" : String(v)), z.string()),
@@ -333,6 +349,7 @@ export const parseConfig = (v: SheetValues) => parse("Config", v, configSchema, 
 export const parseTables = (v: SheetValues) => parse("Mesas", v, tableSchema, (m) => m.id);
 export const parseBookings = (v: SheetValues) => parse("Reservas", v, bookingSchema, (r) => r.id);
 export const parseClosures = (v: SheetValues) => parse("Bloqueos", v, closureSchema, (b) => b.id);
+export const parseTexts = (v: SheetValues) => parse("Textos", v, textSchema, (t) => t.key);
 
 /**
  * Free text to write with RAW (AD-13): anything starting with = + - @ gets a leading ' so Sheets
@@ -351,6 +368,10 @@ export function safeCell(v: string | number | boolean | undefined | null): strin
 export function menuCellsToSheet(cells: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
   return Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, safeCell(v)]));
 }
+
+/** Textos cells written from the panel (AD-21): every text through safeCell. Keys are dictionary keys (`h.lede`). */
+export const textCellsToSheet = (cells: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, String(safeCell(v))]));
 
 /** A booking as cells, by column name (the adapter orders them by the real header). */
 export function bookingToCells(r: Booking): Record<(typeof SHEETS)["Reservas"][number], string | number | boolean> {

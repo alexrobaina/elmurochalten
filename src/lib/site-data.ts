@@ -4,7 +4,10 @@ import type { DishView, MenuSectionView } from "@/features/menu/types";
 import { getConfig } from "@/features/config/service";
 import type { Config } from "@/features/config/types";
 import type { AvailabilityByPartySize } from "@/features/bookings/contract";
-import { getRepos } from "./container";
+import type { TextOverrides } from "@/content/dictionaries";
+import { textOverrides } from "@/features/texts/service";
+import { getRepos, type Repos } from "./container";
+import { log } from "./log";
 import type { Locale } from "./i18n";
 import { loadAvailability } from "./availability";
 
@@ -17,16 +20,35 @@ export type SiteData = {
   availability: AvailabilityByPartySize | null;
   /** false: without Horarios, Mesas, Reservas or Config, the widget offers WhatsApp directly. */
   bookingsEnabled: boolean;
+  /** Texts saved from the panel (Textos tab, AD-21). Empty: the tab is empty, missing or down, and the code texts show. */
+  texts: TextOverrides;
 };
+
+/** The Textos overrides. Never throws: whatever happens, the site falls back to the code texts. */
+async function loadTexts(repos: Repos): Promise<TextOverrides> {
+  try {
+    const r = await repos.texts.readTexts();
+    return r.ok ? textOverrides(r.data) : {};
+  } catch (error) {
+    log({ event: "site_texts_failed", error });
+    return {};
+  }
+}
 
 export async function loadSite(locale: Locale): Promise<SiteData> {
   const repos = await getRepos();
-  const [menu, { config, available }, availability] = await Promise.all([repos.menu.readMenu(), getConfig(repos.config), loadAvailability()]);
+  const [menu, { config, available }, availability, texts] = await Promise.all([
+    repos.menu.readMenu(),
+    getConfig(repos.config),
+    loadAvailability(),
+    loadTexts(repos),
+  ]);
   return {
     menu: menu.ok ? buildMenu(menu.data, locale) : null,
     featured: menu.ok ? featuredDish(menu.data, config.plato_destacado, locale) : null,
     config,
     availability,
     bookingsEnabled: available && availability !== null,
+    texts,
   };
 }

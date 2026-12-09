@@ -83,6 +83,14 @@ describe("migrate-spreadsheet.gs", () => {
     expect(code).toContain('"carta_emails"');
   });
 
+  it("carries the Textos tab (every column as text) for new spreadsheets and the migration", () => {
+    expect(SHEETS.Textos).toEqual(["clave", "texto_es", "texto_en", "texto_fr"]);
+    expect(code).toContain('"Textos":["text","text","text","text"]');
+    const create = fs.readFileSync(path.join(dir, "output", "create-spreadsheet.gs"), "utf8");
+    expect(create).toContain('"Textos":["clave","texto_es","texto_en","texto_fr"]');
+    expect(fs.readFileSync(path.join(dir, "output", "Textos.csv"), "utf8")).toBe("clave,texto_es,texto_en,texto_fr\n");
+  });
+
   it("migrates an old spreadsheet without touching rows, reports old keys and changes nothing the second time", () => {
     const oldBookings = SHEETS.Reservas.filter((c) => !["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"].includes(c));
     const row = oldBookings.map((c) => (c === "id" ? "R1" : c === "estado" ? "confirmada" : "x"));
@@ -102,6 +110,9 @@ describe("migrate-spreadsheet.gs", () => {
     expect(res[1].length).toBe(row.length);
     expect(p.sheets.Mesas.cells[0]).toEqual([...SHEETS.Mesas]);
     expect(p.sheets.Bloqueos.cells[0]).toEqual([...SHEETS.Bloqueos]);
+    // The site texts tab (AD-21, part 2): created with its header only (empty = the code texts).
+    expect(p.sheets.Textos.cells).toEqual([[...SHEETS.Textos]]);
+    expect(p.logs.at(-1)).toContain("hoja Textos");
     const keys = p.sheets.Config.cells.slice(1).map((f) => f[0]);
     expect(keys.slice(0, 3)).toEqual(["capacidad_salon", "duracion_mesa_min", "max_personas_reserva"]);
     expect(keys).toEqual(expect.arrayContaining([...CONFIG_KEYS]));

@@ -1,6 +1,6 @@
 "use client";
 // Generic form built from a content schema (AD-21, features/content/schema.ts): ES/EN/FR tabs for the localized fields,
-// then the rest (integer, select, photo, checkboxes). Reused by the menu and, later, by the site texts. It doesn't save:
+// then the rest (integer, select, photo, checkboxes). Reused by the menu and the site texts. It doesn't save:
 // it hands the values and the pending photo to whoever opened it.
 import { useEffect, useId, useRef, useState } from "react";
 import { columnOf, missingTranslations, type EntitySchema, type Field, type Values } from "@/features/content/schema";
@@ -24,6 +24,12 @@ type Props = {
   photoUpload: boolean;
   /** Invalid columns returned by the server. */
   invalid?: string[];
+  /** Placeholder of each text column (the site texts: the code text, what shows if the field is left empty). */
+  placeholders?: Record<string, string>;
+  /** Error text of an invalid column, instead of the generic one ("Tiene que incluir {n}"). */
+  errorTexts?: Record<string, string>;
+  /** Hint above the localized fields of every tab. By default, under EN and FR: empty shows the Spanish text. */
+  emptyHelp?: string;
   message?: string | null;
   sending: boolean;
   submitLabel: string;
@@ -33,7 +39,23 @@ type Props = {
   children?: React.ReactNode;
 };
 
-export function EntityForm({ schema, initial, options = {}, photoThumb, photoUpload, invalid = [], message, sending, submitLabel, onSubmit, onPhotoError, children }: Props) {
+export function EntityForm({
+  schema,
+  initial,
+  options = {},
+  photoThumb,
+  photoUpload,
+  invalid = [],
+  placeholders,
+  errorTexts,
+  emptyHelp,
+  message,
+  sending,
+  submitLabel,
+  onSubmit,
+  onPhotoError,
+  children,
+}: Props) {
   const p = useId();
   const [values, setValues] = useState<Values>(initial);
   const [locale, setLocale] = useState<Locale>("es");
@@ -90,18 +112,33 @@ export function EntityForm({ schema, initial, options = {}, photoThumb, photoUpl
     const a11y = { id, "aria-invalid": bad ? (true as const) : undefined, "aria-describedby": bad || f.help ? `${id}-help` : undefined };
     const help = bad ? (
       <p className="pn-field-error" id={`${id}-help`}>
-        {errorOf(f, l)}
+        {errorTexts?.[c] ?? errorOf(f, l)}
       </p>
     ) : f.help && (!l || l === "es") ? (
       <p className="pn-help" id={`${id}-help`}>
         {f.help}
       </p>
     ) : null;
+    // An empty site text shows the code one (the placeholder): this copies it into the field to edit it from there.
+    const fill =
+      placeholders?.[c] && String(values[c] ?? "") === "" ? (
+        <button
+          type="button"
+          className="pn-link-button pn-fill"
+          onClick={() => {
+            set(c, placeholders[c]);
+            requestAnimationFrame(() => document.getElementById(id)?.focus());
+          }}
+        >
+          Partir del texto original
+        </button>
+      ) : null;
     const label = (
       <label htmlFor={id}>
         {f.label}
         {l && l !== "es" ? <span className="pn-optional"> en {TAB_NAME[l]}</span> : null}
-        {!f.required && f.type !== "checkbox" && f.type !== "photo" && (!l || l === "es") ? <span className="pn-optional"> (opcional)</span> : null}
+        {/* Site texts (placeholders): empty is the norm, it means "the original text", so no "(opcional)". */}
+        {!f.required && !placeholders && f.type !== "checkbox" && f.type !== "photo" && (!l || l === "es") ? <span className="pn-optional"> (opcional)</span> : null}
       </label>
     );
     switch (f.type) {
@@ -109,16 +146,24 @@ export function EntityForm({ schema, initial, options = {}, photoThumb, photoUpl
         return (
           <div className="pn-field" key={c}>
             {label}
-            <input {...a11y} value={String(values[c] ?? "")} maxLength={f.max} onChange={(e) => set(c, e.target.value)} placeholder={l && l !== "es" ? String(values[columnOf(f, "es")] ?? "") : undefined} />
+            <input
+              {...a11y}
+              value={String(values[c] ?? "")}
+              maxLength={f.max}
+              onChange={(e) => set(c, e.target.value)}
+              placeholder={placeholders ? placeholders[c] : l && l !== "es" ? String(values[columnOf(f, "es")] ?? "") : undefined}
+            />
             {help}
+            {fill}
           </div>
         );
       case "longtext":
         return (
           <div className="pn-field" key={c}>
             {label}
-            <textarea {...a11y} rows={3} value={String(values[c] ?? "")} maxLength={f.max} onChange={(e) => set(c, e.target.value)} />
+            <textarea {...a11y} rows={3} value={String(values[c] ?? "")} maxLength={f.max} onChange={(e) => set(c, e.target.value)} placeholder={placeholders?.[c]} />
             {help}
+            {fill}
           </div>
         );
       case "integer":
@@ -197,7 +242,7 @@ export function EntityForm({ schema, initial, options = {}, photoThumb, photoUpl
       ) : null}
       {tabs ? (
         <div className="pn-tab-panel">
-          {locale !== "es" ? <p className="pn-help">Si lo dejás vacío, la web muestra el texto en español.</p> : null}
+          {emptyHelp ? <p className="pn-help">{emptyHelp}</p> : locale !== "es" ? <p className="pn-help">Si lo dejás vacío, la web muestra el texto en español.</p> : null}
           {localized.map((f) => field(f, locale))}
         </div>
       ) : null}

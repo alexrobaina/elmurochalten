@@ -1,11 +1,12 @@
-// Google Sheets adapter: implements the menu, menu writer, config, schedules and bookings ports.
+// Google Sheets adapter: implements the menu, menu writer, texts, texts writer, config, schedules and bookings ports.
 import type { MenuKind, MenuRepo, MenuWriter } from "@/features/menu/port";
+import type { TextRow, TextsReadError, TextsRepo, TextsWriter } from "@/features/texts/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import { log } from "@/lib/log";
 import { fail, ok } from "@/lib/result";
-import { addRow, addAndChange, batchGet, deleteRow, writeCells, letter, readRanges, rereadCells, sheetIds } from "./client";
-import { WRITE_SHEETS, readPublicSheets, readBookingSheets, type PublicSheets, type BookingSheets } from "./cached-reads";
+import { addRow, addAndChange, batchGet, deleteRow, writeCells, letter, readRanges, rereadCells, sheetIds, isMissingSheet } from "./client";
+import { WRITE_SHEETS, readPublicSheets, readBookingSheets, readTextSheet, type PublicSheets, type BookingSheets, type TextSheetRead } from "./cached-reads";
 import {
   closureToCells,
   changesToCells,
@@ -18,6 +19,8 @@ import {
   parseSections,
   bookingToCells,
   menuCellsToSheet,
+  parseTexts,
+  textCellsToSheet,
   type SheetValues,
 } from "./parsers";
 import { withFallback } from "./fallback";
@@ -148,6 +151,103 @@ export const menuWriter: MenuWriter = {
       return ok(null);
     } catch (error) {
       log({ event: "sheets_write_failed", sheet, error });
+      return unavailable;
+    }
+  },
+};
+
+// ── Site texts (AD-21, part 2) ────────────────────────────────────────────────────────────────────────
+
+/** Textos values → rows. A tab missing a column counts as not migrated: the site keeps the code texts. */
+function textsOf(values: SheetValues): { ok: true; data: TextRow[] } | { ok: false; error: TextsReadError } {
+  const missing = missingColumns("Textos", values[0] ?? []);
+  if (missing.length) {
+    log({ event: "sheets_texts_not_migrated", missing });
+    return fail("sheet_missing");
+  }
+  return ok(parseTexts(values).rows);
+}
+
+const textSheet = () => withFallback<TextSheetRead>(readTextSheet, "text-sheet");
+
+export const textsRepo: TextsRepo = {
+  async readTexts() {
+    try {
+      const r = await textSheet();
+      if (!r) return unavailable;
+      if ("missing" in r) return fail("sheet_missing");
+      return textsOf(r.values);
+    } catch (error) {
+      // Never to the site: it falls back to the code texts (AD-21).
+      log({ event: "sheets_texts_read_failed", error });
+      return unavailable;
+    }
+  },
+};
+
+/** Textos from the last uncached read, under the `textos` lock (single per environment, like `lastMenu`). */
+let lastTexts: SheetValues | null = null;
+
+export const textsWriter: TextsWriter = {
+  async readForWrite() {
+    try {
+      // The sheetId (for appending rows in the same call as the changes) is fetched once per process, with the read.
+      const [h] = await Promise.all([batchGet(["Textos"] as const), sheetIds().catch(() => null)]);
+      const r = textsOf(h.Textos);
+      lastTexts = r.ok ? h.Textos : null;
+      return r;
+    } catch (error) {
+      lastTexts = null;
+      if (isMissingSheet(error)) {
+        log({ event: "sheets_texts_missing" });
+        return fail("sheet_missing");
+      }
+      log({ event: "sheets_read_failed", sheet: "Textos", error });
+      return unavailable;
+    }
+  },
+
+  async upsertRows(changes) {
+    try {
+      const values = lastTexts ?? (await batchGet(["Textos"] as const)).Textos;
+      const header = values[0] ?? [];
+      if (missingColumns("Textos", header).length) return unavailable;
+      const keyCol = column(header, "clave");
+      const keyLetter = letter(keyCol + 1);
+      // Rows by `clave`, confirmed by re-reading those cells (AD-14); if someone moved rows, the column is read again.
+      let rows = changes.map((c) => rowOfId(values, c.key, "clave"));
+      const known = rows.flatMap((r, i) => (r === null ? [] : [{ r, key: changes[i].key }]));
+      if (known.length) {
+        const current = await rereadCells("Textos", known.map((k) => `${keyLetter}${k.r}`));
+        if (current.some((v, i) => v !== known[i].key)) {
+          log({ event: "sheets_texts_rows_moved" });
+          const [keyColumn] = await readRanges([`'Textos'!${keyLetter}:${keyLetter}`]);
+          rows = changes.map((c) => {
+            const i = keyColumn.findIndex((cell, j) => j > 0 && String(cell?.[0] ?? "").trim() === c.key);
+            return i < 0 ? null : i + 1;
+          });
+        }
+      }
+      const updates = changes.flatMap((c, i) => {
+        const row = rows[i];
+        if (row === null) return [];
+        return Object.entries(textCellsToSheet(c.cells)).map(([name, value]) => {
+          const col = column(header, name);
+          if (col < 0) throw new Error(`column ${name} is missing in Textos`);
+          return { row, col, value };
+        });
+      });
+      // A key with no row yet: a new row with its key and these cells (the rest empty = the code text).
+      const added = changes.filter((_, i) => rows[i] === null).map((c) => orderRow(header, { ...textCellsToSheet(c.cells), clave: c.key }));
+      if (!added.length) {
+        await writeCells("Textos", updates.map((u) => ({ a1: `${letter(u.col + 1)}${u.row}`, value: u.value })));
+      } else {
+        // Appended rows and changed cells in one all-or-nothing call (0-based: row 0 is the header).
+        await addAndChange("Textos", added, updates.map((u) => ({ row: u.row - 1, column: u.col, value: u.value })));
+      }
+      return ok(null);
+    } catch (error) {
+      log({ event: "sheets_write_failed", sheet: "Textos", error });
       return unavailable;
     }
   },

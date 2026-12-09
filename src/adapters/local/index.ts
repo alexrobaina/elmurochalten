@@ -1,8 +1,9 @@
 // Local adapter: the same ports with sample data, for development and tests only (AD-1).
 // Rows have the spreadsheet's shape and go through the same parsers as the Sheets adapter.
-// Reservas, Bloqueos, Secciones and Carta live in memory: they're written as rows of cells, just like in the
+// Reservas, Bloqueos, Secciones, Carta and Textos live in memory: they're written as rows of cells, just like in the
 // spreadsheet, and are lost when the server restarts. A real spreadsheet is never touched.
 import type { MenuKind, MenuRepo, MenuWriter } from "@/features/menu/port";
+import type { TextsRepo, TextsWriter } from "@/features/texts/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import { fail, ok } from "@/lib/result";
@@ -18,9 +19,12 @@ import {
   parseSections,
   bookingToCells,
   menuCellsToSheet,
+  parseTexts,
+  textCellsToSheet,
+  SHEETS,
   type SheetValues,
 } from "@/adapters/sheets/parsers";
-import { column, rowOfId, orderRow } from "@/adapters/sheets/rows";
+import { column, missingColumns, rowOfId, orderRow } from "@/adapters/sheets/rows";
 import spreadsheet from "./spreadsheet.json";
 import { panelSamples } from "./samples";
 
@@ -28,7 +32,8 @@ type SheetName = "Secciones" | "Carta" | "Horarios" | "Mesas" | "Config" | "Rese
 const sheets = spreadsheet as unknown as Record<SheetName, SheetValues>;
 
 const copy = (v: SheetValues): SheetValues => v.map((f) => [...f]);
-type Memory = { Reservas: SheetValues; Bloqueos: SheetValues; Secciones: SheetValues; Carta: SheetValues };
+/** `Textos` null: the tab doesn't exist (a spreadsheet not migrated yet; tests use it). */
+type Memory = { Reservas: SheetValues; Bloqueos: SheetValues; Secciones: SheetValues; Carta: SheetValues; Textos: SheetValues | null };
 // On globalThis: Next can load this module more than once (per route or per reload in development) and
 // all of them must see the same bookings and the same menu.
 const global = globalThis as typeof globalThis & { __elMuroLocal?: Partial<Memory> };
@@ -40,18 +45,25 @@ const memory = (global.__elMuroLocal ??= process.env.VITEST
 // The menu, editable from the panel (AD-21): a copy of spreadsheet.json (also on a module kept from before this change).
 memory.Secciones ??= copy(sheets.Secciones);
 memory.Carta ??= copy(sheets.Carta);
+// The site texts (AD-21, part 2): an empty Textos tab (header only), so the site shows the code texts.
+const emptyTexts = (): SheetValues => [[...SHEETS.Textos]];
+if (memory.Textos === undefined) memory.Textos = emptyTexts();
 const unavailable = fail("service_unavailable" as const);
 
-/** Resets Reservas, Bloqueos, Secciones and Carta to the spreadsheet.json state, or to the given rows (tests). */
+/**
+ * Resets Reservas, Bloqueos, Secciones and Carta to the spreadsheet.json state and Textos to an empty tab, or to the
+ * given rows (tests; `Textos: null` = no tab).
+ */
 export function resetLocal(rows: Partial<Memory> = {}) {
   memory.Reservas = copy(rows.Reservas ?? sheets.Reservas);
   memory.Bloqueos = copy(rows.Bloqueos ?? sheets.Bloqueos);
   memory.Secciones = copy(rows.Secciones ?? sheets.Secciones);
   memory.Carta = copy(rows.Carta ?? sheets.Carta);
+  memory.Textos = rows.Textos === null ? null : rows.Textos ? copy(rows.Textos) : emptyTexts();
 }
 
 /** The in-memory tab (tests read it to check what was written, cell by cell). */
-export const localSheet = (name: keyof Memory): SheetValues => memory[name];
+export const localSheet = (name: keyof Memory): SheetValues => memory[name] ?? [];
 
 const readLocalMenu = () => ({ sections: parseSections(memory.Secciones).rows, dishes: parseMenu(memory.Carta).rows });
 
@@ -91,6 +103,39 @@ export const menuWriter: MenuWriter = {
     const row = rowOfId(values, id);
     if (row === null) return fail("not_found" as const);
     values.splice(row - 1, 1);
+    return ok(null);
+  },
+};
+
+function readLocalTexts() {
+  const values = memory.Textos;
+  if (!values || missingColumns("Textos", values[0] ?? []).length) return fail("sheet_missing" as const);
+  return ok(parseTexts(values).rows);
+}
+
+export const textsRepo: TextsRepo = {
+  async readTexts() {
+    return readLocalTexts();
+  },
+};
+
+export const textsWriter: TextsWriter = {
+  async readForWrite() {
+    return readLocalTexts();
+  },
+
+  async upsertRows(changes) {
+    const values = memory.Textos;
+    if (!values || missingColumns("Textos", values[0] ?? []).length) return unavailable;
+    const header = values[0];
+    // All or nothing, like a single Sheets write.
+    const writes = changes.flatMap((c) => {
+      const row = rowOfId(values, c.key, "clave");
+      return row === null ? [] : Object.entries(textCellsToSheet(c.cells)).map(([name, value]) => ({ row: row - 1, col: column(header, name), value }));
+    });
+    if (writes.some((w) => w.col < 0)) return unavailable;
+    for (const w of writes) values[w.row][w.col] = w.value;
+    for (const c of changes) if (rowOfId(values, c.key, "clave") === null) values.push(orderRow(header, { ...textCellsToSheet(c.cells), clave: c.key }));
     return ok(null);
   },
 };

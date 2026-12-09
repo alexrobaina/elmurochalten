@@ -1,7 +1,7 @@
 // The menu editor (AD-21): the only functions that write Secciones and Carta. All take the `carta` lock (the same
 // adapter and budgets as bookings, AD-3), read uncached inside it, find rows by `id` and columns by header, and write
 // only the cells that change (AD-13, AD-14). Uploaded photos that stop being used are deleted after the write.
-import { columnsOf, DISH_SCHEMA, SECTION_SCHEMA, type EntitySchema, type Values } from "@/features/content/schema";
+import { changedCells, columnsOf, DISH_SCHEMA, SECTION_SCHEMA, type EntitySchema, type Values } from "@/features/content/schema";
 import { UPDATE_MS, hasTimeToWrite, withLock, type LockDeps } from "@/features/bookings/lock";
 import type { PhotoStore } from "@/features/photos/port";
 import { removeUploadedPhoto } from "@/features/photos/service";
@@ -44,20 +44,6 @@ export function dishValues(d: Dish): Values {
     veggie: d.veggie,
     visible: d.visible,
   };
-}
-
-/**
- * Columns to write (AD-14): those the person changed in the form (`next` differs from `base`, the values the form
- * opened with) and that differ from the spreadsheet now. A column changed in the spreadsheet meanwhile and left
- * alone in the form keeps the spreadsheet's value.
- */
-export function changedCells(schema: EntitySchema, current: Values, next: Values, base: Values): MenuCells {
-  const cells: MenuCells = {};
-  for (const c of columnsOf(schema)) {
-    if (!(c in next)) continue;
-    if (next[c] !== base[c] && next[c] !== current[c]) cells[c] = next[c];
-  }
-  return cells;
 }
 
 /** Through the form, `foto` can only be cleared or set to a manifest key: uploads go through setDishPhoto. */
