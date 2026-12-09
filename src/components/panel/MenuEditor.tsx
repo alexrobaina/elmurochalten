@@ -9,10 +9,11 @@ import type { MenuKind } from "@/features/menu/port";
 import type { EditorData, EditorDish, EditorSection } from "@/lib/panel/menu";
 import type { Locale } from "@/lib/i18n";
 import { formatPrice } from "@/lib/money";
-import { EntityForm, type PendingPhoto } from "./EntityForm";
+import { EntityForm, type PendingPhoto, type TranslateOutcome } from "./EntityForm";
 import { usePanel } from "./PanelClient";
 import { Sheet } from "./Sheet";
 import { ERROR_BANNER } from "./texts";
+import { useTranslate } from "./translate";
 
 type Target = {
   kind: MenuKind;
@@ -65,8 +66,10 @@ export function menuErrorText(error: MenuActionError, kind: MenuKind, fields: st
   }
 }
 
-export function MenuEditor({ data }: { data: EditorData }) {
+/** `canTranslate`: the server has a translator (ANTHROPIC_API_KEY), so the form offers "Traducir lo que falta". */
+export function MenuEditor({ data, canTranslate = false }: { data: EditorData; canTranslate?: boolean }) {
   const { execute, notify } = usePanel();
+  const translate = useTranslate();
   const [target, setTarget] = useState<Target | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -257,6 +260,7 @@ export function MenuEditor({ data }: { data: EditorData }) {
           onMove={(d) => void move(target, d)}
           onDelete={(name) => void remove(target, name)}
           onPhotoError={(text) => notify({ text })}
+          onTranslate={canTranslate ? translate(target.kind) : undefined}
         />
       ) : null}
     </>
@@ -293,6 +297,7 @@ function MenuSheet(p: {
   onMove: (d: "up" | "down") => void;
   onDelete: (name: string) => void;
   onPhotoError: (text: string) => void;
+  onTranslate?: (values: Values) => Promise<TranslateOutcome>;
 }) {
   const { target: t } = p;
   const isNew = t.id === null;
@@ -346,6 +351,7 @@ function MenuSheet(p: {
         submitLabel={isNew ? `Agregar ${what}` : "Guardar"}
         onSubmit={(v, photo) => !busy && p.onSave(v, photo)}
         onPhotoError={p.onPhotoError}
+        onTranslate={p.onTranslate}
       >
         {!isNew ? (
           <div className="pn-sheet-more">

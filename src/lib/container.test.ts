@@ -53,3 +53,58 @@ describe("getBookingDeps", () => {
     expect(mocks.mailerResend).not.toHaveBeenCalled();
   });
 });
+
+describe("getTranslator", () => {
+  async function translator(environment: Record<string, string>) {
+    vi.resetModules();
+    vi.doMock("./env", async (original) => {
+      const real = await original<typeof import("./env")>();
+      return { ...real, env: () => real.readEnv(environment) };
+    });
+    vi.doMock("@/adapters/translate/claude", () => ({ claudeTranslator: (key: string) => ({ kind: "claude", key, translate: vi.fn() }) }));
+    const { getTranslator } = await import("./container");
+    return getTranslator();
+  }
+
+  it("no ANTHROPIC_API_KEY: null (no button), also with DATA_SOURCE=local", async () => {
+    expect(await translator(sheets)).toBeNull();
+    expect(await translator({ DATA_SOURCE: "local" })).toBeNull();
+  });
+
+  it("with the key: the Claude adapter", async () => {
+    expect(await translator({ ...sheets, ANTHROPIC_API_KEY: "sk-ant-x" })).toMatchObject({ kind: "claude", key: "sk-ant-x" });
+  });
+
+  it("local-fake on a development machine: the fake translator, which never calls the API", async () => {
+    const t = await translator({ DATA_SOURCE: "local", ANTHROPIC_API_KEY: "local-fake" });
+    expect(t).not.toHaveProperty("kind");
+    expect(await t!.translate({ fields: [{ column: "nombre", es: "Locro", max: 80, rules: [], targets: ["en", "fr"] }], targets: ["en", "fr"] })).toEqual({
+      ok: true,
+      data: { nombre_en: "EN · Locro", nombre_fr: "FR · Locro" },
+    });
+  });
+
+  it("local-fake on a host (Vercel): null (no button), never the real adapter with a fake key", async () => {
+    expect(await translator({ DATA_SOURCE: "local", VERCEL: "1", ANTHROPIC_API_KEY: "local-fake" })).toBeNull();
+    expect(await translator({ ...sheets, ANTHROPIC_API_KEY: "local-fake" })).toBeNull();
+  });
+
+  it("an adapter that fails to load: null, and not cached (the next call tries again)", async () => {
+    vi.resetModules();
+    vi.doMock("./env", async (original) => {
+      const real = await original<typeof import("./env")>();
+      return { ...real, env: () => real.readEnv({ ...sheets, ANTHROPIC_API_KEY: "sk-ant-x" }) };
+    });
+    let fail = true;
+    vi.doMock("@/adapters/translate/claude", () => ({
+      claudeTranslator: (key: string) => {
+        if (fail) throw new Error("boom");
+        return { kind: "claude", key, translate: vi.fn() };
+      },
+    }));
+    const { getTranslator } = await import("./container");
+    expect(await getTranslator()).toBeNull();
+    fail = false;
+    expect(await getTranslator()).toMatchObject({ kind: "claude" });
+  });
+});

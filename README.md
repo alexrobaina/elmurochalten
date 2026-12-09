@@ -32,9 +32,10 @@ src/app/actions.ts            server action for the booking widget
 src/app/(panel)/panel/         team panel (its own root layout, Google login, actions); see docs/panel.md
 src/proxy.ts                   unknown routes → the locale's 404 page
 src/components/                one mockup section per file; Motion.tsx loads GSAP and Lenis late
-src/features/{menu,texts,content,config,bookings,notices,panel}/   domain: types, ports and services (no external SDKs)
+src/features/{menu,texts,content,translate,config,bookings,notices,panel}/   domain: types, ports and services (no external SDKs)
 src/adapters/sheets/           Google Sheets (the only one importing googleapis), zod parsers, tagged cache
 src/adapters/local/            the same ports with sample data (real menu from the PDF)
+src/adapters/translate/        panel translation with Claude (the only one importing @anthropic-ai/sdk) and a local fake
 src/content/                   ES/EN/FR dictionary, the texts editable from the panel, photo manifest with origin, site.ts
 src/lib/                       container, env, dates, metadata, JSON-LD
 scripts/                       photos, weight, draft guard, spreadsheet template

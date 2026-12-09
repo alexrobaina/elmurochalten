@@ -92,8 +92,20 @@ export function emptyValues(schema: EntitySchema): Values {
   return v;
 }
 
+/** A localized text field (text or longtext): what gets translated and what "falta EN/FR" looks at. */
+export const isLocalizedText = (f: Field) => !!f.localized && (f.type === "text" || f.type === "longtext");
+
+/** Longest text a text field takes when the schema sets no `max`. */
+export const fieldMax = (f: Field) => f.max ?? (f.type === "text" ? 120 : 1000);
+
+/** Only the localized text fields of a schema, none of them required (what a translation reads and fills in). */
+export const localizedTextSchema = (schema: EntitySchema): EntitySchema => ({
+  ...schema,
+  fields: schema.fields.filter(isLocalizedText).map((f) => ({ ...f, required: false })),
+});
+
 /** Text with no control characters other than line breaks (longtext) and trimmed. */
-const cleanText = (max: number, longtext: boolean) =>
+export const cleanText = (max: number, longtext: boolean) =>
   z
     .string()
     .max(max * 2)
@@ -138,7 +150,7 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
       switch (f.type) {
         case "text":
         case "longtext": {
-          const t = cleanText(f.max ?? (f.type === "text" ? 120 : 1000), f.type === "longtext");
+          const t = cleanText(fieldMax(f), f.type === "longtext");
           const reference = ctx.reference?.[column];
           const marked = reference === undefined ? t : t.refine((v) => v === "" || sameMarks(v, reference));
           shape[column] = required ? marked.pipe(z.string().min(1)) : marked;
@@ -178,7 +190,7 @@ export const invalidColumns = (error: z.ZodError) => [...new Set(error.issues.ma
 export function missingTranslations(schema: EntitySchema, values: Values): Locale[] {
   const missing = new Set<Locale>();
   for (const f of schema.fields) {
-    if (!f.localized || (f.type !== "text" && f.type !== "longtext")) continue;
+    if (!isLocalizedText(f)) continue;
     if (String(values[columnOf(f, "es")] ?? "").trim() === "") continue;
     for (const l of LOCALES) if (l !== "es" && String(values[columnOf(f, l)] ?? "").trim() === "") missing.add(l);
   }

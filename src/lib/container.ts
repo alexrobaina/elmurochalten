@@ -9,8 +9,9 @@ import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import type { BookingDeps } from "@/features/bookings/service";
 import type { LockDeps } from "@/features/bookings/lock";
 import type { PhotoStore } from "@/features/photos/port";
+import type { Translator } from "@/features/translate/port";
 import { mailPhotoUrl } from "@/content/images";
-import { environment, env, missingForBookings } from "./env";
+import { environment, env, isLocalDevMachine, missingForBookings } from "./env";
 import { log } from "./log";
 import { SITE_URL } from "./site-url";
 
@@ -78,6 +79,33 @@ export function getPhotoStore(): Promise<PhotoStore | null> {
     if (!e.BLOB_READ_WRITE_TOKEN) return null;
     return (await import("@/adapters/photos/blob")).blobPhotoStore(e.BLOB_READ_WRITE_TOKEN);
   })());
+}
+
+let translator: Promise<Translator | null> | undefined;
+
+/**
+ * The panel's automatic translation (AD-21, part 3): Claude with Lenga's ANTHROPIC_API_KEY. null without the key (the
+ * "Traducir lo que falta" button doesn't show). ANTHROPIC_API_KEY=local-fake on a development machine with
+ * DATA_SOURCE=local: a fake translator that never calls the API.
+ */
+export function getTranslator(): Promise<Translator | null> {
+  return (translator ??= (async () => {
+    const e = env();
+    if (!e.ANTHROPIC_API_KEY) return null;
+    const fake = await import("@/adapters/translate/fake");
+    if (e.ANTHROPIC_API_KEY === fake.FAKE_KEY) {
+      if (isLocalDevMachine(e)) return fake.fakeTranslator();
+      // The development key on a host: no button rather than one that fails on every tap.
+      log({ event: "translate_fake_key_outside_dev" });
+      return null;
+    }
+    return (await import("@/adapters/translate/claude")).claudeTranslator(e.ANTHROPIC_API_KEY);
+  })().catch((error) => {
+    // Not cached: the next request tries again.
+    log({ event: "translate_init_failed", error });
+    translator = undefined;
+    return null;
+  }));
 }
 
 /** Secret for DATA_SOURCE=local only: development cancellation links don't work anywhere else. */

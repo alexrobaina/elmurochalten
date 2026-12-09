@@ -7,6 +7,7 @@ import { PanelBar } from "@/components/panel/PanelBar";
 import { ReadBanner, Loading, Header } from "@/components/panel/Header";
 import { TextsEditor } from "@/components/panel/TextsEditor";
 import { hasNotices } from "@/features/bookings/board";
+import { getTranslator } from "@/lib/container";
 import { loadPanel } from "@/lib/panel/data";
 import { requireSession } from "@/lib/panel/session";
 import { loadTextsEditor } from "@/lib/panel/texts";
@@ -43,7 +44,7 @@ async function Content() {
     );
   }
   // The bookings read is only for the Avisos dot: if it fails, the texts still open.
-  const [read, panel] = await Promise.all([configDown ? null : loadTextsEditor(), configDown ? ({ ok: false } as const) : loadPanel()]);
+  const [read, panel, translator] = await Promise.all([configDown ? null : loadTextsEditor(), configDown ? ({ ok: false } as const) : loadPanel(), getTranslator().catch(() => null)]);
   const notices = panel.ok ? hasNotices(noticesOf(panel.data)) : false;
   if (read && !read.ok && read.error === "sheet_missing") {
     return (
@@ -77,7 +78,7 @@ async function Content() {
       <main className="pn-main">
         <Header title="Textos" />
         <p className="pn-text pn-subtitle">Los textos de la web, por bloque y en el orden de la página. Lo que guardes se ve en la web en unos segundos.</p>
-        <TextsEditor groups={read.data} />
+        <TextsEditor groups={read.data} canTranslate={translator !== null} />
       </main>
       <PanelBar current="texts" hasNotices={notices} menu />
     </div>

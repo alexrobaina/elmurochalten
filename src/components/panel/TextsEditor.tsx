@@ -13,6 +13,7 @@ import { EntityForm } from "./EntityForm";
 import { usePanel } from "./PanelClient";
 import { Sheet } from "./Sheet";
 import { ERROR_BANNER, LOCALE_NAME } from "./texts";
+import { useTranslate } from "./translate";
 
 type Target = { key: string; group: string; backTo: string; base: Values; nonce: number };
 
@@ -57,8 +58,10 @@ function hintOf(t: EditorText): string {
   return parts.join(" ");
 }
 
-export function TextsEditor({ groups }: { groups: EditorTextGroup[] }) {
+/** `canTranslate`: the server has a translator (ANTHROPIC_API_KEY), so the form offers "Traducir lo que falta". */
+export function TextsEditor({ groups, canTranslate = false }: { groups: EditorTextGroup[]; canTranslate?: boolean }) {
   const { execute, notify } = usePanel();
+  const translate = useTranslate();
   const [target, setTarget] = useState<Target | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -179,6 +182,7 @@ export function TextsEditor({ groups }: { groups: EditorTextGroup[] }) {
             submitLabel="Guardar"
             onSubmit={(v) => !sending && void save(target, current.text, v)}
             onPhotoError={(text) => notify({ text })}
+            onTranslate={canTranslate ? translate(`text:${target.key}`) : undefined}
           >
             {current.text.edited ? (
               <div className="pn-sheet-more">

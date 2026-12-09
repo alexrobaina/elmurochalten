@@ -33,6 +33,12 @@ const schema = z
      * menu works the same and photo upload is off. DATA_SOURCE=local doesn't use it (photos go to public/uploads-local/).
      */
     BLOB_READ_WRITE_TOKEN: text,
+    /**
+     * Claude API key (Lenga's account) for the panel's "Traducir lo que falta" (AD-21, part 3). Optional: without it the
+     * button doesn't show and everything else works the same. "local-fake" with DATA_SOURCE=local on a development
+     * machine: a fake translator that doesn't call the API.
+     */
+    ANTHROPIC_API_KEY: text,
     /** Panel development clock (DATA_SOURCE=local only): "HH:mm" today or an ISO instant. It runs from there. */
     PANEL_AHORA: text,
     // Flags each host sets when building and serving. With none, it's a development machine.

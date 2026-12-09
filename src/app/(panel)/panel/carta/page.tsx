@@ -6,6 +6,7 @@ import { PanelBar } from "@/components/panel/PanelBar";
 import { ReadBanner, Loading, Header } from "@/components/panel/Header";
 import { MenuEditor } from "@/components/panel/MenuEditor";
 import { hasNotices } from "@/features/bookings/board";
+import { getTranslator } from "@/lib/container";
 import { loadPanel } from "@/lib/panel/data";
 import { loadMenuEditor } from "@/lib/panel/menu";
 import { requireSession } from "@/lib/panel/session";
@@ -42,7 +43,11 @@ async function Content() {
     );
   }
   // The bookings read is only for the Avisos dot: if it fails, the menu still opens.
-  const [read, panel] = await Promise.all([configDown ? ({ ok: false } as const) : loadMenuEditor(), configDown ? ({ ok: false } as const) : loadPanel()]);
+  const [read, panel, translator] = await Promise.all([
+    configDown ? ({ ok: false } as const) : loadMenuEditor(),
+    configDown ? ({ ok: false } as const) : loadPanel(),
+    getTranslator().catch(() => null),
+  ]);
   const notices = panel.ok ? hasNotices(noticesOf(panel.data)) : false;
   if (!read.ok) {
     return (
@@ -60,7 +65,7 @@ async function Content() {
       <main className="pn-main">
         <Header title="Carta" />
         <p className="pn-text pn-subtitle">Lo que guardes acá se ve en la web en unos segundos, en los tres idiomas.</p>
-        <MenuEditor data={read.data} />
+        <MenuEditor data={read.data} canTranslate={translator !== null} />
       </main>
       <PanelBar current="menu" hasNotices={notices} menu />
     </div>

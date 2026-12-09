@@ -5,9 +5,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { columnOf, missingTranslations, type EntitySchema, type Field, type Values } from "@/features/content/schema";
 import { LOCALES, type Locale } from "@/lib/i18n";
+import { appliedLocales, fillEmpty } from "./fill-empty";
 import { shrinkPhoto } from "./shrink-photo";
 
 export type PendingPhoto = { blob: Blob; preview: string };
+/** "Traducir lo que falta": the empty EN/FR columns filled in (nothing saved), the ones it had to drop, or a notice. */
+export type TranslateOutcome = { ok: true; data: Values; skipped: string[] } | { ok: false; message: string };
 export type SelectOption = { value: string; label: string };
 
 const TAB: Record<Locale, string> = { es: "ES", en: "EN", fr: "FR" };
@@ -36,6 +39,11 @@ type Props = {
   onSubmit: (values: Values, photo: PendingPhoto | null) => void;
   /** Notice for a photo that can't be read (toast). */
   onPhotoError: (text: string) => void;
+  /**
+   * Translates the empty EN/FR fields from Spanish (AD-21, part 3). Only when the server has a translator: without it,
+   * no button. The answer only fills in the form; the person reviews it and taps the submit button as always.
+   */
+  onTranslate?: (values: Values) => Promise<TranslateOutcome>;
   children?: React.ReactNode;
 };
 
@@ -54,6 +62,7 @@ export function EntityForm({
   submitLabel,
   onSubmit,
   onPhotoError,
+  onTranslate,
   children,
 }: Props) {
   const p = useId();
@@ -61,6 +70,13 @@ export function EntityForm({
   const [locale, setLocale] = useState<Locale>("es");
   const [photo, setPhoto] = useState<PendingPhoto | null>(null);
   const [local, setLocal] = useState<string[]>([]);
+  const [translating, setTranslating] = useState(false);
+  const [translateNote, setTranslateNote] = useState<{ text: string; alert: boolean; done?: boolean } | null>(null);
+  /** The form as it is now, for the translation that arrives after an await. */
+  const latest = useRef(values);
+  useEffect(() => {
+    latest.current = values;
+  }, [values]);
   const errors = new Set([...invalid, ...local]);
   const localized = schema.fields.filter((f) => f.localized);
   const rest = schema.fields.filter((f) => !f.localized);
@@ -88,6 +104,43 @@ export function EntityForm({
 
 
   const set = (c: string, v: Values[string]) => setValues((x) => ({ ...x, [c]: v }));
+
+  /** The skipped columns by field: "nombre en inglés", "texto en inglés y francés". */
+  const columnNames = (columns: string[]) =>
+    localized.flatMap((f) => {
+      const ls = LOCALES.filter((l) => columns.includes(columnOf(f, l)));
+      return ls.length ? [`${f.label.toLowerCase()} en ${andList(ls.map((l) => TAB_NAME[l]))}`] : [];
+    });
+
+  async function translate() {
+    if (!onTranslate || translating) return;
+    if (!missing.length) {
+      const hasSpanish = localized.some((f) => String(values[columnOf(f, "es")] ?? "").trim() !== "");
+      setTranslateNote({ text: hasSpanish ? "No hay nada que traducir: inglés y francés ya están escritos." : "No hay nada que traducir: escribí primero el español.", alert: false });
+      return;
+    }
+    setTranslating(true);
+    setTranslateNote(null);
+    const sent = values;
+    const r = await onTranslate(sent);
+    setTranslating(false);
+    if (!r.ok) return setTranslateNote({ text: r.message, alert: true });
+    // Only fields still empty, and only if their Spanish didn't change while waiting.
+    const fill = fillEmpty(sent, latest.current, r.data, schema);
+    setValues((x) => fillEmpty(sent, x, r.data, schema).values);
+    const locales = appliedLocales(schema, fill.applied);
+    if (locales.length) setLocale(locales[0]);
+    const skipped = r.skipped.length ? `No pudimos traducir ${andList(columnNames(r.skipped))}; escribilo a mano.` : "";
+    if (locales.length) {
+      setTranslateNote({ text: `Traducido: revisá ${andList(locales.map((l) => TAB_NAME[l]))} y guardá.${skipped ? ` ${skipped}` : ""}`, alert: r.skipped.length > 0, done: true });
+    } else if (skipped) {
+      setTranslateNote({ text: skipped, alert: true });
+    } else if (fill.staleSpanish) {
+      setTranslateNote({ text: "Cambiaste el español mientras traducíamos: tocá de nuevo Traducir lo que falta.", alert: false });
+    } else {
+      setTranslateNote({ text: "No quedó nada por completar: ya escribiste esos campos.", alert: false });
+    }
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -230,6 +283,22 @@ export function EntityForm({
   const tabs = localized.length > 0;
   return (
     <form className="pn-form" noValidate onSubmit={submit}>
+      {tabs && onTranslate ? (
+        <div className="pn-translate">
+          <button
+            type="button"
+            className="pn-link-button"
+            aria-disabled={translating || !missing.length || undefined}
+            aria-describedby={translateNote ? `${p}-translate` : undefined}
+            onClick={() => void translate()}
+          >
+            {translating ? "Traduciendo…" : "Traducir lo que falta"}
+          </button>
+          <p className={`pn-help${translateNote ? (translateNote.alert ? " pn-translate-alert" : translateNote.done ? " pn-translate-done" : "") : ""}`} id={`${p}-translate`} role="status">
+            {translateNote?.text ?? (translating ? "Traduciendo del español. Tarda unos segundos." : "")}
+          </p>
+        </div>
+      ) : null}
       {tabs ? (
         <div className="pn-tabs" role="group" aria-label="Idioma">
           {LOCALES.map((l) => (
@@ -261,6 +330,8 @@ export function EntityForm({
     </form>
   );
 }
+
+const andList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
 
 function errorOf(f: Field, l?: Locale): string {
   if (f.type === "integer") return "Un número entero en pesos, sin $ ni centavos.";
