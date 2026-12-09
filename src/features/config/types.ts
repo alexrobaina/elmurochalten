@@ -17,6 +17,16 @@ export const CONFIG_KEYS = [
 
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
+/** The integer keys and their limits (inclusive). Shared by buildConfig and the panel's Ajustes form (AD-21). */
+export const INTEGER_KEYS = ["max_personas_reserva", "tolerancia_min", "dias_reserva_max", "minutos_anticipacion_min"] as const;
+export type IntegerKey = (typeof INTEGER_KEYS)[number];
+export const LIMITS: Record<IntegerKey, readonly [number, number]> = {
+  max_personas_reserva: [1, 100],
+  tolerancia_min: [0, 240],
+  dias_reserva_max: [1, 365],
+  minutos_anticipacion_min: [0, 60 * 24 * 7],
+};
+
 export type ConfigRow = { clave: string; valor: string };
 
 export type Config = {

@@ -4,6 +4,7 @@
 // shows the site with online booking off.
 import type { MenuRepo, MenuWriter } from "@/features/menu/port";
 import type { TextsRepo, TextsWriter } from "@/features/texts/port";
+import type { SettingsWriter } from "@/features/settings/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import type { BookingDeps } from "@/features/bookings/service";
@@ -20,6 +21,8 @@ export type Repos = {
   menuWriter: MenuWriter;
   texts: TextsRepo;
   textsWriter: TextsWriter;
+  /** Horarios, Mesas and Config from the panel's Ajustes (AD-21, part 3b), under the `reservas` lock. */
+  settingsWriter: SettingsWriter;
   config: ConfigRepo;
   schedules: SchedulesRepo;
   bookings: BookingsRepo;
@@ -35,6 +38,7 @@ export function getRepos(): Promise<Repos> {
       menuWriter: m.menuWriter,
       texts: m.textsRepo,
       textsWriter: m.textsWriter,
+      settingsWriter: m.settingsWriter,
       config: m.configRepo,
       schedules: m.schedulesRepo,
       bookings: m.bookingsRepo,
@@ -45,8 +49,9 @@ export function getRepos(): Promise<Repos> {
 let lockDeps: Promise<LockDeps | null> | undefined;
 
 /**
- * The lock alone, without mail or booking configuration: the menu editor uses it (AD-21). DATA_SOURCE=local uses
- * the process's in-memory lock (the same one bookings use); sheets needs Upstash. null: Upstash is missing.
+ * The lock alone, without mail or booking configuration: the menu, texts and settings editors use it (AD-21).
+ * DATA_SOURCE=local uses the process's in-memory lock (the same one bookings use); sheets needs Upstash. null: Upstash
+ * is missing.
  */
 export function getLock(): Promise<LockDeps | null> {
   return (lockDeps ??= (async () => {

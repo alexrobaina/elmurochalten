@@ -39,6 +39,11 @@ describe("config", () => {
     expect(buildConfig([{ clave: "instagram", valor: "no es un usuario" }]).instagram).toBe("");
   });
 
+  it("mail_restaurante: a plausible mail, else empty (the same rule as the panel's Ajustes)", () => {
+    expect(buildConfig([{ clave: "mail_restaurante", valor: " hola@elmuro.com " }]).mail_restaurante).toBe("hola@elmuro.com");
+    expect(buildConfig([{ clave: "mail_restaurante", valor: "hola elmuro" }]).mail_restaurante).toBe("");
+  });
+
   it("normalizes WhatsApp, Instagram and panel emails", () => {
     const c = buildConfig([
       { clave: "whatsapp", valor: "+54 9 2962 12-3456" },

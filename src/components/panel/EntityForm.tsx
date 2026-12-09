@@ -44,6 +44,8 @@ type Props = {
    * no button. The answer only fills in the form; the person reviews it and taps the submit button as always.
    */
   onTranslate?: (values: Values) => Promise<TranslateOutcome>;
+  /** Notices above the submit button, from the values as they are now (they don't block saving). */
+  warnings?: (values: Values) => string[];
   children?: React.ReactNode;
 };
 
@@ -63,6 +65,7 @@ export function EntityForm({
   onSubmit,
   onPhotoError,
   onTranslate,
+  warnings,
   children,
 }: Props) {
   const p = useId();
@@ -81,6 +84,7 @@ export function EntityForm({
   const localized = schema.fields.filter((f) => f.localized);
   const rest = schema.fields.filter((f) => !f.localized);
   const missing = missingTranslations(schema, values);
+  const notices = warnings ? warnings(values) : [];
 
   const columnsInOrder = () => schema.fields.flatMap((f) => (f.localized ? LOCALES.map((l) => columnOf(f, l)) : [f.name]));
   /** The first of those fields gets the focus (the sheet may be scrolled down to the Guardar button). */
@@ -227,18 +231,48 @@ export function EntityForm({
             {help}
           </div>
         );
-      case "select":
+      case "time":
+        return (
+          <div className="pn-field pn-field-short" key={c}>
+            {label}
+            <input {...a11y} type="time" step={60} value={String(values[c] ?? "")} onChange={(e) => set(c, e.target.value)} />
+            {help}
+          </div>
+        );
+      case "email":
+      case "phone":
         return (
           <div className="pn-field" key={c}>
             {label}
-            <select {...a11y} value={String(values[c] ?? "")} onChange={(e) => set(c, e.target.value)}>
+            <input
+              {...a11y}
+              type={f.type === "email" ? "email" : "tel"}
+              inputMode={f.type === "email" ? "email" : "tel"}
+              autoComplete="off"
+              value={String(values[c] ?? "")}
+              maxLength={f.max}
+              onChange={(e) => set(c, e.target.value)}
+            />
+            {help}
+          </div>
+        );
+      case "select": {
+        const list = (f.options ? options[f.options] : []) ?? [];
+        const value = String(values[c] ?? "");
+        // An optional select with an empty choice ("Ninguno") takes "" as one more option.
+        const known = (f.empty !== undefined && !f.required && value === "") || list.some((o) => o.value === value);
+        return (
+          <div className="pn-field" key={c}>
+            {label}
+            <select {...a11y} value={value} onChange={(e) => set(c, e.target.value)}>
               {/* A value that isn't among the options (a dish whose section is gone): nothing shows as chosen. */}
-              {!(f.options ? options[f.options] : [])?.some((o) => o.value === values[c]) ? (
-                <option value="" disabled>
-                  Elegí una sección
+              {!known ? (
+                <option value={value} disabled>
+                  {f.placeholder ?? "Elegí una opción"}
                 </option>
               ) : null}
-              {(f.options ? options[f.options] : [])?.map((o) => (
+              {f.empty !== undefined && !f.required ? <option value="">{f.empty}</option> : null}
+              {list.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
@@ -247,8 +281,19 @@ export function EntityForm({
             {help}
           </div>
         );
+      }
       case "checkbox":
-        return (
+        return f.help ? (
+          <div className="pn-check-field" key={c}>
+            <label className="pn-check">
+              <input type="checkbox" id={id} checked={values[c] === true} aria-describedby={`${id}-help`} onChange={(e) => set(c, e.target.checked)} />
+              <span>{f.label}</span>
+            </label>
+            <p className="pn-help" id={`${id}-help`}>
+              {f.help}
+            </p>
+          </div>
+        ) : (
           <label className="pn-check" key={c}>
             <input type="checkbox" id={id} checked={values[c] === true} onChange={(e) => set(c, e.target.checked)} />
             <span>{f.label}</span>
@@ -316,6 +361,13 @@ export function EntityForm({
         </div>
       ) : null}
       {rest.map((f) => field(f))}
+      {notices.length ? (
+        <ul className="pn-warnings" aria-live="polite">
+          {notices.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      ) : null}
       {message ? (
         <p className="pn-message" role="alert">
           {message}
@@ -334,7 +386,10 @@ export function EntityForm({
 const andList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
 
 function errorOf(f: Field, l?: Locale): string {
-  if (f.type === "integer") return "Un número entero en pesos, sin $ ni centavos.";
+  if (f.type === "integer") return f.min !== undefined ? `Un número entero, de ${f.min} a ${f.max ?? "más"}.` : "Un número entero en pesos, sin $ ni centavos.";
+  if (f.type === "time") return "Una hora como 20:30.";
+  if (f.type === "email") return "Un mail como nombre@dominio.com.";
+  if (f.type === "phone") return "Un teléfono con característica, como 2962 12-3456.";
   if (f.type === "photo") return "Esa foto no sirve: elegí otra.";
   if (f.type === "select") return "Elegí una opción.";
   if (f.required && (!l || l === "es")) return "Completá este dato.";

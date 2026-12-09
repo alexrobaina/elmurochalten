@@ -351,3 +351,28 @@ button.pn-cell { cursor: pointer; }
   .pn-cell-grace, .pn-cell-review, .pn-item-grace, .pn-item-review { border: 2px solid CanvasText; }
   .pn-switch::after { forced-color-adjust: none; background: CanvasText; }
 }
+
+/* ── Ajustes (AD-21, part 3b): arrival times by day, tables and the restaurant's details ────────── */
+.pn-settings-problems { margin: 4px 0 2px; color: var(--miel); font-weight: 700; }
+.pn-days-list { margin-top: 4px; }
+.pn-day-row { padding: 8px 0 6px; }
+.pn-day-row + .pn-day-row { border-top: 1px solid var(--rule); }
+.pn-day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap-size); }
+.pn-day-head h3 { font-size: 16px; font-weight: 700; }
+.pn-day-head .pn-link-button { padding: 0 2px; }
+.pn-times { display: flex; flex-wrap: wrap; gap: 8px; }
+.pn-time { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap-size); padding: 0 14px 0 12px; border: 1px solid var(--rule-strong); border-radius: 999px; font-size: 16px; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; cursor: pointer; }
+.pn-time input { width: 20px; height: 20px; margin: 0; accent-color: var(--nogal); flex: none; }
+.pn-time:has(:focus-visible) { outline: 2px solid var(--nogal); outline-offset: 2px; }
+.pn-time-off { color: var(--ink-muted); border-style: dashed; }
+.pn-time-off span { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.pn-day-row > .pn-empty { padding: 0 0 4px; }
+.pn-time-list { margin-bottom: 4px; }
+.pn-time-list li { display: flex; align-items: center; gap: 10px; min-height: var(--tap-size); }
+.pn-time-list li + li { border-top: 1px solid var(--rule); }
+.pn-time-name { font-size: 17px; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.pn-time-list .pn-link-button { margin-left: auto; }
+.pn-sheet-subhead { margin: 14px 0 10px; padding-top: 14px; border-top: 1px solid var(--rule); font-family: var(--f-display); font-size: 20px; line-height: 1.2; }
+.pn-check-field { display: flex; flex-direction: column; gap: 0; }
+.pn-check-field .pn-help { margin: -6px 0 0 34px; }
+.pn-warnings { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1.5px dashed var(--miel); border-radius: 12px; color: var(--miel); font-size: 14px; font-weight: 700; }

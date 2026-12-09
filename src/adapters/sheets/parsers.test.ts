@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHEETS, safeCell, rowsToObjects, parseClosures, parseMenu, parseConfig, parseSchedules, parseTables, parseBookings, parseSections, bookingToCells } from "./parsers";
+import { SHEETS, safeCell, scheduleKey, rowsToObjects, parseClosures, parseMenu, parseConfig, parseSchedules, parseTables, parseBookings, parseSections, bookingToCells } from "./parsers";
 import { missingColumns, rowOfId, orderRow } from "./rows";
 import spreadsheet from "@/adapters/local/spreadsheet.json";
 
@@ -134,6 +134,18 @@ describe("Mesas, Reservas and Bloqueos parsers", () => {
     expect(rows[0]).toMatchObject({ name: "Mesa 1", minPartySize: 2, maxPartySize: 2, shared: false, web: true, active: true });
     expect(problems.map((p) => p.row)).toEqual([4, 5, 6]);
     expect(problems[2].error).toContain("foto");
+  });
+
+  it("Mesas and Config: free text written by the panel reads back without the safeCell quote", () => {
+    expect(parseTables([TABLES, ["1", "'=Ventana", 1, 2, 2, false, true, true, ""]]).rows[0].name).toBe("=Ventana");
+    expect(parseConfig([["clave", "valor"], ["horario_atencion_es", "'-Todos los días"]]).rows[0].valor).toBe("-Todos los días");
+  });
+
+  it("scheduleKey: a Horarios row's identity however its cells look", () => {
+    for (const [day, time] of [[6, "20:00"], ["6", "20:00:00"], [6, 20 / 24], ["6", "0.8333333333333334"]] as const) expect(scheduleKey(day, time)).toBe("6|20:00");
+    expect(scheduleKey(6, "9:30")).toBe("6|09:30");
+    expect(scheduleKey(8, "20:00")).toBeNull();
+    expect(scheduleKey("", "")).toBeNull();
   });
 
   it("Reservas: round trip through cells, in the real column order", () => {

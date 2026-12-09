@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { LOCALES, type Locale } from "@/lib/i18n";
 
-export type FieldType = "text" | "longtext" | "integer" | "checkbox" | "select" | "photo";
+export type FieldType = "text" | "longtext" | "integer" | "checkbox" | "select" | "photo" | "time" | "email" | "phone";
 
 export type Field = {
   /** Column name, or its base if `localized` (`nombre` → `nombre_es`, `nombre_en`, `nombre_fr`). */
@@ -18,6 +18,14 @@ export type Field = {
   required?: boolean;
   /** Maximum length (text, longtext) or value (integer). */
   max?: number;
+  /** Minimum value (integer). 0 by default. */
+  min?: number;
+  /** Value of a new entity (emptyValues). By default: texts empty, checkboxes TRUE only for `visible`. */
+  default?: FieldValue;
+  /** Select: the disabled first option shown when the value isn't among the options ("Elegí una sección"). */
+  placeholder?: string;
+  /** Optional select: the label of the empty choice ("Ninguno"). Without it, an optional select has no empty choice. */
+  empty?: string;
   /** Short hint under the field. */
   help?: string;
   /** Select: the name of the option list the page provides (for example, the menu sections). */
@@ -54,7 +62,7 @@ export const DISH_SCHEMA: EntitySchema = {
       help: "Opcional. Sin descripción, abajo del nombre van los otros idiomas.",
     },
     { name: "precio", label: "Precio", type: "integer", required: true, max: 10_000_000, help: "En pesos, sin $. Ej.: 40000 o 40.000." },
-    { name: "seccion_id", label: "Sección", type: "select", required: true, options: "sections" },
+    { name: "seccion_id", label: "Sección", type: "select", required: true, options: "sections", placeholder: "Elegí una sección" },
     { name: "foto", label: "Foto", type: "photo" },
     { name: "veggie", label: "Veggie", type: "checkbox" },
     { name: "visible", label: "Se ve en la carta", type: "checkbox" },
@@ -81,12 +89,12 @@ export function changedCells(schema: EntitySchema, current: Values, next: Values
   return cells;
 }
 
-/** Empty values for a new entity: texts empty, checkboxes TRUE for `visible` and FALSE otherwise. */
+/** Empty values for a new entity: the field's `default`, or texts empty and checkboxes TRUE for `visible` only. */
 export function emptyValues(schema: EntitySchema): Values {
   const v: Values = {};
   for (const f of schema.fields) {
     for (const c of f.localized ? LOCALES.map((l) => columnOf(f, l)) : [f.name]) {
-      v[c] = f.type === "checkbox" ? f.name === "visible" : "";
+      v[c] = f.default ?? (f.type === "checkbox" ? f.name === "visible" : "");
     }
   }
   return v;
@@ -112,15 +120,15 @@ export const cleanText = (max: number, longtext: boolean) =>
     .transform((v) => (longtext ? v.replace(/\r\n?/g, "\n") : v.replace(/[\r\n]+/g, " ")).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "").trim())
     .pipe(z.string().max(max));
 
-/** Integer typed in the panel: 40000, "40000" or "40.000" (dots as thousands separators). Never negative. */
-const integerValue = (max: number) =>
+/** Integer typed in the panel: 40000, "40000" or "40.000" (dots as thousands separators). Never below `min` (0). */
+const integerValue = (max: number, min = 0) =>
   z.preprocess((v) => {
     if (typeof v === "number") return v;
     if (typeof v !== "string") return v;
     const s = v.trim().replace(/^\$\s*/, "");
     if (s === "") return undefined;
     return /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, "")) : /^\d+$/.test(s) ? Number(s) : v;
-  }, z.number().int().min(0).max(max));
+  }, z.number().int().min(min).max(max));
 
 export type ValidationContext = {
   /** Allowed values of each select, by its `options` name. */
@@ -132,7 +140,22 @@ export type ValidationContext = {
    * carry exactly its `{placeholders}`.
    */
   reference?: Record<string, string>;
+  /**
+   * Extra rule of a column, by column, for what only the server knows (the Config rules of features/config, a phone
+   * library the browser doesn't load). Empty values never reach it.
+   */
+  valid?: Record<string, (v: string) => boolean>;
 };
+
+/** A time as typed: "9:00" → "09:00"; HH:mm from 00:00 to 23:59. */
+export const timeValue = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/^(\d):/, "0$1:"))
+  .pipe(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/));
+
+/** A plausible email: something@domain.tld, with no spaces or list separators (also Config's mail_restaurante rule). */
+export const isMail = (v: string) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v);
 
 /** The `{placeholders}` of a text, sorted, with repeats ("Hace {n} temporadas" → ["{n}"]). */
 export const placeholderMarks = (text: string): string[] => (text.match(/\{\w+\}/g) ?? []).sort();
@@ -157,7 +180,7 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
           break;
         }
         case "integer": {
-          const n = integerValue(f.max ?? Number.MAX_SAFE_INTEGER);
+          const n = integerValue(f.max ?? Number.MAX_SAFE_INTEGER, f.min);
           shape[column] = required ? n : z.union([z.literal("").transform(() => ""), n]);
           break;
         }
@@ -166,7 +189,21 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
           break;
         case "select": {
           const allowed = (f.options && ctx.options?.[f.options]) ?? null;
-          const s = z.string().trim().max(64).refine((v) => (allowed ? allowed.includes(v) : true));
+          // An optional select can be left empty (its `empty` choice); otherwise the value must be one of the options.
+          const s = z.string().trim().max(64).refine((v) => (v === "" && !required) || (allowed ? allowed.includes(v) : true));
+          shape[column] = required ? s.pipe(z.string().min(1)) : s;
+          break;
+        }
+        case "time":
+          shape[column] = required ? timeValue : z.union([z.literal(""), timeValue]);
+          break;
+        case "email":
+        case "phone": {
+          const s = z
+            .string()
+            .max(f.max ?? 120)
+            .transform((v) => v.trim())
+            .refine((v) => v === "" || (f.type === "email" ? isMail(v) : /^[+\d][\d\s().-]{5,}$/.test(v)));
           shape[column] = required ? s.pipe(z.string().min(1)) : s;
           break;
         }
@@ -178,6 +215,8 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
             .refine((v) => v === "" || (ctx.isPhoto ? ctx.isPhoto(v) : false));
           break;
       }
+      const extra = ctx.valid?.[column];
+      if (extra) shape[column] = shape[column].refine((v) => v === "" || (typeof v === "string" ? extra(v) : extra(String(v))));
     }
   }
   return z.object(shape);

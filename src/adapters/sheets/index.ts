@@ -1,11 +1,13 @@
-// Google Sheets adapter: implements the menu, menu writer, texts, texts writer, config, schedules and bookings ports.
+// Google Sheets adapter: implements the menu, menu writer, texts, texts writer, settings writer, config, schedules and
+// bookings ports.
 import type { MenuKind, MenuRepo, MenuWriter } from "@/features/menu/port";
 import type { TextRow, TextsReadError, TextsRepo, TextsWriter } from "@/features/texts/port";
+import type { ScheduleKey, SettingsCells, SettingsWriter, StillTime } from "@/features/settings/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
 import { log } from "@/lib/log";
 import { fail, ok } from "@/lib/result";
-import { addRow, addAndChange, batchGet, deleteRow, writeCells, letter, readRanges, rereadCells, sheetIds, isMissingSheet } from "./client";
+import { addRow, addAndChange, batchGet, deleteRow, deleteRows, writeCells, letter, readRanges, rereadCells, sheetIds, isMissingSheet } from "./client";
 import { WRITE_SHEETS, readPublicSheets, readBookingSheets, readTextSheet, type PublicSheets, type BookingSheets, type TextSheetRead } from "./cached-reads";
 import {
   closureToCells,
@@ -21,6 +23,9 @@ import {
   menuCellsToSheet,
   parseTexts,
   textCellsToSheet,
+  scheduleKey,
+  settingsCellsToSheet,
+  type Cell,
   type SheetValues,
 } from "./parsers";
 import { withFallback } from "./fallback";
@@ -248,6 +253,202 @@ export const textsWriter: TextsWriter = {
       return ok(null);
     } catch (error) {
       log({ event: "sheets_write_failed", sheet: "Textos", error });
+      return unavailable;
+    }
+  },
+};
+
+// ── Horarios, Mesas and Config from the panel's Ajustes (AD-21, part 3b) ─────────────────────────────────
+
+type SettingsSheet = "Horarios" | "Mesas" | "Config";
+const SETTINGS_SHEETS = ["Horarios", "Mesas", "Config"] as const satisfies readonly SettingsSheet[];
+
+/**
+ * Horarios, Mesas and Config from the last uncached read, under the `reservas` lock (single per environment, like `last`
+ * for bookings). Only valid after `readForWrite` in the same locked operation: writes find rows with it and re-read only
+ * their identity cells.
+ */
+let lastSettings: Record<SettingsSheet, SheetValues> | null = null;
+
+async function settingsValuesOf(sheet: SettingsSheet): Promise<SheetValues> {
+  return lastSettings?.[sheet] ?? (await batchGet([sheet]))[sheet];
+}
+
+const cellText = (c: Cell) => String(c ?? "").trim();
+
+/** A row's identity: its columns and how their cells make the key (Horarios: day + time, as the parser reads them). */
+const IDENTITY: Record<SettingsSheet, { columns: string[]; keyOf: (cells: Cell[]) => string | null }> = {
+  Horarios: { columns: ["dia_semana", "hora"], keyOf: ([day, time]) => scheduleKey(day, time) },
+  Mesas: { columns: ["id"], keyOf: ([id]) => cellText(id) || null },
+  Config: { columns: ["clave"], keyOf: ([key]) => cellText(key) || null },
+};
+
+const scheduleKeyText = (k: ScheduleKey) => `${k.weekday}|${k.time}`;
+
+/**
+ * Rows (1 = header) of each key in these values. Horarios: every row with that day + time (typed twice, both count);
+ * Mesas and Config: the first one, the one the parser keeps.
+ */
+function rowsOfKeys(sheet: SettingsSheet, values: SheetValues, keys: string[]): number[][] {
+  const { columns, keyOf } = IDENTITY[sheet];
+  const cols = columns.map((c) => column(values[0] ?? [], c));
+  if (cols.some((c) => c < 0)) throw new Error(`${sheet} lacks ${columns.join(", ")}`);
+  const found = new Map<string, number[]>();
+  for (let i = 1; i < values.length; i++) {
+    const k = keyOf(cols.map((c) => values[i]?.[c]));
+    if (k === null) continue;
+    const rows = found.get(k) ?? [];
+    if (sheet === "Horarios" || !rows.length) found.set(k, [...rows, i + 1]);
+  }
+  return keys.map((k) => found.get(k) ?? []);
+}
+
+/**
+ * Rows of those keys, confirmed by re-reading their identity cells just before writing (AD-14). If someone moved rows
+ * meanwhile, the identity columns are read again (short timeout) and the rows located there; then, if the lock's budget
+ * no longer has room for the write, `null`. An empty list: that key is no longer in the sheet.
+ */
+async function confirmedSettingsRows(sheet: SettingsSheet, values: SheetValues, keys: string[], stillTime?: StillTime): Promise<number[][] | null> {
+  const { columns, keyOf } = IDENTITY[sheet];
+  const letters = columns.map((c) => letter(column(values[0] ?? [], c) + 1));
+  const rows = rowsOfKeys(sheet, values, keys);
+  const known = rows.flatMap((rs, i) => rs.map((r) => ({ r, key: keys[i] })));
+  if (!known.length) return rows;
+  const reread = await rereadCells(sheet, known.flatMap((k) => letters.map((l) => `${l}${k.r}`)));
+  if (known.every((k, i) => keyOf(letters.map((_, j) => reread[i * letters.length + j])) === k.key)) return rows;
+  log({ event: "sheets_settings_rows_moved", sheet });
+  const fresh = await readRanges(letters.map((l) => `'${sheet}'!${l}:${l}`), true);
+  if (stillTime && !stillTime()) {
+    log({ event: "sheets_settings_no_time", sheet });
+    return null;
+  }
+  const height = Math.max(...fresh.map((c) => c.length));
+  const rebuilt: SheetValues = [columns, ...Array.from({ length: height - 1 }, (_, i) => fresh.map((c) => c[i + 1]?.[0] ?? ""))];
+  return rowsOfKeys(sheet, rebuilt, keys);
+}
+
+/** Each cell with its column index; throws if the sheet lacks one (it needs `npm run sheet-template -- --migrate`). */
+function settingsColumns(sheet: SettingsSheet, header: unknown[], cells: SettingsCells, structured = false) {
+  return Object.entries(settingsCellsToSheet(cells, structured)).map(([name, value]) => {
+    const col = column(header, name);
+    if (col < 0) throw new Error(`column ${name} is missing in ${sheet}`);
+    return { col, value };
+  });
+}
+
+/** Changes cells of the rows found by key, all in one write. not_found: a key is no longer in the sheet. */
+async function updateSettingsRows(sheet: "Horarios" | "Mesas", changes: { key: string; cells: SettingsCells }[], stillTime?: StillTime) {
+  try {
+    const values = await settingsValuesOf(sheet);
+    const header = values[0] ?? [];
+    const targets = changes.map((c) => settingsColumns(sheet, header, c.cells));
+    const rows = await confirmedSettingsRows(sheet, values, changes.map((c) => c.key), stillTime);
+    if (!rows) return unavailable;
+    if (rows.some((r) => !r.length)) return fail("not_found" as const);
+    await writeCells(sheet, targets.flatMap((cells, i) => rows[i].flatMap((row) => cells.map((c) => ({ a1: `${letter(c.col + 1)}${row}`, value: c.value })))));
+    return ok(null);
+  } catch (error) {
+    log({ event: "sheets_write_failed", sheet, error });
+    return unavailable;
+  }
+}
+
+/** A new row: in the first empty template row (only checkboxes), its first identity cell re-read first; else appended. */
+async function addSettingsRow(sheet: "Horarios" | "Mesas", cells: SettingsCells) {
+  try {
+    const values = await settingsValuesOf(sheet);
+    const header = values[0] ?? [];
+    const target = settingsColumns(sheet, header, cells);
+    const row = nextFreeRow(values);
+    if (row > values.length) {
+      await addRow(sheet, orderRow(header, settingsCellsToSheet(cells)));
+      return ok(null);
+    }
+    const [current] = await rereadCells(sheet, [`${letter(column(header, IDENTITY[sheet].columns[0]) + 1)}${row}`]);
+    if (current !== "") {
+      log({ event: "sheets_settings_row_taken", sheet });
+      return unavailable;
+    }
+    await writeCells(sheet, target.map((c) => ({ a1: `${letter(c.col + 1)}${row}`, value: c.value })));
+    return ok(null);
+  } catch (error) {
+    log({ event: "sheets_write_failed", sheet, error });
+    return unavailable;
+  }
+}
+
+export const settingsWriter: SettingsWriter = {
+  async readForWrite() {
+    try {
+      // The sheetIds (for deleting a time and appending Config rows) are fetched once per process, with the read.
+      const [h] = await Promise.all([batchGet(SETTINGS_SHEETS), sheetIds().catch(() => null)]);
+      lastSettings = h;
+      const idCol = column(h.Mesas[0] ?? [], "id");
+      const dayCol = column(h.Horarios[0] ?? [], "dia_semana");
+      const timeCol = column(h.Horarios[0] ?? [], "hora");
+      return ok({
+        schedules: parseSchedules(h.Horarios).rows,
+        tables: parseTables(h.Mesas).rows,
+        tableIds: idCol < 0 ? [] : h.Mesas.slice(1).map((r) => cellText(r?.[idCol])).filter(Boolean),
+        scheduleKeys: dayCol < 0 || timeCol < 0 ? [] : h.Horarios.slice(1).flatMap((r) => scheduleKey(r?.[dayCol], r?.[timeCol]) ?? []),
+        config: parseConfig(h.Config).rows,
+      });
+    } catch (error) {
+      lastSettings = null;
+      log({ event: "sheets_read_failed", sheets: SETTINGS_SHEETS, error });
+      return unavailable;
+    }
+  },
+
+  updateSchedules(changes, stillTime) {
+    return updateSettingsRows("Horarios", changes.map((c) => ({ key: scheduleKeyText(c.key), cells: c.cells })), stillTime);
+  },
+
+  addSchedule(cells) {
+    return addSettingsRow("Horarios", cells);
+  },
+
+  async deleteSchedule(key, stillTime) {
+    try {
+      const values = await settingsValuesOf("Horarios");
+      const found = await confirmedSettingsRows("Horarios", values, [scheduleKeyText(key)], stillTime);
+      if (!found) return unavailable;
+      if (!found[0].length) return fail("not_found" as const);
+      // Every row with that day + time (typed twice), in one call from the bottom up.
+      await deleteRows("Horarios", found[0]);
+      return ok(null);
+    } catch (error) {
+      log({ event: "sheets_write_failed", sheet: "Horarios", error });
+      return unavailable;
+    }
+  },
+
+  updateTables(changes, stillTime) {
+    return updateSettingsRows("Mesas", changes.map((c) => ({ key: c.id, cells: c.cells })), stillTime);
+  },
+
+  addTable(cells) {
+    return addSettingsRow("Mesas", cells);
+  },
+
+  async upsertConfig(changes, stillTime) {
+    try {
+      const values = await settingsValuesOf("Config");
+      const header = values[0] ?? [];
+      const valueOf = (c: { key: string; value: string | number }) => settingsCellsToSheet({ valor: c.value }, c.key === "whatsapp").valor;
+      const valueCol = column(header, "valor");
+      if (valueCol < 0 || column(header, "clave") < 0) throw new Error("Config lacks clave or valor");
+      const found = await confirmedSettingsRows("Config", values, changes.map((c) => c.key), stillTime);
+      if (!found) return unavailable;
+      const rows = found.map((r) => r[0] ?? null);
+      const updates = changes.flatMap((c, i) => (rows[i] === null ? [] : [{ row: rows[i] as number, value: valueOf(c) }]));
+      const added = changes.filter((_, i) => rows[i] === null).map((c) => orderRow(header, { clave: c.key, valor: valueOf(c) }));
+      if (!added.length) await writeCells("Config", updates.map((u) => ({ a1: `${letter(valueCol + 1)}${u.row}`, value: u.value })));
+      // Appended rows and changed cells in one all-or-nothing call (0-based: row 0 is the header).
+      else await addAndChange("Config", added, updates.map((u) => ({ row: u.row - 1, column: valueCol, value: u.value })));
+      return ok(null);
+    } catch (error) {
+      log({ event: "sheets_write_failed", sheet: "Config", error });
       return unavailable;
     }
   },

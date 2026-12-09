@@ -1,6 +1,6 @@
 // Declarative content schemas (AD-21): columns, empty values, the zod derived from them and missing translations.
 import { describe, expect, it } from "vitest";
-import { DISH_SCHEMA, SECTION_SCHEMA, columnsOf, emptyValues, invalidColumns, missingTranslations, zodOf } from "./schema";
+import { DISH_SCHEMA, SECTION_SCHEMA, columnsOf, emptyValues, invalidColumns, missingTranslations, zodOf, type EntitySchema } from "./schema";
 
 const isPhoto = (v: string) => v === "locro" || v.startsWith("https://ok/");
 const dish = { ...emptyValues(DISH_SCHEMA), nombre_es: "Locro", precio: "45000", seccion_id: "tradicionales" };
@@ -54,5 +54,47 @@ describe("content schema", () => {
   it("missing translations: only of the texts filled in in Spanish", () => {
     expect(missingTranslations(DISH_SCHEMA, { ...dish, nombre_en: "Locro" })).toEqual(["fr"]);
     expect(missingTranslations(DISH_SCHEMA, { ...dish, nombre_en: "Locro", nombre_fr: "Locro", descripcion_es: "Con maíz" })).toEqual(["en", "fr"]);
+  });
+
+  describe("field types added for Ajustes (part 3b)", () => {
+    const schema: EntitySchema = {
+      name: "x",
+      label: "X",
+      fields: [
+        { name: "hora", label: "Hora", type: "time", required: true },
+        { name: "mail", label: "Mail", type: "email" },
+        { name: "tel", label: "Tel", type: "phone" },
+        { name: "n", label: "N", type: "integer", required: true, min: 1, max: 10 },
+        { name: "opt", label: "Opt", type: "select", options: "o", empty: "Ninguno" },
+        { name: "on", label: "On", type: "checkbox", default: true },
+      ],
+    };
+    const ok = { hora: "20:30", mail: "", tel: "", n: 1, opt: "", on: true };
+    const z = zodOf(schema, { options: { o: ["a"] }, valid: { tel: (v) => v.startsWith("+54") } });
+
+    it("time: HH:mm, 9:00 becomes 09:00", () => {
+      expect(z.safeParse({ ...ok, hora: "9:00" }).data?.hora).toBe("09:00");
+      for (const hora of ["24:00", "20:60", "20", ""]) expect(z.safeParse({ ...ok, hora }).success, hora).toBe(false);
+    });
+
+    it("email and phone: empty or valid; the server's extra rule runs on non-empty values only", () => {
+      expect(z.safeParse({ ...ok, mail: "hola@elmuro.com", tel: "+54 9 2962 12-3456" }).success).toBe(true);
+      expect(z.safeParse({ ...ok, mail: "hola@" }).success).toBe(false);
+      expect(z.safeParse({ ...ok, tel: "2962 123456" }).success).toBe(false);
+    });
+
+    it("integer: min and max", () => {
+      expect(z.safeParse({ ...ok, n: 0 }).success).toBe(false);
+      expect(z.safeParse({ ...ok, n: "10" }).data?.n).toBe(10);
+    });
+
+    it("optional select: empty, or one of the options", () => {
+      expect(z.safeParse({ ...ok, opt: "a" }).success).toBe(true);
+      expect(z.safeParse({ ...ok, opt: "b" }).success).toBe(false);
+    });
+
+    it("defaults: emptyValues takes each field's default", () => {
+      expect(emptyValues(schema)).toEqual({ hora: "", mail: "", tel: "", n: "", opt: "", on: true });
+    });
   });
 });

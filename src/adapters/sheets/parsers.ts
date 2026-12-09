@@ -7,6 +7,7 @@ import type { ConfigRow } from "@/features/config/types";
 import type { Schedule } from "@/features/bookings/contract";
 import type { BookingChanges } from "@/features/bookings/port";
 import type { TextRow } from "@/features/texts/port";
+import { TABLE_RULES } from "@/features/settings/schemas";
 import { CLOSURE_STATUSES, BOOKING_STATUSES, SOURCES, type Closure, type Table, type RowProblem, type Booking } from "@/features/bookings/types";
 import { isDate, isTime, fractionToTime } from "@/lib/dates";
 import { LOCALES } from "@/lib/i18n";
@@ -164,6 +165,17 @@ const scheduleSchema = z
   })
   .transform((h): Schedule => ({ weekday: h.dia_semana, time: h.hora, active: h.activo }));
 
+/**
+ * Identity of a Horarios row (AD-14): its day and time as the parser reads them ("1|18:00"), whatever the cells look
+ * like (1 or "1"; "18:00", "18:00:00", a time-formatted fraction, or that fraction re-read as text). null: not a valid
+ * day + time.
+ */
+export function scheduleKey(day: Cell, time: Cell): string | null {
+  const t = typeof time === "string" && /^\d*\.\d+$|^0$/.test(time.trim()) ? Number(time) : time;
+  const r = scheduleSchema.safeParse({ dia_semana: day, hora: t, activo: true });
+  return r.success ? `${r.data.weekday}|${r.data.time}` : null;
+}
+
 /** Text typed by people that may arrive as a number (`Mesas.id` = 1). */
 const id = z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().min(1).max(64));
 const optionalId = z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().optional());
@@ -184,12 +196,15 @@ const tableSchema = z
     activo: checkbox(true),
     foto: optionalText,
   })
-  .refine((m) => m.min_personas <= m.max_personas, { message: "min_personas ≤ max_personas", path: ["max_personas"] })
-  .refine((m) => !m.compartida || m.foto, { message: "una mesa compartida necesita foto", path: ["foto"] })
+  // The same rules the panel's Ajustes checks before writing (features/settings/schemas.ts).
+  .superRefine((m, ctx) => {
+    for (const r of TABLE_RULES) if (!r.ok(m)) ctx.addIssue({ code: "custom", message: r.message, path: [r.column] });
+  })
   .transform(
     (m): Table => ({
       id: m.id,
-      name: m.nombre ?? `Mesa ${m.id}`,
+      // Free text: the panel writes it through safeCell (AD-13).
+      name: m.nombre ? stripQuote(m.nombre) : `Mesa ${m.id}`,
       order: m.orden,
       minPartySize: m.min_personas,
       maxPartySize: m.max_personas,
@@ -291,7 +306,8 @@ const textSchema = z
 
 const configSchema = z.object({
   clave: z.string().trim().min(1),
-  valor: z.preprocess((v) => (isEmpty(v) ? "" : String(v)), z.string()),
+  // Free text the panel writes through safeCell (AD-13): the ' is undone here.
+  valor: z.preprocess((v) => (isEmpty(v) ? "" : stripQuote(String(v))), z.string()),
 }) satisfies z.ZodType<ConfigRow>;
 
 /**
@@ -367,6 +383,14 @@ export function safeCell(v: string | number | boolean | undefined | null): strin
  */
 export function menuCellsToSheet(cells: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
   return Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, safeCell(v)]));
+}
+
+/**
+ * Horarios, Mesas and Config cells written from the panel's Ajustes (AD-21, part 3b): text through safeCell. Except a
+ * Config `whatsapp` value: an E.164 phone already validated, structured like Reservas.telefono, whose "+" would get a '.
+ */
+export function settingsCellsToSheet(cells: Record<string, string | number | boolean>, structured = false): Record<string, string | number | boolean> {
+  return Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, structured ? v : safeCell(v)]));
 }
 
 /** Textos cells written from the panel (AD-21): every text through safeCell. Keys are dictionary keys (`h.lede`). */

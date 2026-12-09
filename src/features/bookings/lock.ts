@@ -1,7 +1,9 @@
 // Single lock for Reservas and Bloqueos writes (AD-3), shared by the web (service.ts) and the panel
 // (panel.ts): `lock:<env>:reservas`, 8 s budget and notices after releasing the lock (AD-6).
 // The menu and texts editors (features/menu/editor.ts, features/texts/editor.ts, AD-21) reuse withLock and the
-// budgets with their own locks, `lock:<env>:carta` and `lock:<env>:textos`.
+// budgets with their own locks, `lock:<env>:carta` and `lock:<env>:textos`. The settings editor
+// (features/settings/editor.ts: Horarios, Mesas and Config) takes this same `reservas` lock: availability reads those
+// tabs uncached inside it, so a booking is never decided halfway through a change.
 import { createNotices, type NoticeEvent, type NoticeTable } from "@/features/notices/service";
 import type { Mailer } from "@/features/notices/port";
 import type { Config } from "@/features/config/types";

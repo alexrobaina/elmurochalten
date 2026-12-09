@@ -1,7 +1,7 @@
 // Service account client. The only place that imports googleapis (AD-1).
 // Reads with UNFORMATTED_VALUE and writes with RAW (AD-13). Writes are called only by the booking service (under the
-// `reservas` lock, AD-3), the menu editor (under the `carta` lock, AD-21) and the texts editor (under the `textos`
-// lock, AD-21).
+// `reservas` lock, AD-3), the menu editor (under the `carta` lock, AD-21), the texts editor (under the `textos`
+// lock, AD-21) and the settings editor (Horarios, Mesas and Config, under the `reservas` lock, AD-21).
 import { google, type sheets_v4 } from "googleapis";
 import { env } from "@/lib/env";
 import type { SheetName, SheetValues } from "./parsers";
@@ -49,15 +49,21 @@ export function isMissingSheet(error: unknown): boolean {
  */
 const WRITE = { timeout: 4000, retry: false } as const;
 
-/** Several A1 ranges in one call, uncached. */
-export async function readRanges(ranges: string[]): Promise<SheetValues[]> {
-  const r = await sheets().spreadsheets.values.batchGet({
-    spreadsheetId: env().GOOGLE_SHEET_ID,
-    ranges: ranges,
-    valueRenderOption: "UNFORMATTED_VALUE",
-    dateTimeRenderOption: "FORMATTED_STRING",
-    majorDimension: "ROWS",
-  });
+/**
+ * Several A1 ranges in one call, uncached. `quick`: with the re-read's short timeout and no retries (a read inside a
+ * lock's budget, like locating rows someone moved).
+ */
+export async function readRanges(ranges: string[], quick = false): Promise<SheetValues[]> {
+  const r = await sheets().spreadsheets.values.batchGet(
+    {
+      spreadsheetId: env().GOOGLE_SHEET_ID,
+      ranges: ranges,
+      valueRenderOption: "UNFORMATTED_VALUE",
+      dateTimeRenderOption: "FORMATTED_STRING",
+      majorDimension: "ROWS",
+    },
+    quick ? REREAD : undefined,
+  );
   return ranges.map((_, i) => (r.data.valueRanges?.[i]?.values ?? []) as SheetValues);
 }
 
@@ -170,4 +176,17 @@ export async function deleteRow(sheet: SheetName, row: number): Promise<void> {
     },
     WRITE,
   );
+}
+
+/**
+ * Deletes several rows (1 = header) of a sheet in one all-or-nothing call, from the bottom up so each index still points
+ * to its row. Only for Horarios (a day + time typed twice, AD-21 part 3b).
+ */
+export async function deleteRows(sheet: SheetName, rows: number[]): Promise<void> {
+  const sheetId = await sheetIdOf(sheet);
+  const requests = [...new Set(rows)]
+    .sort((a, b) => b - a)
+    .map((row) => ({ deleteDimension: { range: { sheetId, dimension: "ROWS" as const, startIndex: row - 1, endIndex: row } } }));
+  if (!requests.length) return;
+  await sheets().spreadsheets.batchUpdate({ spreadsheetId: env().GOOGLE_SHEET_ID, requestBody: { requests } }, WRITE);
 }

@@ -1,4 +1,4 @@
-// Panel bar (EXPERIENCE.md): Hoy · Semana · Nueva · Avisos (· Carta · Textos, only for carta_emails, AD-21), with aria-current
+// Panel bar (EXPERIENCE.md): Hoy · Semana · Nueva · Avisos (· Carta · Textos · Ajustes, only for carta_emails, AD-21), with aria-current
 // on the current screen and a dot on Avisos when any of the first four sections has something (no count).
 import Link from "next/link";
 
@@ -9,14 +9,15 @@ const SECTIONS = [
   { id: "notices", href: "/panel/avisos", text: "Avisos" },
   { id: "menu", href: "/panel/carta", text: "Carta" },
   { id: "texts", href: "/panel/textos", text: "Textos" },
+  { id: "settings", href: "/panel/ajustes", text: "Ajustes" },
 ] as const;
 
-/** Tabs only for whoever edits the content (carta_emails): the same permission for the menu and the site texts. */
-const CONTENT = new Set<string>(["menu", "texts"]);
+/** Tabs only for whoever edits the content (carta_emails): the same permission for the menu, the texts and the settings. */
+const CONTENT = new Set<string>(["menu", "texts", "settings"]);
 
 export type PanelSection = (typeof SECTIONS)[number]["id"];
 
-/** `menu`: the email can edit the content (Carta and Textos). */
+/** `menu`: the email can edit the content (Carta, Textos and Ajustes). */
 export function PanelBar({ current, hasNotices, menu = false }: { current: PanelSection | null; hasNotices: boolean; menu?: boolean }) {
   const sections = SECTIONS.filter((s) => !CONTENT.has(s.id) || menu);
   return (

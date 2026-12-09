@@ -42,7 +42,7 @@ The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the m
 - **Checkboxes**: `visible`, `veggie`, `activo`, `compartida` and `web` are checkboxes.
 - **Translations**: if `nombre_en` or `nombre_fr` is missing, the site shows the Spanish name.
 - **ids**: lowercase, with hyphens, no spaces or accents (`goulash-de-cordero`). Don't repeat them.
-- Changes made in the spreadsheet show on the site in about 10 minutes (600 s cache, AD-10); changes saved from the panel's Carta and Textos screens, within seconds. Bookings and closures, in a minute.
+- Changes made in the spreadsheet show on the site in about 10 minutes (600 s cache, AD-10); changes saved from the panel's Carta, Textos and Ajustes screens, within seconds. Bookings and closures, in a minute.
 - **Text starting with `=`, `+`, `-` or `@`** saved from the panel is stored with a leading `'` so Sheets doesn't take it as a formula; the site shows it without the `'`.
 
 ## Tabs
@@ -72,9 +72,9 @@ Sides and drinks come loaded but hidden: El Muro decides whether to show them.
 | `veggie` | checkbox | |
 | `visible` | checkbox | |
 
-### Horarios (edited by people)
+### Horarios (edited by people and the panel)
 
-What times guests can arrive each day (AD-4).
+What times guests can arrive each day (AD-4). From the panel's Ajustes: turn a time on or off, add or delete one (deleting never touches existing bookings).
 
 | Column | Format | Notes |
 | --- | --- | --- |
@@ -82,13 +82,13 @@ What times guests can arrive each day (AD-4).
 | `hora` | text `HH:mm` | one row per arrival time |
 | `activo` | checkbox | |
 
-### Mesas (edited by people)
+### Mesas (edited by people and the panel)
 
-Booking availability: each row is a table (AD-4). A booking holds its table all evening.
+Booking availability: each row is a table (AD-4). A booking holds its table all evening. From the panel's Ajustes: edit, reorder and create tables (never delete them: uncheck `activo`). The panel warns before saving if the change leaves `max_personas_reserva` different from the largest web table.
 
 | Column | Format | Notes |
 | --- | --- | --- |
-| `id` | text | the table number (`1`, `7`). Unique and never reused: bookings copy it |
+| `id` | text | the table number (`1`, `7`). Unique and never reused: bookings copy it. A table created from the panel takes a number or short text (letters, digits, spaces, `-` or `_`, up to 12, no commas); ids already in the sheet keep working |
 | `nombre` | text | optional, for the panel |
 | `orden` | integer | on a tie, the lowest order is assigned first |
 | `min_personas`, `max_personas` | integer | how many guests it seats; `min_personas` ≥ 1 |
@@ -99,9 +99,9 @@ Booking availability: each row is a table (AD-4). A booking holds its table all 
 
 Launch data: tables 1, 7 and 8 for 2; 6 for 3; 5 for 3 or 4; 2 for 4; no shared tables. With the 2-seat tables at `min_personas` = 2, a solo guest gets "escribinos por WhatsApp" until there is a shared table (or `min_personas` is lowered to 1). `max_personas_reserva` must match the largest web table.
 
-### Config (edited by people)
+### Config (edited by people and the panel)
 
-Only these keys (AD-16); any other is ignored. Empty = default value.
+Only these keys (AD-16); any other is ignored. Empty = default value. The panel's Ajustes edits every key except `panel_emails` and `carta_emails`, which stay spreadsheet-only; a key with no row gets one when saved. It warns (without blocking) if `max_personas_reserva` doesn't match the largest active web table and if `plato_destacado` is hidden in the menu.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
@@ -109,9 +109,9 @@ Only these keys (AD-16); any other is ignored. Empty = default value.
 | `tolerancia_min` | 15 | minutes the table is held; shown on the ticket and in the email |
 | `dias_reserva_max` | 30 | how many days ahead guests can book |
 | `minutos_anticipacion_min` | 120 | minimum lead time: after that, "vení directo" |
-| `mail_restaurante` | — | contact in the footer; reply-to for emails |
-| `whatsapp` | — | WhatsApp number; without a country code, Argentina is assumed. If it isn't a valid number, it's ignored |
-| `instagram` | — | username, `@username` or profile URL |
+| `mail_restaurante` | — | contact in the footer; reply-to for emails. If it isn't a plausible email, it's ignored |
+| `whatsapp` | — | WhatsApp number; without a country code, Argentina is assumed. If it isn't a valid number, it's ignored. The panel stores it as `+54…` |
+| `instagram` | — | username, `@username` or profile URL. The panel stores the bare username |
 | `horario_atencion_es`, `_en`, `_fr` | — | footer text |
 | `plato_destacado` | — | Carta id for "El plato de la casa" |
 | `panel_emails` | — | team emails for the panel (comma-separated) |
