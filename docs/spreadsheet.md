@@ -127,7 +127,7 @@ The site's fixed texts that El Muro can change (AD-21, part 2): one row per text
 | Column | Type | Notes |
 | --- | --- | --- |
 | `clave` | text | the text's key (`h.lede`, `m.title`…). Only the keys the panel lists count; any other row is ignored |
-| `texto_es` … `texto_he` (one per language) | text | the text in each language; empty = the original one. `{n}`, `{tolerancia_min}` and `{idiomas}` (the names of the enabled languages) must stay as in the original. `*between asterisks*` is italics only in the titles whose original already has asterisks, and they go in pairs |
+| `texto_es` … `texto_he` (one per language) | text | the text in each language; empty = the original one. `{n}` and `{tolerancia_min}` must stay as in the original; `{idiomas}` (the names of the enabled languages) may stay or go. `*between asterisks*` is italics only in the titles whose original already has asterisks, and they go in pairs |
 
 Best edited from the panel: it checks the `{…}`, the length of each place, the italics and draft markers (`[brackets]`, "demo", "boceto", which would fail the next deploy). A text typed here by hand that breaks those rules is ignored by the site, which keeps showing the original. The tab is read on its own, so if it's missing or wrong the menu and bookings keep working.
 

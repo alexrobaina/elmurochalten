@@ -242,7 +242,7 @@ html.has-cursor .cursor { display: flex; }
 .p1 .sun { right: -16%; top: -9%; background: #FFF3DC; box-shadow: 0 0 70px 28px rgba(255,236,200,.75); }
 .p2 .sun { right: -19%; top: 30%; background: #F9DDB8; box-shadow: 0 0 64px 24px rgba(249,221,184,.55); }
 .p3 .sun { right: -19%; bottom: 16%; background: #EFA27E; box-shadow: 0 0 64px 24px rgba(239,162,126,.42); }
-.p4 .sun { left: -15%; top: 8%; width: clamp(48px, 4.4vw, 68px); background: #F3EAD9; box-shadow: 0 0 50px 14px rgba(243,234,217,.14); }
+.p4 .sun { inset-inline-start: -15%; top: 8%; width: clamp(48px, 4.4vw, 68px); background: #F3EAD9; box-shadow: 0 0 50px 14px rgba(243,234,217,.14); }
 picture { display: contents; }
 /* Progress line with the four hours (desktop only, shown by Motion). */
 .day-progress { position: absolute; left: var(--gl); right: calc(52% + 24px); bottom: 40px; z-index: 4; height: 1px; background: rgba(46,30,21,.22); display: none; color: var(--ink); transition: color .5s, background .5s; }
@@ -450,7 +450,7 @@ html.has-cursor .dish.has-photo { cursor: none; }
 .ticket h3:focus-visible { outline: 2px solid var(--nogal); outline-offset: 4px; }
 .tbody { width: 100%; background: var(--ink); color: var(--paper); border-radius: 18px; padding: 20px 24px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; text-align: start; position: relative; margin: 0; }
 .tbody::before, .tbody::after { content: ""; position: absolute; top: 50%; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); transform: translateY(-50%); }
-.tbody::before { left: -10px; } .tbody::after { right: -10px; }
+.tbody::before { inset-inline-start: -10px; } .tbody::after { inset-inline-end: -10px; }
 .tbody dt { font-size: 14px; letter-spacing: .06em; text-transform: lowercase; color: var(--paper-2); font-weight: 500; padding-top: 4px; font-family: var(--f-sc); }
 .tbody dd { margin: 0; font-family: var(--f-display); font-size: 22px; min-width: 0; overflow-wrap: anywhere; }
 .ticket p { color: var(--ink-soft); font-size: 15px; max-width: 38ch; }
@@ -511,7 +511,7 @@ html.has-cursor .dish.has-photo { cursor: none; }
 .notfound h1 em { color: var(--amber); }
 .notfound p { color: var(--muted); max-width: 40ch; }
 
-.fab { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60; transform: translateY(140%); transition: transform .6s var(--ease); box-shadow: 0 16px 34px -12px rgba(0,0,0,.6); display: none; }
+.fab { position: fixed; inset-inline-end: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60; transform: translateY(140%); transition: transform .6s var(--ease); box-shadow: 0 16px 34px -12px rgba(0,0,0,.6); display: none; }
 .fab.on { transform: none; }
 
 /* Chinese (AD-9): no webfont, the system's (Alegreya and its fallback have no CJK, so each glyph falls through to these).
@@ -540,7 +540,7 @@ html[lang="he"] .brand b, html[lang="he"] .foot-word { font-family: var(--font-d
 [dir="rtl"] .carousel-track, [dir="rtl"] .carousel-control, [dir="rtl"] .day { direction: ltr; }
 [dir="rtl"] .carousel-track > *, [dir="rtl"] .day .pcopy, [dir="rtl"] .day-head { direction: rtl; }
 /* The signpost hangs off the photo's outer edge: on the right in Hebrew, where overflowing doesn't make the page scroll. */
-@media (min-width: 901px) { [dir="rtl"] .sign { left: auto; right: clamp(-56px, -3.4vw, -24px); } }
+[dir="rtl"] .sign { left: auto; right: clamp(-56px, -3.4vw, -24px); }
 /* Prices read as on the printed menu ("$ 40.000"), not reordered by the right-to-left line. */
 [dir="rtl"] .dish .dp, [dir="rtl"] .feature-meta .fp { direction: ltr; unicode-bidi: isolate; }
 [dir="rtl"] input[type="tel"], [dir="rtl"] input[type="email"] { direction: ltr; text-align: end; }
@@ -554,11 +554,11 @@ html[lang="he"] .brand b, html[lang="he"] .foot-word { font-family: var(--font-d
   .hero-badge { width: 100px; height: 100px; top: 16%; }
   .hero-badge b { font-size: 34px; }
   .panel { grid-template-columns: minmax(0, 1fr); width: 100%; height: auto; min-height: 0; padding: 72px 0 0; align-content: start; }
-  .pcopy { padding: 0 var(--gr) 36px var(--gl); }
-  .day-head { position: static; padding: 96px var(--gr) 0 var(--gl); background: var(--paper); color: var(--ink); }
+  .pcopy { padding-block: 0 36px; padding-inline: var(--gl) var(--gr); }
+  .day-head { position: static; padding-block: 96px 0; padding-inline: var(--gl) var(--gr); background: var(--paper); color: var(--ink); }
   .pwindow { justify-self: start; width: min(calc(100vw - var(--gl) - var(--gr)), 480px); margin: 0 0 72px; margin-inline-start: var(--gl); transform: none !important; }
   .sun { width: 56px; }
-  .p4 .sun { left: auto; right: -13%; }
+  .p4 .sun { inset-inline-start: auto; inset-inline-end: -13%; }
   .menu-grid { grid-template-columns: minmax(0, 1fr); }
   .cindex { position: relative; top: 0; flex-direction: row; flex-wrap: wrap; gap: 8px 18px; }
   .cindex a { font-size: 20px; }
@@ -571,6 +571,8 @@ html[lang="he"] .brand b, html[lang="he"] .foot-word { font-family: var(--font-d
   .place { --postal-height: min(66vw, 340px); }
   .where { grid-template-columns: minmax(0, 1fr); }
   .sign { left: 10px; bottom: 8%; transform: scale(.82); transform-origin: 0 100%; }
+  /* Hebrew: the signpost on the photo's other side, scaled from that corner. */
+  [dir="rtl"] .sign { left: auto; right: 10px; transform-origin: 100% 100%; }
   .sign-post { bottom: -12px; }
   .postal-h .postal-photo { aspect-ratio: 4 / 3; }
   .carousel-btn { display: none; }

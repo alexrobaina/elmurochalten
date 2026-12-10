@@ -1,6 +1,6 @@
 // Row identity (AD-14): a row is found by `id` and a column by its header, never by position.
 // Pure functions shared by the Sheets adapter and the local one (which keeps the tabs in memory with the same shape).
-import { SHEETS, TEXTS_REQUIRED_COLUMNS, type SheetName, type SheetValues } from "./parsers";
+import { ADDED_LOCALE_COLUMNS, SHEETS, TEXTS_REQUIRED_COLUMNS, type SheetName, type SheetValues } from "./parsers";
 
 type Cell = string | number | boolean;
 
@@ -15,6 +15,23 @@ export const missingColumns = (sheet: SheetName, header: unknown[]) =>
  * later may be missing (those languages show the code texts until `npm run sheet-template -- --migrate`).
  */
 export const missingTextColumns = (header: unknown[]) => TEXTS_REQUIRED_COLUMNS.filter((c) => !header.some((e) => normal(e) === c));
+
+/**
+ * Cells to write on a spreadsheet that may not be migrated yet (AD-2, AD-9): an empty cell of a newer locale's column
+ * that the sheet doesn't have is left out (there's nothing to write); a text for it can't be stored, so the whole write
+ * is `sheet_missing` (the panel: "Falta migrar la planilla para ese idioma"). Other columns are passed on as they are.
+ */
+export function fitCells<V extends Cell>(header: unknown[], cells: Record<string, V>): { ok: true; cells: Record<string, V> } | { ok: false } {
+  const out: Record<string, V> = {};
+  for (const [name, value] of Object.entries(cells)) {
+    if (ADDED_LOCALE_COLUMNS.has(name) && column(header, name) < 0) {
+      if (String(value ?? "").trim() !== "") return { ok: false };
+      continue;
+    }
+    out[name] = value;
+  }
+  return { ok: true, cells: out };
+}
 
 /** The row in the sheet's real column order; columns the app doesn't know stay empty. */
 export const orderRow = (header: unknown[], cells: Record<string, Cell>): Cell[] =>

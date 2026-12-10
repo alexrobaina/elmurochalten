@@ -3,7 +3,7 @@ import type { Dictionary } from "../dictionaries";
 
 export const de: Dictionary = {
   "meta.title": "El Muro · Berggasthaus in El Chaltén | Patagonische Bergküche",
-  "meta.description": "Lammgulasch, Locro und patagonisches Lamm in einer Gaststube aus Holz mit Blick auf die Anden. Av. San Martín 948, El Chaltén. Speisekarte auf {idiomas} und Online-Reservierung.",
+  "meta.description": "Lammgulasch, Locro und patagonisches Lamm in einer Gaststube aus Holz mit Blick auf die Anden. Av. San Martín 948, El Chaltén. Speisekarte in Ihrer Sprache und Online-Reservierung.",
   "meta.ogAlt": "Die Gaststube von El Muro in El Chaltén",
   "meta.cuisine": "Patagonische Bergküche",
   "skip": "Zum Inhalt springen",
@@ -75,6 +75,9 @@ export const de: Dictionary = {
   "p.d5": "Ein Glas Rotwein auf dem Tisch, dahinter unscharf der Berg. Hochformat.",
   "fa.1": "Saisons am Herd in El Chaltén",
   "fa.2": "Sprachen auf der Karte: {idiomas}",
+  "fa.2.one": "Sprache auf der Karte: {idiomas}",
+  "fa.2.few": "Sprachen auf der Karte: {idiomas}",
+  "fa.2.many": "Sprachen auf der Karte: {idiomas}",
   "fa.3": "täglich geöffnet, bis 22:30 Uhr",
   "mo.aria": "El Chaltén",
   "mo.k": "Hier finden Sie uns",

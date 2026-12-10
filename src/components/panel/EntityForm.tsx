@@ -47,7 +47,7 @@ type Props = {
    * Translates the empty fields of the enabled languages from Spanish (AD-21, part 3). Only when the server has a translator: without it,
    * no button. The answer only fills in the form; the person reviews it and taps the submit button as always.
    */
-  onTranslate?: (values: Values) => Promise<TranslateOutcome>;
+  onTranslate?: (values: Values, locales: readonly Locale[]) => Promise<TranslateOutcome>;
   /** Notices above the submit button, from the values as they are now (they don't block saving). */
   warnings?: (values: Values) => string[];
   children?: React.ReactNode;
@@ -132,7 +132,7 @@ export function EntityForm({
     setTranslating(true);
     setTranslateNote(null);
     const sent = values;
-    const r = await onTranslate(sent);
+    const r = await onTranslate(sent, shown);
     setTranslating(false);
     if (!r.ok) return setTranslateNote({ text: r.message, alert: true });
     // Only fields still empty, and only if their Spanish didn't change while waiting.

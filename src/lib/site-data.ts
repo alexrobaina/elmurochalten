@@ -9,7 +9,7 @@ import type { TextOverrides } from "@/content/dictionaries";
 import { textOverrides } from "@/features/texts/service";
 import { getRepos, type Repos } from "./container";
 import { log } from "./log";
-import type { Locale } from "./i18n";
+import { LOCALES, type Locale } from "./i18n";
 import { loadAvailability } from "./availability";
 
 export type SiteData = {
@@ -40,6 +40,7 @@ async function loadTexts(repos: Repos): Promise<TextOverrides> {
 
 /**
  * A locale's home page data. A language the owner switched off (AD-9) has no home: notFound() (404). Spanish is always on.
+ * If Config can't be read, the page is served whatever its language (the switch can't be known).
  * Its booking pages keep working: bookings made in that language still get their mails and links.
  */
 export async function loadSite(locale: Locale): Promise<SiteData> {
@@ -50,7 +51,9 @@ export async function loadSite(locale: Locale): Promise<SiteData> {
     loadAvailability(),
     loadTexts(repos),
   ]);
-  const locales = enabledLocales(config);
+  // Without Config the switch is unknown: the page is served (never a 404 that could be cached for a language that is on).
+  const known = enabledLocales(config);
+  const locales = available ? known : LOCALES.filter((l) => l === locale || known.includes(l));
   if (!locales.includes(locale)) notFound();
   return {
     menu: menu.ok ? buildMenu(menu.data, locale, locales) : null,

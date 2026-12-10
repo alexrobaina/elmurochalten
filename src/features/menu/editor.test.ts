@@ -70,6 +70,20 @@ describe("menu editor", () => {
     expect(d).toMatchObject({ sectionId: "montana", order: 5, price: 41000, visible: true, veggie: false });
   });
 
+  it("a spreadsheet not migrated for the newer locales (AD-9): a new dish and section save; a German name is sheet_missing", async () => {
+    const old = (rows: unknown[][]) => {
+      const keep = rows[0].map((c, i) => (/_(de|pt|zh|ru|he)$/.test(String(c)) ? -1 : i)).filter((i) => i >= 0);
+      return rows.map((r) => keep.map((i) => r[i])) as never;
+    };
+    resetLocal({ Carta: old(localSheet("Carta")), Secciones: old(localSheet("Secciones")) });
+    const values = { ...emptyValues(DISH_SCHEMA), nombre_es: "Flan", precio: 9000, seccion_id: "postres" };
+    expect(await createEntity("dish", values, deps())).toEqual({ ok: true, data: { id: "flan" } });
+    expect(await createEntity("section", { nombre_es: "Tés", nombre_en: "", nombre_fr: "", nombre_de: "", visible: true }, deps())).toEqual({ ok: true, data: { id: "tes" } });
+    expect(await createEntity("dish", { ...values, nombre_es: "Flan 2", nombre_de: "Pudding" }, deps())).toEqual({ ok: false, error: "sheet_missing" });
+    expect(await edit("flan", { nombre_de: "Pudding" }, deps())).toEqual({ ok: false, error: "sheet_missing" });
+    expect(await edit("flan", { precio: 9500 }, deps())).toMatchObject({ ok: true });
+  });
+
   it("new section: slug of nombre_es, last in order", async () => {
     const r = await createEntity("section", { nombre_es: "Bebidas calientes", nombre_en: "", nombre_fr: "", visible: true }, deps());
     expect(r).toEqual({ ok: true, data: { id: "bebidas-calientes" } });

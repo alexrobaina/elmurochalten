@@ -48,14 +48,24 @@ export function draftTexts(html) {
 }
 
 /**
- * Draft texts in the dictionaries' string literals (src/content/dictionaries.ts and src/content/translations/*.ts). A
- * language the owner has switched off isn't prerendered with content (its home is a 404), but she can switch it on
- * after the deploy (AD-9): its texts are checked here, in the source, so a draft never reaches a page unchecked.
+ * Draft texts in the dictionaries' entries (`"key": "text"` in src/content/dictionaries.ts and
+ * src/content/translations/*.ts). A language the owner has switched off isn't prerendered with content (its home is a
+ * 404), but she can switch it on after the deploy (AD-9): its texts are checked here, in the source. `skipKeys`: the keys
+ * editable from the panel's Textos (src/content/editable-texts.ts), which the owner may have overridden; the rendered
+ * pages catch those.
  */
-export function dictionaryDrafts(source) {
+export function dictionaryDrafts(source, skipKeys = new Set()) {
   const findings = new Set();
-  for (const m of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) for (const t of draftTexts(m[1])) findings.add(t);
+  for (const m of source.matchAll(/"([^"\\\n]+)":\s*"((?:[^"\\\n]|\\.)*)"/g)) {
+    if (skipKeys.has(m[1])) continue;
+    for (const t of draftTexts(m[2])) findings.add(t);
+  }
   return [...findings];
+}
+
+/** The keys editable from the panel's Textos screen, from src/content/editable-texts.ts (`{ key: "h.lede", … }`). */
+export function editableKeys(source) {
+  return new Set([...source.matchAll(/\bkey: "([^"]+)"/g)].map((m) => m[1]));
 }
 
 /** Is the prerendered page a 404 (a switched-off language's home)? From its .meta next to the HTML. */

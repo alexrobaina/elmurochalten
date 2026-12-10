@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
-import { DEFAULT_ENABLED, HOME_PATH, LANG_TAG, OG_LOCALE, languageList, type Locale } from "./i18n";
+import { DEFAULT_ENABLED, HOME_PATH, LANG_TAG, OG_LOCALE, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
 /** Per-locale alternates (hreflang) for the home page: only the enabled languages (AD-9), by BCP 47 tag (pt-BR, zh-Hans). */
@@ -24,7 +24,7 @@ const CATEGORY: Record<Locale, string> = {
 // (the enabled languages and x-default), Open Graph / X and permission to show large images.
 // `locales`: the site's enabled languages (Config `idiomas`, AD-9).
 export function buildMetadata(locale: Locale, locales: readonly Locale[] = DEFAULT_ENABLED): Metadata {
-  const t = (k: Parameters<typeof localize>[1]) => localize(locale, k, { idiomas: languageList(locales, locale) });
+  const t = (k: Parameters<typeof localize>[1]) => localize(locale, k);
   return {
     metadataBase: new URL(SITE_URL),
     title: t("meta.title"),
@@ -54,8 +54,9 @@ export function buildMetadata(locale: Locale, locales: readonly Locale[] = DEFAU
   };
 }
 
+/** A not-found page: not indexed, and without the layout's canonical and hreflang (they belong to the home). */
 export function notFoundMetadata(locale: Locale): Metadata {
-  return { title: `${localize(locale, "nf.title").replace(/\*/g, "")} · ${site.name}`, robots: { index: false, follow: true } };
+  return { title: `${localize(locale, "nf.title").replace(/\*/g, "")} · ${site.name}`, robots: { index: false, follow: true }, alternates: {} };
 }
 
 export const viewport: Viewport = {

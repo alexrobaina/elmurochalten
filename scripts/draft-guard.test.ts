@@ -6,7 +6,8 @@ import { Photo } from "@/components/Photo";
 import { images } from "@/content/images";
 import os from "node:os";
 import path from "node:path";
-import { guardMode, manifestReferencePhotos, checkPages, findPageFile, dictionaryDrafts, isNotFoundPage } from "./draft-guard-lib.mjs";
+import { guardMode, manifestReferencePhotos, checkPages, findPageFile, dictionaryDrafts, editableKeys, isNotFoundPage } from "./draft-guard-lib.mjs";
+import { TEXT_GROUPS } from "@/content/editable-texts";
 
 const html = `<html><body><picture data-photo="goulash" data-origin="reference"><img></picture>
 <picture data-photo="salon" data-origin="el-muro"><img></picture><p>[texto a escribir]</p>
@@ -30,14 +31,22 @@ describe("draft guard", () => {
 });
 
 describe("guard on the dictionaries (every locale, also the ones switched off, AD-9)", () => {
-  it("finds drafts in string literals only, not in comments", () => {
-    const source = `// Texts in [brackets] are drafts\nexport const de = {\n  "m.note": "[Text zum gemeinsamen Schreiben]",\n  "x": "Hallo \\"Welt\\"",\n};`;
-    expect(dictionaryDrafts(source)).toEqual(["[Text zum gemeinsamen Schreiben]"]);
+  it("finds drafts in entries only, not in comments; skips the keys editable from Textos", () => {
+    const source = `// Texts in [brackets] are drafts\nexport const de = {\n  "m.note": "[Text zum gemeinsamen Schreiben]",\n  "w.x": "[Entwurf]",\n  "x": "Hallo \\"Welt\\"",\n  "meta.d":\n    "Demo",\n};`;
+    expect(dictionaryDrafts(source)).toEqual(["[Text zum gemeinsamen Schreiben]", "[Entwurf]", "…Demo…"]);
+    expect(dictionaryDrafts(source, new Set(["m.note"]))).toEqual(["[Entwurf]", "…Demo…"]);
   });
 
-  it("the real translations: the same drafts as Spanish (m.note), nothing else", () => {
+  it("editable keys come from src/content/editable-texts.ts", () => {
+    const keys = editableKeys(fs.readFileSync(new URL("../src/content/editable-texts.ts", import.meta.url), "utf8"));
+    expect([...keys].sort()).toEqual(TEXT_GROUPS.flatMap((g) => g.keys.map((k) => k.key)).sort());
+  });
+
+  it("the real dictionaries: no drafts outside the Textos-editable keys", () => {
+    const skip = editableKeys(fs.readFileSync(new URL("../src/content/editable-texts.ts", import.meta.url), "utf8"));
     const dir = new URL("../src/content/translations/", import.meta.url);
-    for (const f of fs.readdirSync(dir)) expect(dictionaryDrafts(fs.readFileSync(new URL(f, dir), "utf8")), f).toHaveLength(1);
+    const files = [new URL("../src/content/dictionaries.ts", import.meta.url), ...fs.readdirSync(dir).map((f) => new URL(f, dir))];
+    for (const f of files) expect(dictionaryDrafts(fs.readFileSync(f, "utf8"), skip), String(f)).toEqual([]);
   });
 
   it("a prerendered 404 (a switched-off home) is recognised by its .meta", () => {

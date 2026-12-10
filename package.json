@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "images": "node scripts/optimize-images.mjs",
     "weight": "node scripts/check-weight.mjs",
+    "weight:all": "DATA_SOURCE=local LOCAL_IDIOMAS=es,en,fr,de,pt,zh,ru,he ALLOW_DRAFT=1 npm run build && node scripts/check-weight.mjs",
     "sheet-template": "node scripts/sheet-template/generate.mjs"
   },
   "dependencies": {

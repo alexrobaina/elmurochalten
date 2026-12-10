@@ -13,7 +13,8 @@ import type { MenuCells, MenuKind, MenuWriter } from "./port";
 import { isMenuPhoto } from "./service";
 import type { Dish, MenuSection, RawMenu } from "./types";
 
-export const MENU_EDIT_ERRORS = ["invalid_data", "not_found", "section_not_empty", "busy_retry", "service_unavailable"] as const;
+/** `sheet_missing`: a text in a newer language whose column the spreadsheet doesn't have yet (needs the migration, AD-9). */
+export const MENU_EDIT_ERRORS = ["invalid_data", "not_found", "section_not_empty", "busy_retry", "service_unavailable", "sheet_missing"] as const;
 export type MenuEditError = (typeof MENU_EDIT_ERRORS)[number];
 export type MenuEditFailure = { ok: false; error: MenuEditError; detail?: { fields?: string[] } };
 export type MenuEditResult<T> = { ok: true; data: T } | MenuEditFailure;

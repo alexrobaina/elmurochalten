@@ -13,7 +13,7 @@ import { zh } from "./translations/zh";
 const es = {
   "meta.title": "El Muro · Fonda gourmet en El Chaltén | Cocina de montaña",
   "meta.description":
-    "Goulash de cordero, locro y cordero patagónico en un salón de madera que mira a la cordillera. Av. San Martín 948, El Chaltén. Carta en {idiomas} y reservas online.",
+    "Goulash de cordero, locro y cordero patagónico en un salón de madera que mira a la cordillera. Av. San Martín 948, El Chaltén. Carta en tu idioma y reservas online.",
   "meta.ogAlt": "El salón de El Muro, en El Chaltén",
   "meta.cuisine": "Cocina de montaña patagónica",
   "skip": "Saltar al contenido",
@@ -85,6 +85,10 @@ const es = {
   "p.d5": "Una copa de tinto en la mesa y la montaña desenfocada atrás. Vertical.",
   "fa.1": "temporadas cocinando en El Chaltén",
   "fa.2": "idiomas en la carta: {idiomas}",
+  // "fa.2" with the plural category of the count of enabled languages (Intl.PluralRules): one, few, many; other = "fa.2".
+  "fa.2.one": "idioma en la carta: {idiomas}",
+  "fa.2.few": "idiomas en la carta: {idiomas}",
+  "fa.2.many": "idiomas en la carta: {idiomas}",
   "fa.3": "abrimos todos los días, hasta las 22:30",
   "mo.aria": "El Chaltén",
   "mo.k": "Dónde estamos",
@@ -216,7 +220,7 @@ export type Dictionary = Record<TextKey, string>;
 const en: Dictionary = {
   "meta.title": "El Muro · Mountain bistro in El Chaltén | Patagonian cooking",
   "meta.description":
-    "Lamb goulash, locro and Patagonian lamb in a wooden dining room facing the Andes. Av. San Martín 948, El Chaltén. Menu in {idiomas}, and online booking.",
+    "Lamb goulash, locro and Patagonian lamb in a wooden dining room facing the Andes. Av. San Martín 948, El Chaltén. Menu in your language and online booking.",
   "meta.ogAlt": "El Muro's dining room, in El Chaltén",
   "meta.cuisine": "Patagonian mountain cooking",
   "skip": "Skip to content",
@@ -288,6 +292,9 @@ const en: Dictionary = {
   "p.d5": "A glass of red on the table, the mountain blurred behind. Portrait.",
   "fa.1": "seasons cooking in El Chaltén",
   "fa.2": "languages on the menu: {idiomas}",
+  "fa.2.one": "language on the menu: {idiomas}",
+  "fa.2.few": "languages on the menu: {idiomas}",
+  "fa.2.many": "languages on the menu: {idiomas}",
   "fa.3": "we open every day, until 10:30 pm",
   "mo.aria": "El Chaltén",
   "mo.k": "Where we are",
@@ -415,7 +422,7 @@ const en: Dictionary = {
 const fr: Dictionary = {
   "meta.title": "El Muro · Auberge gourmande à El Chaltén | Cuisine de montagne",
   "meta.description":
-    "Goulasch d’agneau, locro et agneau de Patagonie dans une salle en bois face à la cordillère. Av. San Martín 948, El Chaltén. Carte en {idiomas}, et réservation en ligne.",
+    "Goulasch d’agneau, locro et agneau de Patagonie dans une salle en bois face à la cordillère. Av. San Martín 948, El Chaltén. Carte dans votre langue et réservation en ligne.",
   "meta.ogAlt": "La salle d’El Muro, à El Chaltén",
   "meta.cuisine": "Cuisine de montagne de Patagonie",
   "skip": "Aller au contenu",
@@ -487,6 +494,9 @@ const fr: Dictionary = {
   "p.d5": "Un verre de rouge sur la table, la montagne floue derrière. Vertical.",
   "fa.1": "saisons de cuisine à El Chaltén",
   "fa.2": "langues sur la carte : {idiomas}",
+  "fa.2.one": "langue sur la carte : {idiomas}",
+  "fa.2.few": "langues sur la carte : {idiomas}",
+  "fa.2.many": "langues sur la carte : {idiomas}",
   "fa.3": "ouvert tous les jours, jusqu’à 22 h 30",
   "mo.aria": "El Chaltén",
   "mo.k": "Où nous trouver",

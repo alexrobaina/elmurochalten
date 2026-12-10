@@ -40,11 +40,16 @@ export function Header({ t, locales, localesMenu }: Props) {
     return () => removeEventListener("scroll", handleScroll);
   }, []);
 
-  // The language drop-down (<details>) closes on a click outside it or on Escape, like any menu.
+  // The language drop-down (<details>) closes on a click outside it or on Escape, like any menu; Escape gives the
+  // focus back to its button.
   useEffect(() => {
     const close = (e: Event) => {
       for (const d of document.querySelectorAll<HTMLDetailsElement>("details.lang-menu[open]")) {
-        if (e instanceof KeyboardEvent ? e.key === "Escape" : !d.contains(e.target as Node)) d.open = false;
+        if (e instanceof KeyboardEvent) {
+          if (e.key !== "Escape") continue;
+          d.open = false;
+          d.querySelector("summary")?.focus();
+        } else if (!d.contains(e.target as Node)) d.open = false;
       }
     };
     document.addEventListener("click", close);

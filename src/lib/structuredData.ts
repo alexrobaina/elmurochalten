@@ -4,7 +4,7 @@
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
 import type { SiteData } from "./site-data";
-import { HOME_PATH, LANG_TAG, languageList, type Locale } from "./i18n";
+import { HOME_PATH, LANG_TAG, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
 export function structuredData(locale: Locale, data: SiteData) {
@@ -16,7 +16,7 @@ export function structuredData(locale: Locale, data: SiteData) {
     "@id": id,
     name: site.name,
     alternateName: site.longName,
-    description: localize(locale, "meta.description", { idiomas: languageList(data.locales, locale) }),
+    description: localize(locale, "meta.description"),
     url,
     image: [`${SITE_URL}/og.jpg`],
     servesCuisine: [localize(locale, "meta.cuisine"), "Argentina"],

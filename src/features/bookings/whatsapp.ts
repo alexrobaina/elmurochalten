@@ -1,7 +1,7 @@
 // WhatsApp fallback (AD-15, AD-18): if online booking is unavailable, the customer
 // sends the booking already written out. With no number set in Config, wa.me lets them pick the chat.
 import { localize } from "@/content/dictionaries";
-import { formatDate } from "@/lib/dates";
+import { formatDate, weekdayDate } from "@/lib/dates";
 import { INTL_LOCALE, type Locale } from "@/lib/i18n";
 import type { BookingSummary } from "./contract";
 import type { Booking } from "./types";
@@ -30,7 +30,7 @@ export type WhatsappEvent = "confirmacion" | "recordatorio" | "cerrado" | "modif
 type WhatsappData = Pick<Booking, "name" | "date" | "time" | "partySize" | "locale">;
 
 export function panelMessage(event: WhatsappEvent, r: WhatsappData, graceMin: number): string {
-  const day = formatDate(r.date, INTL_LOCALE[r.locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  const day = weekdayDate(r.date, INTL_LOCALE[r.locale]);
   const partySize = `${r.partySize} ${localize(r.locale, r.partySize === 1 ? "w.p1" : "w.pn")}`;
   return localize(r.locale, `wa.p.${event}`, { nombre: r.name, personas: partySize, dia: day, hora: r.time, tolerancia_min: graceMin });
 }

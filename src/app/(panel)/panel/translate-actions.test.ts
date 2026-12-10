@@ -14,6 +14,7 @@ const status = vi.hoisted(() => {
     translator: true,
     calls: [] as TranslationRequest[],
     override: {} as Record<string, string>,
+    idiomas: "",
   };
 });
 
@@ -36,6 +37,7 @@ vi.mock("@/lib/container", async () => {
         : ok([
             { clave: "panel_emails", valor: status.panel },
             { clave: "carta_emails", valor: status.carta },
+            { clave: "idiomas", valor: status.idiomas },
           ]),
   };
   const fake: Translator = {
@@ -78,6 +80,7 @@ beforeEach(() => {
   status.translator = true;
   status.calls = [];
   status.override = {};
+  status.idiomas = "";
   writes.count = 0;
 });
 
@@ -125,6 +128,19 @@ describe("translateAction", () => {
     });
     expect(writes.count).toBe(0);
     expect(JSON.stringify(status.calls)).not.toMatch(/40000|principales|elmuro\.test/);
+  });
+
+  it("idiomas = es,en,de: German is translated, French (off) isn't; only the form's shown tabs among them", async () => {
+    signIn("virginia@elmuro.test");
+    status.idiomas = "es,en,de";
+    const r = await translateAction("section", { nombre_es: "Postres", nombre_en: "Desserts", nombre_fr: "", nombre_de: "", visible: true }, ["es", "en", "de"]);
+    expect(r).toEqual({ ok: true, data: { values: { nombre_de: "DE · Postres" }, skipped: [] } });
+    expect(status.calls.at(-1)?.targets).toEqual(["de"]);
+    // A form opened before German was on (tabs es, en, fr): nothing to fill there; French is off now.
+    expect(await translateAction("section", { nombre_es: "Postres", nombre_en: "Desserts", nombre_fr: "", nombre_de: "", visible: true }, ["es", "en", "fr"])).toEqual({
+      ok: false,
+      error: "nothing_to_translate",
+    });
   });
 
   it("section, partial: a written translation stays", async () => {

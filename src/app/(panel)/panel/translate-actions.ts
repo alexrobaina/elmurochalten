@@ -1,9 +1,9 @@
 "use server";
 // "Traducir lo que falta" (AD-21, part 3), shared by the Carta (sections and dishes) and Textos forms. It checks the
 // session, the panel allowlist and `carta_emails` (the same permission as editing them) first, then the input, before
-// calling the translator; it sends it only the form's Spanish texts and returns the empty fields of the enabled languages
-// filled in. It
-// writes nothing: the form keeps them until the person taps Guardar.
+// calling the translator; it sends it only the form's Spanish texts and returns the empty fields of the languages the
+// form shows that the site has on, filled in. It writes nothing: the form keeps them until the person taps Guardar.
+// The pages that use it (Carta, Textos) export `maxDuration`: a slow answer (30 s, one retry) isn't cut by the platform.
 import { editableText } from "@/content/editable-texts";
 import { localizedTextSchema, zodOf, type EntitySchema, type Values } from "@/features/content/schema";
 import { SCHEMAS } from "@/features/menu/editor";
@@ -41,7 +41,11 @@ function formTexts(schema: EntitySchema, values: unknown): Values | null {
   return v.success ? (v.data as Values) : null;
 }
 
-export async function translateAction(kind: TranslateKind, values: Values): Promise<TranslateResponse> {
+/**
+ * `locales`: the languages whose tabs the form shows (all the enabled ones if absent). Only those that the site also has on (Config, read here) are
+ * filled in: a language toggled elsewhere since the page loaded is never translated into a hidden column.
+ */
+export async function translateAction(kind: TranslateKind, values: Values, locales?: readonly string[]): Promise<TranslateResponse> {
   const s = await actionSession();
   if (s.status === "no_session" || s.status === "no_access") return { ok: false, error: "session_expired" };
   if (s.status === "config_down") return { ok: false, error: "service_unavailable" };
@@ -55,6 +59,9 @@ export async function translateAction(kind: TranslateKind, values: Values): Prom
   if (!texts) return { ok: false, error: "invalid_data" };
   const translator = await getTranslator().catch(() => null);
   if (!translator) return { ok: false, error: "translate_unavailable" };
-  // Only the languages the site shows (AD-9): a switched-off one is never filled in.
-  return translateMissing(target.schema, texts, translator, target.check, await loadEnabledLocales());
+  // Only the languages the site shows (AD-9) and the form has as tabs: a switched-off or hidden one is never filled in.
+  // Without a list (an older form), every enabled language.
+  const enabled = await loadEnabledLocales();
+  const targets = Array.isArray(locales) ? enabled.filter((l) => l === "es" || locales.includes(l)) : enabled;
+  return translateMissing(target.schema, texts, translator, target.check, targets);
 }

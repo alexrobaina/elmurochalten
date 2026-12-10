@@ -4,7 +4,7 @@
 // Phrases the site also uses come from the dictionary, so the mail and the web never say different things.
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
-import { formatDate } from "@/lib/dates";
+import { weekdayDate } from "@/lib/dates";
 import { DIR, INTL_LOCALE, LANG_TAG, type Locale } from "@/lib/i18n";
 
 export type NoticeEvent = "confirmacion" | "modificacion" | "cancelacion";
@@ -78,8 +78,8 @@ const TEXTS: Record<Locale, Record<string, string>> = {
     asuntoCancelacion: "Cancelamos sua reserva no El Muro",
     asuntoModificacion: "Mudamos sua reserva no El Muro: {dia}, {hora}",
     hola: "Olá, {nombre},",
-    confirmacion: "Esperamos você {dia} às {hora}. Mesa para {personas}.",
-    modificacion: "Mudamos sua reserva: agora esperamos você {dia} às {hora}. Mesa para {personas}.",
+    confirmacion: "Esperamos você {no_dia}, às {hora}. Mesa para {personas}.",
+    modificacion: "Mudamos sua reserva: agora esperamos você {no_dia}, às {hora}. Mesa para {personas}.",
     cancelacion: "Cancelamos sua reserva de {dia} às {hora}, para {personas}. Se quiser outra data, reserve pelo site ou fale com a gente no WhatsApp.",
     direccion: "Estamos na {calle}, {localidad}.",
     verReserva: "Ver a reserva",
@@ -138,8 +138,9 @@ const HONEY = "#8E5226";
 export function template(event: NoticeEvent, d: MailData): { subject: string; html: string; text: string } {
   const T = TEXTS[d.locale];
   // Without the es-AR comma ("sábado, 28 de noviembre"): same as the site's ticket.
-  const day = formatDate(d.date, INTL_LOCALE[d.locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-  const vars = { dia: day, hora: d.time, personas: partySizeText(d.partySize, d.locale), nombre: d.name, calle: site.address.street, localidad: site.address.locality };
+  const day = weekdayDate(d.date, INTL_LOCALE[d.locale]);
+  // Portuguese takes the weekday with its article: "na sexta-feira", "no sábado".
+  const vars = { dia: day, no_dia: `${/^(sábado|domingo)/.test(day) ? "no" : "na"} ${day}`, hora: d.time, personas: partySizeText(d.partySize, d.locale), nombre: d.name, calle: site.address.street, localidad: site.address.locality };
   const t = (k: string) => fill(T[k], vars);
   const dic = (k: Parameters<typeof localize>[1]) => localize(d.locale, k, { tolerancia_min: d.grace });
 

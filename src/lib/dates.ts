@@ -71,6 +71,15 @@ export function fractionToTime(fraction: number): string | null {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
+/**
+ * A date with its weekday, as the ticket, mails and WhatsApp say it: "viernes 27 de noviembre" (Spanish without Intl's
+ * comma, as always), "Freitag, 27. November", "sexta-feira, 27 de novembro" (the others as Intl writes them).
+ */
+export function weekdayDate(date: string, intlLocale: string): string {
+  const s = formatDate(date, intlLocale, { weekday: "long", day: "numeric", month: "long" });
+  return intlLocale.startsWith("es") ? s.replace(",", "") : s;
+}
+
 /** Display format of a date in the requested locale (independent of the browser's time zone). */
 export function formatDate(date: string, intlLocale: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(intlLocale, { ...options, timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));

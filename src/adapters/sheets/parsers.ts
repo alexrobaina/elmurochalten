@@ -105,6 +105,9 @@ export const NEW_COLUMNS: Partial<Record<SheetName, readonly string[]>> = {
   Textos: addedColumns("texto"),
 };
 
+/** The newer locales' text columns (`nombre_de`, `texto_he`…): a spreadsheet not migrated yet may lack them. */
+export const ADDED_LOCALE_COLUMNS: ReadonlySet<string> = new Set([...addedColumns("nombre", "descripcion", "texto")]);
+
 /** Textos columns without which the tab counts as not migrated (the site keeps the code texts). */
 export const TEXTS_REQUIRED_COLUMNS = SHEETS.Textos.filter((c) => !(NEW_COLUMNS.Textos ?? []).includes(c));
 

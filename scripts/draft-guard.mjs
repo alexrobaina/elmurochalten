@@ -8,7 +8,7 @@
 // Standalone use: node scripts/draft-guard.mjs   (on the last build)
 import fs from "node:fs";
 import path from "node:path";
-import { guardMode, manifestReferencePhotos, checkPages, findPageFile, dictionaryDrafts, isNotFoundPage } from "./draft-guard-lib.mjs";
+import { guardMode, manifestReferencePhotos, checkPages, findPageFile, dictionaryDrafts, editableKeys, isNotFoundPage } from "./draft-guard-lib.mjs";
 
 const NEXT_DIR = path.resolve(".next");
 // Every locale's home (AD-9). A switched-off one is prerendered as a 404 with no content: its texts are checked in the
@@ -44,7 +44,9 @@ const inPages = checkPages(pages);
 const inManifest = manifestReferencePhotos(fs.readFileSync(path.resolve("src/content/images.ts"), "utf8"));
 const photos = [...new Set([...inPages.photos, ...inManifest])].sort();
 const dictionaries = [path.resolve("src/content/dictionaries.ts"), ...fs.readdirSync(path.resolve("src/content/translations")).filter((f) => f.endsWith(".ts")).map((f) => path.resolve("src/content/translations", f))];
-const texts = [...new Set([...inPages.texts, ...dictionaries.flatMap((f) => dictionaryDrafts(fs.readFileSync(f, "utf8")))])];
+// Keys the owner can override from Textos are left to the rendered pages (an override may have replaced the draft).
+const skip = editableKeys(fs.readFileSync(path.resolve("src/content/editable-texts.ts"), "utf8"));
+const texts = [...new Set([...inPages.texts, ...dictionaries.flatMap((f) => dictionaryDrafts(fs.readFileSync(f, "utf8"), skip))])];
 
 if (!photos.length && !texts.length) {
   console.log("✓ Draft guard: no reference photos or draft texts.");

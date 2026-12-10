@@ -90,6 +90,14 @@ describe("texts editor", () => {
     expect(await saveText("h.lede", values("Nueva"), values(), deps())).toEqual({ ok: false, error: "service_unavailable" });
   });
 
+  it("a tab without the newer locales' columns: Spanish saves; a German text is sheet_missing, nothing written", async () => {
+    resetLocal({ Textos: [["clave", "texto_es", "texto_en", "texto_fr"]] });
+    const all = { ...values("Nueva"), texto_de: "", texto_he: "" };
+    expect(await saveText("h.lede", all, values(), deps())).toEqual({ ok: true, data: { key: "h.lede", changed: ["texto_es"] } });
+    expect(await saveText("m.k", { ...all, texto_de: "Haus" }, values(), deps())).toEqual({ ok: false, error: "sheet_missing" });
+    expect(localSheet("Textos")).toEqual([["clave", "texto_es", "texto_en", "texto_fr"], ["h.lede", "Nueva", "", ""]]);
+  });
+
   it("a non-editable key: invalid_data, nothing read or written", async () => {
     const writer: TextsWriter = { readForWrite: vi.fn(textsWriter.readForWrite), upsertRows: vi.fn(textsWriter.upsertRows) };
     expect(await saveText("w.grupo", values("x {max}"), values(), deps({ writer }))).toEqual({ ok: false, error: "invalid_data" });

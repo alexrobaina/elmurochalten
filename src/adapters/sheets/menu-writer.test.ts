@@ -122,6 +122,24 @@ describe("menu writer (Sheets)", () => {
     expect(client.deleteRow).toHaveBeenCalledWith("Carta", 3);
   });
 
+  it("a spreadsheet without the newer locales' columns (not migrated, AD-9): their empty cells are skipped, a text is sheet_missing", async () => {
+    await readUnderLock();
+    // A new dish from the form: all eight languages' columns, the newer ones empty.
+    const empty = Object.fromEntries(["de", "pt", "zh", "ru", "he"].flatMap((l) => [[`nombre_${l}`, ""], [`descripcion_${l}`, ""]]));
+    expect(await menuWriter.addRow("dish", { id: "flan", seccion_id: "entradas", orden: 2, nombre_es: "Flan", precio: 9000, ...empty })).toEqual({ ok: true, data: null });
+    expect(client.addRow).toHaveBeenCalledWith("Carta", ["Flan", "flan", "entradas", 2, 9000, "", "", ""]);
+    expect(await menuWriter.addRow("dish", { id: "flan", seccion_id: "entradas", orden: 2, nombre_es: "Flan", precio: 9000, ...empty, nombre_de: "Karamellpudding" })).toEqual({
+      ok: false,
+      error: "sheet_missing",
+    });
+    client.rereadCells.mockResolvedValue(["goulash-de-cordero"]);
+    expect(await menuWriter.updateRows("dish", [{ id: "goulash-de-cordero", cells: { precio: 1, nombre_de: "" } }])).toEqual({ ok: true, data: null });
+    expect(client.writeCells).toHaveBeenCalledWith("Carta", [{ a1: "E3", value: 1 }]);
+    client.writeCells.mockClear();
+    expect(await menuWriter.updateRows("dish", [{ id: "goulash-de-cordero", cells: { nombre_he: "גולאש" } }])).toEqual({ ok: false, error: "sheet_missing" });
+    expect(client.writeCells).not.toHaveBeenCalled();
+  });
+
   it("sections go to Secciones", async () => {
     await readUnderLock();
     client.rereadCells.mockResolvedValue(["montana"]);

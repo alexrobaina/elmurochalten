@@ -5,13 +5,20 @@ import { BookingFrame, BookingPage } from "@/components/BookingPage";
 import { NotFoundView } from "@/components/NotFoundView";
 import { Root } from "@/components/Root";
 import { Site } from "@/components/Site";
-import type { Locale } from "@/lib/i18n";
+import { HOME_PATH, type Locale } from "@/lib/i18n";
 import { loadEnabledLocales } from "@/lib/locales";
 import { buildMetadata, notFoundMetadata } from "@/lib/metadata";
 import { loadSite } from "@/lib/site-data";
 
-/** The locale's metadata, with hreflang to the enabled languages only. */
-export const localeMetadata = (locale: Locale) => async () => buildMetadata(locale, await loadEnabledLocales());
+/**
+ * The locale's metadata, with hreflang to the enabled languages only. A switched-off locale (its home is a 404) gets
+ * neither a canonical nor language alternates.
+ */
+export const localeMetadata = (locale: Locale) => async () => {
+  const locales = await loadEnabledLocales();
+  const m = buildMetadata(locale, locales);
+  return locales.includes(locale) ? m : { ...m, alternates: {}, openGraph: { ...m.openGraph, alternateLocale: [] } };
+};
 
 /** /…/no-encontrada's title: in the locale's language, or in Spanish if it's off (like the page). */
 export const localeNotFoundMetadata = (locale: Locale) => async () =>
@@ -50,9 +57,11 @@ type BookingProps = { params: Promise<{ id: string }>; searchParams: Promise<Rec
  * Booking page, reached from the mail link (cancelLink), in the booking's language even if it was switched off since.
  * The id and signature are request data: they are read inside <Suspense> (cacheComponents).
  */
-export function LocaleBooking({ locale, params, searchParams }: BookingProps & { locale: Locale }) {
+export async function LocaleBooking({ locale, params, searchParams }: BookingProps & { locale: Locale }) {
+  // The logo goes home: the locale's, or Spanish while that language is off (its home is a 404).
+  const home = (await loadEnabledLocales()).includes(locale) ? HOME_PATH[locale] : HOME_PATH.es;
   return (
-    <Suspense fallback={<BookingFrame locale={locale} />}>
+    <Suspense fallback={<BookingFrame locale={locale} home={home} />}>
       {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
         <BookingPage locale={locale} id={id} signature={typeof sp.f === "string" ? sp.f : ""} />
       ))}

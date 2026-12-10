@@ -3,7 +3,7 @@
 // Reservas, Bloqueos, Secciones, Carta, Textos, Horarios, Mesas and Config live in memory: they're written as rows of
 // cells, just like in the spreadsheet, and are lost when the server restarts. A real spreadsheet is never touched.
 import type { MenuKind, MenuRepo, MenuWriter } from "@/features/menu/port";
-import type { TextsRepo, TextsWriter } from "@/features/texts/port";
+import type { TextCells, TextsRepo, TextsWriter } from "@/features/texts/port";
 import type { ScheduleKey, SettingsCells, SettingsWriter } from "@/features/settings/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
@@ -27,7 +27,7 @@ import {
   SHEETS,
   type SheetValues,
 } from "@/adapters/sheets/parsers";
-import { column, missingTextColumns, rowOfId, orderRow } from "@/adapters/sheets/rows";
+import { column, fitCells, missingTextColumns, rowOfId, orderRow } from "@/adapters/sheets/rows";
 import spreadsheet from "./spreadsheet.json";
 import { panelSamples } from "./samples";
 
@@ -114,8 +114,10 @@ export const menuWriter: MenuWriter = {
 
   async addRow(kind, cells) {
     const values = memory[MENU_SHEET[kind]];
-    if (Object.keys(cells).some((c) => column(values[0], c) < 0)) return unavailable;
-    values.push(orderRow(values[0], menuCellsToSheet(cells)));
+    const fit = fitCells(values[0], cells);
+    if (!fit.ok) return fail("sheet_missing" as const);
+    if (Object.keys(fit.cells).some((c) => column(values[0], c) < 0)) return unavailable;
+    values.push(orderRow(values[0], menuCellsToSheet(fit.cells)));
     return ok(null);
   },
 
@@ -123,8 +125,10 @@ export const menuWriter: MenuWriter = {
     const values = memory[MENU_SHEET[kind]];
     const rows = changes.map((c) => rowOfId(values, c.id));
     if (rows.some((r) => r === null)) return fail("not_found" as const);
+    const fits = changes.map((c) => fitCells(values[0], c.cells));
+    if (fits.some((f) => !f.ok)) return fail("sheet_missing" as const);
     // All or nothing, like a single Sheets write.
-    const writes = changes.flatMap((c, i) => Object.entries(menuCellsToSheet(c.cells)).map(([name, value]) => ({ row: rows[i]! - 1, col: column(values[0], name), value })));
+    const writes = fits.flatMap((f, i) => Object.entries(menuCellsToSheet(f.ok ? f.cells : {})).map(([name, value]) => ({ row: rows[i]! - 1, col: column(values[0], name), value })));
     if (writes.some((w) => w.col < 0)) return unavailable;
     for (const w of writes) values[w.row][w.col] = w.value;
     return ok(null);
@@ -160,6 +164,10 @@ export const textsWriter: TextsWriter = {
     const values = memory.Textos;
     if (!values || missingTextColumns(values[0] ?? []).length) return unavailable;
     const header = values[0];
+    // A newer locale's column the tab doesn't have yet: empty cells are skipped, a text can't be stored (sheet_missing).
+    const fits = changes.map((c) => fitCells(header, c.cells));
+    if (fits.some((f) => !f.ok)) return fail("sheet_missing" as const);
+    changes = changes.map((c, i) => ({ ...c, cells: (fits[i] as { cells: TextCells }).cells }));
     // All or nothing, like a single Sheets write.
     const writes = changes.flatMap((c) => {
       const row = rowOfId(values, c.key, "clave");

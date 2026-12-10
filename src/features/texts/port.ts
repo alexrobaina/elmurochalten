@@ -30,7 +30,8 @@ export interface TextsWriter {
   readForWrite(): Promise<Result<TextRow[], TextsReadError>>;
   /**
    * Only these cells, each row found by `clave` and re-read just before writing (AD-14); a key with no row gets a new
-   * one (`clave` + these cells). All at once.
+   * one (`clave` + these cells). All at once. `sheet_missing`: a text for a newer locale whose column the tab doesn't
+   * have yet (not migrated, AD-9); its empty cells are just skipped.
    */
-  upsertRows(changes: { key: string; cells: TextCells }[]): Promise<Result<null, "service_unavailable">>;
+  upsertRows(changes: { key: string; cells: TextCells }[]): Promise<Result<null, "service_unavailable" | "sheet_missing">>;
 }

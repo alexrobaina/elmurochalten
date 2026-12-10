@@ -14,6 +14,8 @@ import { template } from "@/features/notices/templates";
 import { translateMissing } from "@/features/translate/service";
 import type { Translator } from "@/features/translate/port";
 import { buildMenu } from "@/features/menu/service";
+import { textOverrides, validTextValues } from "@/features/texts/service";
+import { textErrorText } from "@/features/texts/schema";
 import { DEFAULT_ENABLED, LOCALES, languageList, parseLocaleList } from "./i18n";
 import { buildMetadata, localeAlternates } from "./metadata";
 import { structuredData } from "./structuredData";
@@ -21,10 +23,14 @@ import type { SiteData } from "./site-data";
 import * as log from "./log";
 
 vi.mock("@/app/actions", () => ({ book: async () => ({}) }));
+const enabled = vi.hoisted(() => ({ locales: ["es", "en", "fr"] as string[] }));
+vi.mock("@/lib/locales", () => ({ loadEnabledLocales: async () => enabled.locales }));
 vi.mock("@/lib/fonts", () => ({ fontVariables: "f" }));
 vi.mock("@/lib/intro", () => ({ scriptIntro: "" }));
 
 const { Site } = await import("@/components/Site");
+const { default: sitemap } = await import("@/app/sitemap");
+const { factKey } = await import("@/components/Place");
 const { Root } = await import("@/components/Root");
 const { LanguageSwitcher } = await import("@/components/LanguageSwitcher");
 
@@ -88,6 +94,38 @@ const site = (locales: readonly string[]): SiteData => ({
   locales: locales as SiteData["locales"],
 });
 
+describe("`{idiomas}`: optional, and the count agrees with it", () => {
+  it("an owner text saved before {idiomas} existed (Textos) still shows and still validates; twice is rejected", () => {
+    expect(textOverrides([{ key: "c.p", es: "Nuestra carta, en tres idiomas.", en: "", fr: "", de: "", pt: "", zh: "", ru: "", he: "" }])).toEqual({ es: { "c.p": "Nuestra carta, en tres idiomas." } });
+    const none = Object.fromEntries(LOCALES.map((l) => [`texto_${l}`, ""]));
+    expect(validTextValues("fa.2", { ...none, texto_es: "idiomas en la carta" }).ok).toBe(true);
+    expect(validTextValues("fa.2", { ...none, texto_es: "idiomas: {idiomas}" }).ok).toBe(true);
+    expect(validTextValues("fa.2", { ...none, texto_es: "{idiomas} y {idiomas}" }).ok).toBe(false);
+    expect(textErrorText("{idiomas} y {idiomas}", dictionaries.es["fa.2"])).toBe("Poné {idiomas} una sola vez.");
+    // Other placeholders stay required.
+    expect(validTextValues("m.title", { ...none, texto_es: "Cocinamos hace años" }).ok).toBe(false);
+  });
+
+  it("the count of languages agrees with its words (Intl.PluralRules): 1 idioma, 3 idiomas; Russian 1 / 3 / 5", () => {
+    expect(factKey(1, "es")).toBe("fa.2.one");
+    expect(factKey(3, "es")).toBe("fa.2");
+    expect(factKey(3, "ru")).toBe("fa.2.few");
+    expect(factKey(5, "ru")).toBe("fa.2.many");
+    expect(factKey(8, "zh")).toBe("fa.2");
+    const html = renderToStaticMarkup(createElement(Site, { locale: "es", data: site(["es"]) }));
+    expect(html).toMatch(/<b>1<\/b><p>idioma en la carta: español<\/p>/);
+    const ru = renderToStaticMarkup(createElement(Site, { locale: "ru", data: site(["es", "en", "ru"]) }));
+    expect(ru).toContain("языка в меню");
+  });
+
+  it("the meta description names no languages and stays under 200 characters in every locale", () => {
+    for (const l of LOCALES) {
+      expect(dictionaries[l]["meta.description"], l).not.toContain("{idiomas}");
+      expect(dictionaries[l]["meta.description"].length, l).toBeLessThan(200);
+    }
+  });
+});
+
 describe("the site with more languages", () => {
   it("up to three: the ES EN FR pill, as always", () => {
     const html = renderToStaticMarkup(createElement(LanguageSwitcher, { locale: "es", label: "Idioma", locales: DEFAULT_ENABLED, variant: "menu" }));
@@ -123,9 +161,23 @@ describe("the site with more languages", () => {
     const m = buildMetadata("de", ["es", "en", "de"]);
     expect(m.alternates?.languages).toEqual({ es: "/", en: "/en", de: "/de", "x-default": "/" });
     expect(m.openGraph).toMatchObject({ locale: "de_DE", alternateLocale: ["es_AR", "en_GB"] });
-    expect(String(m.description)).toContain("Spanisch, Englisch und Deutsch");
+    // The description doesn't list languages (short and natural in each one).
+    expect(String(m.description)).toContain("in Ihrer Sprache");
     const graph = structuredData("de", site(["es", "en", "de"]))["@graph"];
     expect(graph[1]).toMatchObject({ inLanguage: ["es", "en", "de"] });
+  });
+
+  it("sitemap with idiomas = es,en: exactly / and /en, each with hreflang to both", async () => {
+    enabled.locales = ["es", "en"];
+    const urls = await sitemap();
+    expect(urls.map((u) => new URL(u.url).pathname)).toEqual(["/", "/en"]);
+    expect(Object.keys(urls[0].alternates?.languages ?? {})).toEqual(["es", "en", "x-default"]);
+  });
+
+  it("the Spanish page with French off: no French name under a dish", () => {
+    const menu = { sections: [{ id: "s", order: 1, name: { es: "Platos" }, visible: true }], dishes: [{ id: "trucha", sectionId: "s", order: 1, name: { es: "Trucha", en: "Trout", fr: "Truite" }, price: 1, veggie: false, visible: true }] };
+    expect(buildMenu(menu, "es", ["es", "en"])[0].dishes[0].subtitle).toBe("Trout");
+    expect(buildMenu(menu, "es", ["es", "en", "fr"])[0].dishes[0].subtitle).toBe("Trout · Truite");
   });
 
   it("a dish without its own translation shows the Spanish name (ruso on, nombre_ru empty)", () => {
@@ -145,6 +197,15 @@ describe("bookings in a language that's switched off (German off, booking idioma
     const header = [...SHEETS.Reservas];
     const row = header.map((c) => ({ id: booking.id, fecha: "2026-11-27", hora: "19:00", personas: 2, nombre: "Anna", telefono: "+4915123456789", email: "a@b.de", idioma: "he", estado: "confirmada", origen: "web", mesa_id: "1", compartida: false, forzada: false })[c as "id"] ?? "");
     expect(parseBookings([header, row]).rows[0].locale).toBe("he");
+  });
+
+  it("WhatsApp from the panel in the booking's language: German and Hebrew", () => {
+    expect(panelMessage("recordatorio", booking, 15)).toBe(
+      "Hallo Anna, wir möchten Sie an Ihren Tisch im El Muro erinnern: für 2 Personen, am Freitag, 27. November um 19:00 Uhr. Falls Sie nicht kommen können, geben Sie uns bitte hier Bescheid.",
+    );
+    const he = panelMessage("confirmacion", { ...booking, locale: "he" }, 15);
+    expect(he).toContain("ביום שישי, 27 בנובמבר בשעה 19:00");
+    expect(he).toContain("נשמור את השולחן 15 דקות");
   });
 
   it("mail and WhatsApp still in German, with the German booking page", () => {

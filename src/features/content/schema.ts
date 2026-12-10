@@ -138,7 +138,7 @@ export type ValidationContext = {
   isPhoto?: (v: string) => boolean;
   /**
    * Reference text of a text column, by column (the site texts: the code text in that locale). A non-empty value must
-   * carry exactly its `{placeholders}`.
+   * carry exactly its `{placeholders}` (the OPTIONAL_MARKS may be left out).
    */
   reference?: Record<string, string>;
   /**
@@ -165,6 +165,22 @@ export const placeholderMarks = (text: string): string[] => (text.match(/\{\w+\}
 export const sameMarks = (text: string, reference: string) => placeholderMarks(text).join() === placeholderMarks(reference).join();
 
 /**
+ * Placeholders a site text may leave out: `{idiomas}` (the enabled languages' names, AD-9) was added to texts the owner
+ * may already have rewritten without it, and a sentence without the list reads fine.
+ */
+export const OPTIONAL_MARKS: ReadonlySet<string> = new Set(["{idiomas}"]);
+const count = (marks: string[], m: string) => marks.filter((x) => x === m).length;
+
+/** `text` against a code text: its required placeholders exactly, the optional ones at most as often, nothing else. */
+export function marksFit(text: string, reference: string): boolean {
+  const have = placeholderMarks(text);
+  const ref = placeholderMarks(reference);
+  const required = (marks: string[]) => marks.filter((m) => !OPTIONAL_MARKS.has(m)).join();
+  if (required(have) !== required(ref)) return false;
+  return have.every((m) => !OPTIONAL_MARKS.has(m) || count(have, m) <= count(ref, m));
+}
+
+/**
  * zod object for a schema's columns. Unknown keys are dropped; every column must be present, except the translations
  * (a localized field's non-Spanish columns): an absent one is left out of the result, so it is neither checked nor
  * written (a form that only knows some languages, like one opened before a language was added, AD-9).
@@ -180,7 +196,7 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
         case "longtext": {
           const t = cleanText(fieldMax(f), f.type === "longtext");
           const reference = ctx.reference?.[column];
-          const marked = reference === undefined ? t : t.refine((v) => v === "" || sameMarks(v, reference));
+          const marked = reference === undefined ? t : t.refine((v) => v === "" || marksFit(v, reference));
           shape[column] = required ? marked.pipe(z.string().min(1)) : marked;
           break;
         }

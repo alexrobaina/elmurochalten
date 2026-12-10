@@ -4,6 +4,7 @@
 import { useCallback } from "react";
 import { translateAction, type TranslateActionError, type TranslateKind } from "@/app/(panel)/panel/translate-actions";
 import type { Values } from "@/features/content/schema";
+import type { Locale } from "@/lib/i18n";
 import type { TranslateOutcome } from "./EntityForm";
 import { usePanel } from "./PanelClient";
 import { ERROR_BANNER, SESSION_BANNER } from "./texts";
@@ -30,12 +31,12 @@ export function translateErrorText(error: TranslateActionError): string {
 }
 
 /** The form's `onTranslate` for an entity kind (`section`, `dish`, `text:<key>`). */
-export function useTranslate(): (kind: TranslateKind) => (values: Values) => Promise<TranslateOutcome> {
+export function useTranslate(): (kind: TranslateKind) => (values: Values, locales: readonly Locale[]) => Promise<TranslateOutcome> {
   const { showBanner } = usePanel();
   return useCallback(
-    (kind: TranslateKind) => async (values: Values) => {
+    (kind: TranslateKind) => async (values: Values, locales: readonly Locale[]) => {
       try {
-        const r = await translateAction(kind, values);
+        const r = await translateAction(kind, values, locales);
         if (r.ok) return { ok: true, data: r.data.values, skipped: r.data.skipped };
         if (r.error === "session_expired") showBanner({ type: "session", text: SESSION_BANNER });
         else if (r.error === "service_unavailable") showBanner({ type: "error", text: ERROR_BANNER });

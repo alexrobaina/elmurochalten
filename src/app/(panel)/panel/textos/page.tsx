@@ -13,6 +13,9 @@ import { requireSession } from "@/lib/panel/session";
 import { loadTextsEditor } from "@/lib/panel/texts";
 import { noticesOf } from "@/lib/panel/view";
 
+
+// "Traducir lo que falta" runs as a server action of this page: up to 30 s per attempt and one retry with seven languages.
+export const maxDuration = 90;
 export const metadata: Metadata = { title: "Textos" };
 
 export default function Page() {

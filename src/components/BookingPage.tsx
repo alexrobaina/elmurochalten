@@ -12,7 +12,7 @@ import { viewBooking, type BookingView } from "@/features/bookings/service";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
 import { cancel } from "@/app/actions";
 import { getRepos, getBookingDeps } from "@/lib/container";
-import { formatDate } from "@/lib/dates";
+import { weekdayDate } from "@/lib/dates";
 import { INTL_LOCALE, HOME_PATH, type Locale } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import { CancelBooking } from "./CancelBooking";
@@ -104,7 +104,7 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
     );
   }
 
-  const day = formatDate(r.date, INTL_LOCALE[locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  const day = weekdayDate(r.date, INTL_LOCALE[locale]);
   const partySize = `${r.partySize} ${t(r.partySize === 1 ? "w.p1" : "w.pn")}`;
   const photo = tablePhotoUrl(view.photo);
   const wa = bookingReplyWhatsappLink(config.whatsapp, r);

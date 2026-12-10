@@ -9,7 +9,8 @@ import { log } from "@/lib/log";
 import type { TextCells, TextsWriter } from "./port";
 import { textSchema, textValues } from "./service";
 
-export const TEXT_EDIT_ERRORS = ["invalid_data", "busy_retry", "service_unavailable"] as const;
+/** `sheet_missing`: a text in a newer language whose Textos column doesn't exist yet (needs the migration, AD-9). */
+export const TEXT_EDIT_ERRORS = ["invalid_data", "busy_retry", "service_unavailable", "sheet_missing"] as const;
 export type TextEditError = (typeof TEXT_EDIT_ERRORS)[number];
 export type TextEditResult<T> = { ok: true; data: T } | { ok: false; error: TextEditError; detail?: { fields?: string[] } };
 

@@ -88,6 +88,16 @@ describe("texts writer (Sheets)", () => {
     expect(client.writeCells).toHaveBeenCalledWith("Textos", [{ a1: "A4", value: "New" }]);
   });
 
+  it("a Textos tab without the newer locales' columns: empty cells skipped, a German text is sheet_missing (never dropped)", async () => {
+    await readUnderLock();
+    expect(await textsWriter.upsertRows([{ key: "r.t", cells: { texto_es: "Tu mesa", texto_de: "", texto_he: "" } }])).toEqual({ ok: true, data: null });
+    expect(client.addAndChange).toHaveBeenCalledWith("Textos", [["", "r.t", "Tu mesa", ""]], []);
+    client.addAndChange.mockClear();
+    expect(await textsWriter.upsertRows([{ key: "r.t", cells: { texto_es: "Tu mesa", texto_de: "Ihr Tisch" } }])).toEqual({ ok: false, error: "sheet_missing" });
+    expect(client.addAndChange).not.toHaveBeenCalled();
+    expect(client.writeCells).not.toHaveBeenCalled();
+  });
+
   it("write fails: service_unavailable", async () => {
     await readUnderLock();
     client.rereadCells.mockResolvedValue(["h.lede"]);

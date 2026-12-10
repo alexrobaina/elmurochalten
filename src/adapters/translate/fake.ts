@@ -1,5 +1,5 @@
 // Development translator (DATA_SOURCE=local with ANTHROPIC_API_KEY=local-fake, on a development machine only): it
-// prefixes "EN · " / "FR · " to the Spanish text without calling any API, to try the panel's "Traducir lo que falta".
+// prefixes each target language's code ("EN · ", "DE · ", "HE · "…) to the Spanish text without calling any API, to try the panel's "Traducir lo que falta".
 import type { TranslationRequest, TranslationResult, Translator } from "@/features/translate/port";
 
 export const FAKE_KEY = "local-fake";

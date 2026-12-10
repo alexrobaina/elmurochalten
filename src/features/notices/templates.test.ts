@@ -44,7 +44,12 @@ describe("mail templates (AD-6)", () => {
       }
     }
     const de = template("confirmacion", { ...data, locale: "de", partySize: 2 });
-    expect(de.text).toContain("Wir erwarten Sie am Freitag 27. November um 19:00 Uhr");
+    expect(de.text).toContain("Wir erwarten Sie am Freitag, 27. November um 19:00 Uhr. Tisch für 2 Personen.");
+    expect(de.subject).toBe("Ihr Tisch im El Muro: Freitag, 27. November, 19:00 Uhr");
+    expect(template("confirmacion", { ...data, locale: "pt", partySize: 2 }).text).toContain("Esperamos você na sexta-feira, 27 de novembro, às 19:00. Mesa para 2 pessoas.");
+    expect(template("modificacion", { ...data, locale: "pt", date: "2026-11-28" }).text).toContain("agora esperamos você no sábado, 28 de novembro, às 19:00.");
+    // Spanish keeps its form, without Intl's comma.
+    expect(template("confirmacion", data).text).toContain("viernes 27 de noviembre a las 19:00");
     expect(de.html).toContain('<html lang="de" dir="ltr">');
     expect(template("confirmacion", { ...data, locale: "he" }).html).toContain('<html lang="he" dir="rtl">');
     expect(template("confirmacion", { ...data, locale: "pt" }).html).toContain('<html lang="pt-BR"');

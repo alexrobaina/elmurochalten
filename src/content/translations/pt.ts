@@ -3,7 +3,7 @@ import type { Dictionary } from "../dictionaries";
 
 export const pt: Dictionary = {
   "meta.title": "El Muro · Bistrô gourmet em El Chaltén | Cozinha de montanha",
-  "meta.description": "Goulash de cordeiro, locro e cordeiro patagônico em um salão de madeira de frente para a cordilheira. Av. San Martín 948, El Chaltén. Cardápio em {idiomas} e reservas online.",
+  "meta.description": "Goulash de cordeiro, locro e cordeiro patagônico em um salão de madeira de frente para a cordilheira. Av. San Martín 948, El Chaltén. Cardápio no seu idioma e reservas online.",
   "meta.ogAlt": "O salão do El Muro, em El Chaltén",
   "meta.cuisine": "Cozinha de montanha patagônica",
   "skip": "Pular para o conteúdo",
@@ -75,6 +75,9 @@ export const pt: Dictionary = {
   "p.d5": "Uma taça de tinto na mesa e a montanha desfocada ao fundo. Vertical.",
   "fa.1": "temporadas cozinhando em El Chaltén",
   "fa.2": "idiomas no cardápio: {idiomas}",
+  "fa.2.one": "idioma no cardápio: {idiomas}",
+  "fa.2.few": "idiomas no cardápio: {idiomas}",
+  "fa.2.many": "idiomas no cardápio: {idiomas}",
   "fa.3": "abrimos todos os dias, até as 22h30",
   "mo.aria": "El Chaltén",
   "mo.k": "Onde estamos",
@@ -156,7 +159,7 @@ export const pt: Dictionary = {
   "w.abreMapa": "(abre em um mapa)",
   "t.okHoy": "Esperamos você *hoje à noite*",
   "t.okManana": "Esperamos você *amanhã*",
-  "t.okDia": "Esperamos você *{dia}*",
+  "t.okDia": "Até *{dia}*",
   "t.tolerancia": "Guardamos sua mesa por {tolerancia_min} minutos. Se for se atrasar, fale com a gente no WhatsApp.",
   "t.compartida": "É uma mesa compartilhada: você vai dividi-la com outras pessoas.",
   "t.calendario": "Adicionar à agenda",

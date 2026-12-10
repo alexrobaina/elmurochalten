@@ -13,7 +13,7 @@ import { EntityForm, type PendingPhoto, type TranslateOutcome } from "./EntityFo
 import { andList, LOCALE_TAG } from "./locale-names";
 import { usePanel } from "./PanelClient";
 import { Sheet } from "./Sheet";
-import { ERROR_BANNER } from "./texts";
+import { ERROR_BANNER, LOCALE_NOT_MIGRATED } from "./texts";
 import { useTranslate } from "./translate";
 
 type Target = {
@@ -52,6 +52,8 @@ export function menuErrorText(error: MenuActionError, kind: MenuKind, fields: st
     }
     case "not_found":
       return kind === "dish" ? "Ese plato ya no está en la planilla: alguien lo borró. Cerrá y volvé a abrir la carta." : "Esa sección ya no está en la planilla. Cerrá y volvé a abrir la carta.";
+    case "sheet_missing":
+      return LOCALE_NOT_MIGRATED;
     case "section_not_empty":
       return "Esta sección tiene platos: primero pasalos a otra sección o borralos.";
     case "no_access":
@@ -299,7 +301,7 @@ function MenuSheet(p: {
   onMove: (d: "up" | "down") => void;
   onDelete: (name: string) => void;
   onPhotoError: (text: string) => void;
-  onTranslate?: (values: Values) => Promise<TranslateOutcome>;
+  onTranslate?: (values: Values, locales: readonly Locale[]) => Promise<TranslateOutcome>;
 }) {
   const { target: t } = p;
   const isNew = t.id === null;

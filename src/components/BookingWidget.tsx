@@ -17,7 +17,7 @@ import {
   type AvailabilityByPartySize,
 } from "@/features/bookings/contract";
 import { emphasis } from "@/lib/emphasis";
-import { chaltenDate, formatDate, instant, addDays } from "@/lib/dates";
+import { chaltenDate, formatDate, instant, addDays, weekdayDate } from "@/lib/dates";
 import type { Locale } from "@/lib/i18n";
 
 type WidgetKey = Extract<TextKey, `w.${string}` | `e.${string}` | `t.${string}` | `wa.${string}`>;
@@ -83,7 +83,7 @@ function Form({ locale, intlLocale, availability, config, whatsapp, map, address
   const refForm = useRef<HTMLFormElement>(null);
 
   const fmt = (f: string, o: Intl.DateTimeFormatOptions) => formatDate(f, intlLocale, o).replace(".", "");
-  const long = (f: string) => fmt(f, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  const long = (f: string) => weekdayDate(f, intlLocale);
   const partySizeText = (n: number) => `${n} ${n === 1 ? t["w.p1"] : t["w.pn"]}`;
 
   // The server's availability; if the action came back with one read under the lock, that one wins.
@@ -620,7 +620,7 @@ type PropsTicket = {
 
 /** The ticket says the same as the confirmation mail (AD-6). Never the table number. */
 function Ticket({ booking: r, t, intlLocale, whatsapp, map, address, titleRef, anotherBooking }: PropsTicket) {
-  const long = formatDate(r.date, intlLocale, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  const long = weekdayDate(r.date, intlLocale);
   const today = chaltenDate(new Date());
   const title = r.date === today ? t["t.okHoy"] : r.date === addDays(today, 1) ? t["t.okManana"] : fill(t["t.okDia"], { dia: long });
   const partySize = `${r.partySize} ${r.partySize === 1 ? t["w.p1"] : t["w.pn"]}`;

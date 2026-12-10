@@ -3,7 +3,7 @@ import type { Dictionary } from "../dictionaries";
 
 export const he: Dictionary = {
   "meta.title": "El Muro · ביסטרו הררי ב-El Chaltén | מטבח הרים פטגוני",
-  "meta.description": "גולאש טלה, לוקרו וטלה פטגוני באולם עץ הצופה אל הרי האנדים. Av. San Martín 948, El Chaltén. הזמנת שולחן אונליין ותפריט בשפות: {idiomas}.",
+  "meta.description": "גולאש טלה, לוקרו וטלה פטגוני באולם עץ הצופה אל הרי האנדים. Av. San Martín 948, El Chaltén. תפריט בשפה שלכם והזמנת שולחן אונליין.",
   "meta.ogAlt": "האולם של El Muro ב-El Chaltén",
   "meta.cuisine": "מטבח הרים פטגוני",
   "skip": "דילוג לתוכן",
@@ -75,6 +75,9 @@ export const he: Dictionary = {
   "p.d5": "כוס יין אדום על השולחן וההר מטושטש ברקע. אנכית.",
   "fa.1": "עונות של בישול ב-El Chaltén",
   "fa.2": "שפות בתפריט: {idiomas}",
+  "fa.2.one": "שפה בתפריט: {idiomas}",
+  "fa.2.few": "שפות בתפריט: {idiomas}",
+  "fa.2.many": "שפות בתפריט: {idiomas}",
   "fa.3": "פתוחים כל יום, עד 22:30",
   "mo.aria": "El Chaltén",
   "mo.k": "איפה אנחנו",

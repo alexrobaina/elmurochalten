@@ -5,7 +5,7 @@ import type { Config } from "@/features/config/types";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
 import type { Booking } from "@/features/bookings/types";
 import { localize } from "@/content/dictionaries";
-import { formatDate } from "@/lib/dates";
+import { weekdayDate } from "@/lib/dates";
 import { INTL_LOCALE } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import { fail, type Result } from "@/lib/result";
@@ -27,7 +27,7 @@ export type NoticeDeps = {
 
 /** WhatsApp message from the customer to El Muro about their booking (mail, ticket and booking page). */
 export function bookingReplyWhatsappLink(number: string, r: Pick<Booking, "date" | "time" | "name" | "locale">): string {
-  const day = formatDate(r.date, INTL_LOCALE[r.locale], { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  const day = weekdayDate(r.date, INTL_LOCALE[r.locale]);
   return linkWhatsapp(number, localize(r.locale, "wa.tengo", { dia: day, hora: r.time, nombre: r.name }));
 }
 

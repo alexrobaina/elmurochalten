@@ -21,7 +21,8 @@ npm run dev                  # http://localhost:3000
 | `npm run start` | serves the build |
 | `npm run lint` / `npm run typecheck` / `npm test` | ESLint, TypeScript and Vitest |
 | `npm run images` | photos in `fotos/` → AVIF + WebP in `public/img` and `src/content/images.generated.json` |
-| `npm run weight` | home page weight check (2 MB cap, AD-17); run after the build |
+| `npm run weight` | home page weight check (2 MB cap, AD-17) of the homes enabled in the last build; run after the build |
+| `npm run weight:all` | builds with the sample data and the eight languages on, then measures every home (rebuild before deploying) |
 | `npm run sheet-template` | spreadsheet template (see `docs/spreadsheet.md`) |
 
 ## Structure

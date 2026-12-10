@@ -2,7 +2,7 @@ import type { TextKey, T } from "@/content/dictionaries";
 import type { ImageKey } from "@/content/images";
 import { seasons } from "@/content/site";
 import { emphasis } from "@/lib/emphasis";
-import { languageList, type Locale } from "@/lib/i18n";
+import { INTL_LOCALE, languageList, type Locale } from "@/lib/i18n";
 import { Carousel } from "./Carousel";
 import { Photo, PhotoMark } from "./Photo";
 
@@ -16,6 +16,12 @@ const POSTCARDS: { n: 1 | 2 | 3 | 4 | 5; shape: "h" | "v"; photo?: ImageKey; ton
   { n: 4, shape: "h", tone: "pink" },
   { n: 5, shape: "v", tone: "peach" },
 ];
+
+/** The text under the count of languages, agreeing with it ("1 idioma", "3 idiomas"; Russian 1 / 2–4 / 5+). */
+export function factKey(n: number, locale: Locale): TextKey {
+  const category = new Intl.PluralRules(INTL_LOCALE[locale]).select(n);
+  return category === "one" || category === "few" || category === "many" ? `fa.2.${category}` : "fa.2";
+}
 
 /** `languages`: the site's enabled languages (AD-9): the count and names in the facts. */
 export function Place({ locale, t, languages }: { locale: Locale; t: T; languages: readonly Locale[] }) {
@@ -52,7 +58,7 @@ export function Place({ locale, t, languages }: { locale: Locale; t: T; language
         </div>
         <div className="fact">
           <b>{languages.length}</b>
-          <p>{t("fa.2", { idiomas: languageList(languages, locale) })}</p>
+          <p>{t(factKey(languages.length, locale), { idiomas: languageList(languages, locale) })}</p>
         </div>
         <div className="fact">
           <b>12:00</b>

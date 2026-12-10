@@ -8,6 +8,8 @@ import { formatDate, addDays } from "@/lib/dates";
 export { LOCALE_NAME, LOCALE_OPTION, LOCALE_TAG } from "./locale-names";
 
 export const ERROR_BANNER = "No pudimos guardar. Probá de nuevo.";
+/** A text in a newer language whose spreadsheet column doesn't exist yet (`sheet_missing` on a save, AD-9). */
+export const LOCALE_NOT_MIGRATED = "Falta migrar la planilla para ese idioma: avisale a Lenga.";
 export const SESSION_BANNER = "Se cerró la sesión. Entrá de nuevo: el último cambio no se guardó.";
 export const DAY_CLOSED = "Ese día está cerrado a esa hora. Abrilo en Semana para cargar la reserva.";
 

@@ -3,7 +3,7 @@ import type { Dictionary } from "../dictionaries";
 
 export const ru: Dictionary = {
   "meta.title": "El Muro · Ресторан в El Chaltén | Горная кухня Патагонии",
-  "meta.description": "Гуляш из ягнёнка, локро и патагонский ягнёнок в деревянном зале с видом на Анды. Av. San Martín 948, El Chaltén. Меню на языках: {idiomas}. Онлайн-бронирование столиков.",
+  "meta.description": "Гуляш из ягнёнка, локро и патагонский ягнёнок в деревянном зале с видом на Анды. Av. San Martín 948, El Chaltén. Меню на вашем языке и онлайн-бронирование столиков.",
   "meta.ogAlt": "Зал ресторана El Muro в El Chaltén",
   "meta.cuisine": "Патагонская горная кухня",
   "skip": "Перейти к содержанию",
@@ -75,6 +75,9 @@ export const ru: Dictionary = {
   "p.d5": "Бокал красного вина на столе, позади — размытая гора. Вертикальное.",
   "fa.1": "сезонов у плиты в El Chaltén",
   "fa.2": "языки в меню: {idiomas}",
+  "fa.2.one": "язык в меню: {idiomas}",
+  "fa.2.few": "языка в меню: {idiomas}",
+  "fa.2.many": "языков в меню: {idiomas}",
   "fa.3": "открываемся каждый день, работаем до 22:30",
   "mo.aria": "El Chaltén",
   "mo.k": "Где мы",

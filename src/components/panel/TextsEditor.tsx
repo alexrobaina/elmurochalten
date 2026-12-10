@@ -5,7 +5,7 @@
 // tab under the `textos` lock and the site shows it in its enabled locales on the next load.
 import { useRef, useState } from "react";
 import { saveTextAction, type TextsActionError } from "@/app/(panel)/panel/textos/actions";
-import { placeholderMarks, type Values } from "@/features/content/schema";
+import { OPTIONAL_MARKS, placeholderMarks, type Values } from "@/features/content/schema";
 import { staleLocales, takesItalics, textColumn, textErrorText, textSchema } from "@/features/texts/schema";
 import type { EditorText, EditorTextGroup } from "@/lib/panel/texts";
 import { LOCALES, type Locale } from "@/lib/i18n";
@@ -13,7 +13,7 @@ import { EntityForm } from "./EntityForm";
 import { usePanel } from "./PanelClient";
 import { Sheet } from "./Sheet";
 import { andList, LOCALE_TAG } from "./locale-names";
-import { ERROR_BANNER, LOCALE_NAME } from "./texts";
+import { ERROR_BANNER, LOCALE_NAME, LOCALE_NOT_MIGRATED } from "./texts";
 import { useTranslate } from "./translate";
 
 type Target = { key: string; group: string; backTo: string; base: Values; nonce: number };
@@ -45,6 +45,8 @@ function errorSummary(error: TextsActionError, fields: string[] = []): string {
       return "Tu mail no tiene acceso a los textos de la web.";
     case "busy_retry":
       return "Alguien está guardando un texto al mismo tiempo. Probá de nuevo en unos segundos.";
+    case "sheet_missing":
+      return LOCALE_NOT_MIGRATED;
     default:
       return ERROR_BANNER;
   }
@@ -53,9 +55,12 @@ function errorSummary(error: TextsActionError, fields: string[] = []): string {
 /** Hint above the fields: what empty means, the placeholders to keep and the italics. */
 function hintOf(t: EditorText): string {
   const code = t.code[textColumn("es")];
-  const marks = [...new Set(placeholderMarks(code))];
+  const all = [...new Set(placeholderMarks(code))];
+  const marks = all.filter((m) => !OPTIONAL_MARKS.has(m));
+  const optional = all.filter((m) => OPTIONAL_MARKS.has(m));
   const parts = ["Si lo dejás vacío, la web muestra el texto original (el que ves en gris)."];
   if (marks.length) parts.push(`Dejá ${andList(marks)} tal cual: ahí la web pone ${andList(marks.map((m) => MARK_MEANING[m] ?? "un dato"))}.`);
+  if (optional.length) parts.push(`${andList(optional)} es opcional: ahí la web pone ${andList(optional.map((m) => MARK_MEANING[m] ?? "un dato"))}.`);
   if (takesItalics(code)) parts.push("Lo que va entre asteriscos sale en cursiva: *así*.");
   return parts.join(" ");
 }

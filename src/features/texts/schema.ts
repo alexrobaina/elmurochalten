@@ -2,7 +2,7 @@
 // field whose columns are the Textos columns, plus the rules a text must follow to be shown (the server rejects what
 // breaks them and the site drops it from the Textos tab). Plain data, no dictionary import: client components use it.
 import type { EditableText } from "@/content/editable-texts";
-import { columnOf, placeholderMarks, type EntitySchema, type Values } from "@/features/content/schema";
+import { columnOf, marksFit, OPTIONAL_MARKS, placeholderMarks, type EntitySchema, type Values } from "@/features/content/schema";
 import { DEFAULT_ENABLED, LOCALES, type Locale } from "@/lib/i18n";
 
 /** Longest text the panel accepts (and the site applies) when the key sets no tighter `max`. */
@@ -59,13 +59,16 @@ const andList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${
  */
 export function textRuleError(value: string, code: string, max = TEXT_MAX): string | null {
   if (value.length > max) return `Hasta ${max} letras.`;
-  const need = placeholderMarks(code);
+  const allowed = placeholderMarks(code);
+  // The OPTIONAL_MARKS ({idiomas}) may be left out; the rest are required.
+  const need = allowed.filter((m) => !OPTIONAL_MARKS.has(m));
   const have = placeholderMarks(value);
   const missing = need.filter((m) => !have.includes(m));
-  const extra = have.filter((m) => !need.includes(m));
+  const extra = have.filter((m) => !allowed.includes(m));
   if (missing.length) return `Tiene que incluir ${andList(missing)}.`;
-  if (extra.length) return need.length ? `Sacá ${andList(extra)}: solo puede llevar ${andList(need)}.` : `Sacá ${andList(extra)}: este texto no lleva llaves.`;
-  if (have.length !== need.length) return `Tiene que incluir ${andList(need)} una sola vez.`;
+  if (extra.length) return allowed.length ? `Sacá ${andList(extra)}: solo puede llevar ${andList([...new Set(allowed)])}.` : `Sacá ${andList(extra)}: este texto no lleva llaves.`;
+  if (have.filter((m) => !OPTIONAL_MARKS.has(m)).length !== need.length) return `Tiene que incluir ${andList(need)} una sola vez.`;
+  if (!marksFit(value, code)) return `Poné ${andList([...new Set(have.filter((m) => OPTIONAL_MARKS.has(m)))])} una sola vez.`;
   const stars = value.split("*").length - 1;
   if (stars && !takesItalics(code)) return "Este texto no lleva cursiva: sacá los asteriscos.";
   if (stars % 2) return "Falta cerrar la cursiva: los asteriscos van de a pares.";

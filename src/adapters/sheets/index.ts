@@ -1,7 +1,7 @@
 // Google Sheets adapter: implements the menu, menu writer, texts, texts writer, settings writer, config, schedules and
 // bookings ports.
 import type { MenuKind, MenuRepo, MenuWriter } from "@/features/menu/port";
-import type { TextRow, TextsReadError, TextsRepo, TextsWriter } from "@/features/texts/port";
+import type { TextCells, TextRow, TextsReadError, TextsRepo, TextsWriter } from "@/features/texts/port";
 import type { ScheduleKey, SettingsCells, SettingsWriter, StillTime } from "@/features/settings/port";
 import type { ConfigRepo } from "@/features/config/port";
 import type { SchedulesRepo, BookingsRepo } from "@/features/bookings/port";
@@ -29,7 +29,7 @@ import {
   type SheetValues,
 } from "./parsers";
 import { withFallback } from "./fallback";
-import { column, missingColumns, missingTextColumns, nextFreeRow, rowOfId, orderRow } from "./rows";
+import { column, fitCells, missingColumns, missingTextColumns, nextFreeRow, rowOfId, orderRow } from "./rows";
 
 const sheets = () => withFallback<PublicSheets>(readPublicSheets, "public-sheets");
 const bookingSheets = () => withFallback<BookingSheets>(readBookingSheets, "booking-sheets");
@@ -105,11 +105,13 @@ export const menuWriter: MenuWriter = {
     try {
       const values = await menuValuesOf(sheet);
       const header = values[0] ?? [];
-      const target = columnsFor(sheet, header, cells);
+      const fit = fitCells(header, cells);
+      if (!fit.ok) return fail("sheet_missing" as const);
+      const target = columnsFor(sheet, header, fit.cells);
       const row = nextFreeRow(values);
       if (row > values.length) {
         // No empty template rows left: appended at the end.
-        await addRow(sheet, orderRow(header, menuCellsToSheet(cells)));
+        await addRow(sheet, orderRow(header, menuCellsToSheet(fit.cells)));
         return ok(null);
       }
       // An empty template row (only checkboxes): its `id` is re-read first so nobody's row is overwritten (AD-14).
@@ -132,7 +134,9 @@ export const menuWriter: MenuWriter = {
     try {
       const values = await menuValuesOf(sheet);
       const header = values[0] ?? [];
-      const targets = changes.map((c) => columnsFor(sheet, header, c.cells));
+      const fits = changes.map((c) => fitCells(header, c.cells));
+      if (fits.some((f) => !f.ok)) return fail("sheet_missing" as const);
+      const targets = fits.map((f) => columnsFor(sheet, header, f.ok ? f.cells : {}));
       const rows = await confirmedRows(sheet, values, changes.map((c) => c.id));
       if (!rows) return fail("not_found" as const);
       await writeCells(
@@ -217,6 +221,10 @@ export const textsWriter: TextsWriter = {
       const values = lastTexts ?? (await batchGet(["Textos"] as const)).Textos;
       const header = values[0] ?? [];
       if (missingTextColumns(header).length) return unavailable;
+      // A newer locale's column the tab doesn't have yet (not migrated): empty cells are skipped, a text can't be stored.
+      const fits = changes.map((c) => fitCells(header, c.cells));
+      if (fits.some((f) => !f.ok)) return fail("sheet_missing" as const);
+      changes = changes.map((c, i) => ({ ...c, cells: (fits[i] as { cells: TextCells }).cells }));
       const keyCol = column(header, "clave");
       const keyLetter = letter(keyCol + 1);
       // Rows by `clave`, confirmed by re-reading those cells (AD-14); if someone moved rows, the column is read again.

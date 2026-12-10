@@ -3,7 +3,7 @@ import type { Dictionary } from "../dictionaries";
 
 export const zh: Dictionary = {
   "meta.title": "El Muro · El Chaltén 山间美食小馆｜巴塔哥尼亚山野料理",
-  "meta.description": "古拉什炖羊肉、locro 和巴塔哥尼亚烤羊肉，尽在一间面朝安第斯山脉的木屋餐厅。地址：El Chaltén，Av. San Martín 948。提供{idiomas}菜单，可在线预订。",
+  "meta.description": "古拉什炖羊肉、locro 和巴塔哥尼亚烤羊肉，尽在一间面朝安第斯山脉的木屋餐厅。地址：El Chaltén，Av. San Martín 948。提供多语言菜单，可在线预订。",
   "meta.ogAlt": "El Muro 的餐厅内景，位于 El Chaltén",
   "meta.cuisine": "巴塔哥尼亚山野料理",
   "skip": "跳到正文",
@@ -75,6 +75,9 @@ export const zh: Dictionary = {
   "p.d5": "桌上一杯红葡萄酒，背景是虚化的山峰。竖构图。",
   "fa.1": "个营业季，在 El Chaltén 为您掌勺",
   "fa.2": "种语言的菜单：{idiomas}",
+  "fa.2.one": "种语言的菜单：{idiomas}",
+  "fa.2.few": "种语言的菜单：{idiomas}",
+  "fa.2.many": "种语言的菜单：{idiomas}",
   "fa.3": "每天开门，营业至晚上 22:30",
   "mo.aria": "El Chaltén",
   "mo.k": "我们的位置",
