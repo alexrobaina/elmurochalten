@@ -32,7 +32,7 @@ import { EntityForm } from "./EntityForm";
 import { usePanel } from "./PanelClient";
 import { Sheet } from "./Sheet";
 import { andList, fieldErrors, settingsErrorText } from "./settings-texts";
-import { ERROR_BANNER, SESSION_BANNER } from "./texts";
+import { ERROR_BANNER, LOCALE_OPTION, SESSION_BANNER } from "./texts";
 
 /** The new time's form: the day comes from the sheet that's open. */
 const SCHEDULE_TIME_SCHEMA: EntitySchema = { ...SCHEDULE_SCHEMA, fields: SCHEDULE_SCHEMA.fields.filter((f) => f.name !== "dia_semana") };
@@ -239,6 +239,8 @@ export function SettingsEditor({ data }: { data: SettingsData }) {
       }
       case "hours":
         return String(c.horario_atencion_es || "Sin cargar.");
+      case "languages":
+        return `${andList(data.locales.map((l) => LOCALE_OPTION[l]))}.`;
       default:
         return c.plato_destacado ? dishLabel(String(c.plato_destacado)) : "Ninguno.";
     }
@@ -301,13 +303,14 @@ export function SettingsEditor({ data }: { data: SettingsData }) {
           schema={g.schema}
           initial={t.base}
           options={{ dishes: data.options.dishes }}
+          locales={data.locales}
           photoUpload={false}
           invalid={invalid}
           errorTexts={errorTexts}
           message={message}
           sending={sending === "save"}
           submitLabel="Guardar"
-          emptyHelp={g.id === "hours" ? "Si dejás inglés o francés vacíos, la web muestra el horario en español." : undefined}
+          emptyHelp={g.id === "hours" ? "Si dejás un idioma vacío, la web muestra el horario en español." : undefined}
           warnings={(v) => configWarnings(v, { largest: data.largest, hiddenDishes: data.hiddenDishes })}
           onSubmit={(v) => sending === null && void saveConfig(t, v)}
           onPhotoError={(text) => notify({ text })}

@@ -10,7 +10,7 @@ import type { TextRow } from "@/features/texts/port";
 import { TABLE_RULES } from "@/features/settings/schemas";
 import { CLOSURE_STATUSES, BOOKING_STATUSES, SOURCES, type Closure, type Table, type RowProblem, type Booking } from "@/features/bookings/types";
 import { isDate, isTime, fractionToTime } from "@/lib/dates";
-import { LOCALES } from "@/lib/i18n";
+import { LOCALES, type LocalizedText, type OtherLocale } from "@/lib/i18n";
 import { log } from "@/lib/log";
 
 export type Cell = string | number | boolean | null | undefined;
@@ -19,7 +19,8 @@ export type Problem = RowProblem;
 export type SheetRead<T> = { rows: T[]; problems: Problem[] };
 
 export const SHEETS = {
-  Secciones: ["id", "orden", "nombre_es", "nombre_en", "nombre_fr", "visible"],
+  // One text column per locale (AD-9): `_es` required, the rest optional (empty = the Spanish text).
+  Secciones: ["id", "orden", "nombre_es", "nombre_en", "nombre_fr", "nombre_de", "nombre_pt", "nombre_zh", "nombre_ru", "nombre_he", "visible"],
   Carta: [
     "id",
     "seccion_id",
@@ -27,9 +28,19 @@ export const SHEETS = {
     "nombre_es",
     "nombre_en",
     "nombre_fr",
+    "nombre_de",
+    "nombre_pt",
+    "nombre_zh",
+    "nombre_ru",
+    "nombre_he",
     "descripcion_es",
     "descripcion_en",
     "descripcion_fr",
+    "descripcion_de",
+    "descripcion_pt",
+    "descripcion_zh",
+    "descripcion_ru",
+    "descripcion_he",
     "precio",
     "foto",
     "veggie",
@@ -62,13 +73,25 @@ export const SHEETS = {
   ],
   Bloqueos: ["id", "desde", "hasta", "hora_desde", "hora_hasta", "motivo", "estado", "creado_por", "creado_en"],
   // Site texts edited from the panel (AD-21, part 2): one row per dictionary key, empty = the code text.
-  Textos: ["clave", "texto_es", "texto_en", "texto_fr"],
+  Textos: ["clave", "texto_es", "texto_en", "texto_fr", "texto_de", "texto_pt", "texto_zh", "texto_ru", "texto_he"],
 } as const;
 
 export type SheetName = keyof typeof SHEETS;
 
+const OTHER_LOCALES = LOCALES.filter((l): l is OtherLocale => l !== "es");
+/** The columns of the locales added on 09/12/2026 (de, pt, zh, ru, he): a sheet without them still works in es/en/fr. */
+const LOCALES_ADDED = ["de", "pt", "zh", "ru", "he"] as const satisfies readonly OtherLocale[];
+const addedColumns = (...bases: string[]) => bases.flatMap((b) => LOCALES_ADDED.map((l) => `${b}_${l}`));
+
 /** Columns that may be missing: translations, descriptions, photo and checkboxes (they take their default value). */
-const OPTIONAL_COLUMNS = new Set<string>(["nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "foto", "veggie", "visible", "activo"]);
+const OPTIONAL_COLUMNS = new Set<string>([
+  ...["nombre", "descripcion"].flatMap((b) => OTHER_LOCALES.map((l) => `${b}_${l}`)),
+  "descripcion_es",
+  "foto",
+  "veggie",
+  "visible",
+  "activo",
+]);
 
 /**
  * New Reservas columns (table bookings spec). An old sheet missing only these is still read,
@@ -76,7 +99,14 @@ const OPTIONAL_COLUMNS = new Set<string>(["nombre_en", "nombre_fr", "descripcion
  */
 export const NEW_COLUMNS: Partial<Record<SheetName, readonly string[]>> = {
   Reservas: ["mesa_id", "compartida", "forzada", "llego_en", "liberada_en"],
+  // The five locales added on 09/12/2026 (AD-9): without them, those languages show the Spanish text.
+  Secciones: addedColumns("nombre"),
+  Carta: addedColumns("nombre", "descripcion"),
+  Textos: addedColumns("texto"),
 };
+
+/** Textos columns without which the tab counts as not migrated (the site keeps the code texts). */
+export const TEXTS_REQUIRED_COLUMNS = SHEETS.Textos.filter((c) => !(NEW_COLUMNS.Textos ?? []).includes(c));
 
 const isEmpty = (v: unknown) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
 
@@ -117,13 +147,23 @@ const time = z.preprocess((v) => {
 export const stripQuote = (s: string) => s.replace(/^'(?=[=+\-@])/, "");
 const stripQuoteOptional = (s: string | undefined) => (s === undefined ? s : stripQuote(s));
 
+/** `nombre_en`, `nombre_fr`… (every locale but Spanish): optional texts. */
+const otherTexts = (base: string) => Object.fromEntries(OTHER_LOCALES.map((l) => [`${base}_${l}`, optionalText])) as Record<string, typeof optionalText>;
+
+/** A localized spreadsheet text from its `_<locale>` columns. Free text: the ' of safeCell is undone (AD-13). */
+function localizedOf(data: Record<string, unknown>, base: string, es: string): LocalizedText {
+  const text: LocalizedText = { es: stripQuote(es) };
+  for (const l of OTHER_LOCALES) text[l] = stripQuoteOptional(data[`${base}_${l}`] as string | undefined);
+  return text;
+}
+
 const sectionSchema = z
-  .object({ id: slug, orden: integer, nombre_es: requiredText, nombre_en: optionalText, nombre_fr: optionalText, visible: checkbox(true) })
+  .object({ id: slug, orden: integer, nombre_es: requiredText, ...otherTexts("nombre"), visible: checkbox(true) })
   .transform((s): MenuSection => ({
     id: s.id,
     order: s.orden,
     // Free text: people and the panel write it, and the panel goes through safeCell (AD-13).
-    name: { es: stripQuote(s.nombre_es), en: stripQuoteOptional(s.nombre_en), fr: stripQuoteOptional(s.nombre_fr) },
+    name: localizedOf(s, "nombre", s.nombre_es),
     visible: s.visible,
   }));
 
@@ -133,11 +173,9 @@ const dishSchema = z
     seccion_id: slug,
     orden: integer,
     nombre_es: requiredText,
-    nombre_en: optionalText,
-    nombre_fr: optionalText,
+    ...otherTexts("nombre"),
     descripcion_es: optionalText,
-    descripcion_en: optionalText,
-    descripcion_fr: optionalText,
+    ...otherTexts("descripcion"),
     precio: integer,
     foto: optionalText,
     veggie: checkbox(false),
@@ -147,10 +185,8 @@ const dishSchema = z
     id: p.id,
     sectionId: p.seccion_id,
     order: p.orden,
-    name: { es: stripQuote(p.nombre_es), en: stripQuoteOptional(p.nombre_en), fr: stripQuoteOptional(p.nombre_fr) },
-    description: p.descripcion_es
-      ? { es: stripQuote(p.descripcion_es), en: stripQuoteOptional(p.descripcion_en), fr: stripQuoteOptional(p.descripcion_fr) }
-      : undefined,
+    name: localizedOf(p, "nombre", p.nombre_es),
+    description: p.descripcion_es ? localizedOf(p, "descripcion", p.descripcion_es) : undefined,
     price: p.precio,
     photo: p.foto,
     veggie: p.veggie,
@@ -291,17 +327,16 @@ const closureSchema = z
     }),
   );
 
-/** A Textos row: the key as written and its three texts ("" = the code text). Unknown keys are dropped later (service). */
+/** A Textos row: the key as written and its texts per locale ("" = the code text). Unknown keys are dropped later (service). */
 const textSchema = z
-  .object({ clave: z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().min(1).max(64)), texto_es: optionalText, texto_en: optionalText, texto_fr: optionalText })
+  .object({ clave: z.preprocess((v) => (isEmpty(v) ? undefined : String(v).trim()), z.string().min(1).max(64)), texto_es: optionalText, ...otherTexts("texto") })
   .transform(
-    (t): TextRow => ({
-      key: t.clave,
-      // Free text: the panel writes it through safeCell (AD-13).
-      es: stripQuote(t.texto_es ?? ""),
-      en: stripQuote(t.texto_en ?? ""),
-      fr: stripQuote(t.texto_fr ?? ""),
-    }),
+    (t): TextRow =>
+      ({
+        key: t.clave,
+        // Free text: the panel writes it through safeCell (AD-13).
+        ...Object.fromEntries(LOCALES.map((l) => [l, stripQuote(String((t as Record<string, unknown>)[`texto_${l}`] ?? ""))])),
+      }) as TextRow,
   );
 
 const configSchema = z.object({

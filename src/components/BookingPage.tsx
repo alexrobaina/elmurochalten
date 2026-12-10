@@ -6,7 +6,7 @@ import { translator, type T } from "@/content/dictionaries";
 import { tablePhotoUrl } from "@/content/images";
 import { mapLink } from "@/content/site";
 import { bookingReplyWhatsappLink } from "@/features/notices/service";
-import { getConfig } from "@/features/config/service";
+import { enabledLocales, getConfig } from "@/features/config/service";
 import { DEFAULT_CONFIG } from "@/features/config/types";
 import { viewBooking, type BookingView } from "@/features/bookings/service";
 import { linkWhatsapp } from "@/features/bookings/whatsapp";
@@ -18,12 +18,15 @@ import { log } from "@/lib/log";
 import { CancelBooking } from "./CancelBooking";
 import { Arch } from "./Logo";
 
-/** The page frame: also the fallback while the booking loads. */
-export function BookingFrame({ locale, children }: { locale: Locale; children?: React.ReactNode }) {
+/**
+ * The page frame: also the fallback while the booking loads. `home`: where the logo goes, the locale's home, or `/` if
+ * the owner switched that language off (AD-9: the booking keeps its language, the site no longer has that home).
+ */
+export function BookingFrame({ locale, home = HOME_PATH[locale], children }: { locale: Locale; home?: string; children?: React.ReactNode }) {
   const t = translator(locale);
   return (
     <main className="rv">
-      <a className="brand rv-brand" href={HOME_PATH[locale]} aria-label={t("brand.aria")}>
+      <a className="brand rv-brand" href={home} aria-label={t("brand.aria")}>
         <Arch />
         <b>el Muro</b>
       </a>
@@ -35,8 +38,8 @@ export function BookingFrame({ locale, children }: { locale: Locale; children?: 
   );
 }
 
-const other = (locale: Locale, t: T) => (
-  <a className="rv-link" href={`${HOME_PATH[locale]}#reservar`}>
+const other = (home: string, t: T) => (
+  <a className="rv-link" href={`${home}#reservar`}>
     {t("rv.otra")}
   </a>
 );
@@ -61,6 +64,7 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
     log({ event: "booking_page_failed", bookingId: id, error });
   }
 
+  const home = enabledLocales(config).includes(locale) ? HOME_PATH[locale] : HOME_PATH.es;
   const texts = {
     cancel: t("t.cancelar"),
     cancelling: t("rv.cancelando"),
@@ -74,8 +78,8 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
   // Always the same component in the same place: after the POST the page is regenerated (the booking now shows
   // as cancelled) and the action state is kept to say "Cancelamos tu reserva".
   const card = (content: React.ReactNode, actions?: React.ReactNode) => (
-    <BookingFrame locale={locale}>
-      <CancelBooking action={cancel} id={id} signature={signature} texts={texts} otherHref={`${HOME_PATH[locale]}#reservar`} current={view.status === "active"} actions={actions}>
+    <BookingFrame locale={locale} home={home}>
+      <CancelBooking action={cancel} id={id} signature={signature} texts={texts} otherHref={`${home}#reservar`} current={view.status === "active"} actions={actions}>
         {content}
       </CancelBooking>
     </BookingFrame>
@@ -95,7 +99,7 @@ export async function BookingPage({ locale, id, signature }: { locale: Locale; i
     return card(
       <>
         <p className="rv-msg">{t(view.status === "cancelled" ? "rv.cancelada" : "rv.pasada")}</p>
-        <div className="rv-acc">{other(locale, t)}</div>
+        <div className="rv-acc">{other(home, t)}</div>
       </>,
     );
   }

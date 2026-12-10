@@ -3,14 +3,14 @@
 // breaks them and the site drops it from the Textos tab). Plain data, no dictionary import: client components use it.
 import type { EditableText } from "@/content/editable-texts";
 import { columnOf, placeholderMarks, type EntitySchema, type Values } from "@/features/content/schema";
-import { LOCALES, type Locale } from "@/lib/i18n";
+import { DEFAULT_ENABLED, LOCALES, type Locale } from "@/lib/i18n";
 
 /** Longest text the panel accepts (and the site applies) when the key sets no tighter `max`. */
 export const TEXT_MAX = 600;
 
 export const textMax = (t: Pick<EditableText, "max">) => Math.min(t.max ?? TEXT_MAX, TEXT_MAX);
 
-/** `texto_es`, `texto_en`, `texto_fr`. */
+/** `texto_es`, `texto_en`… one column per locale. */
 export function textSchema(t: Pick<EditableText, "label" | "long" | "max">): EntitySchema {
   return {
     name: "text",
@@ -35,17 +35,20 @@ export const takesItalics = (code: string) => code.includes("*");
 const DRAFT_BRACKETS = /\[[^\][]{1,120}\]/;
 const DRAFT_WORDS = /\b(d[eé]mo|boceto)\b/i;
 
-/** Locales whose text wasn't changed in a save that changed Spanish (the toast's "revisá inglés y francés"). */
-export function staleLocales(values: Values, base: Values): Locale[] {
+/**
+ * Locales whose text wasn't changed in a save that changed Spanish (the toast's "revisá inglés y francés"), among
+ * `locales` (the site's enabled languages, AD-9).
+ */
+export function staleLocales(values: Values, base: Values, locales: readonly Locale[] = DEFAULT_ENABLED): Locale[] {
   const changed = (l: Locale) => String(values[textColumn(l)] ?? "") !== String(base[textColumn(l)] ?? "");
   if (!changed("es") || String(values[textColumn("es")] ?? "").trim() === "") return [];
-  return LOCALES.filter((l) => l !== "es" && !changed(l));
+  return LOCALES.filter((l) => l !== "es" && locales.includes(l) && !changed(l));
 }
 
-/** Locales left on the code text while Spanish is overridden (the list's "revisá EN y FR"). */
-export function codeLocales(values: Values): Locale[] {
+/** Locales left on the code text while Spanish is overridden (the list's "revisá EN y FR"), among `locales`. */
+export function codeLocales(values: Values, locales: readonly Locale[] = DEFAULT_ENABLED): Locale[] {
   if (String(values[textColumn("es")] ?? "").trim() === "") return [];
-  return LOCALES.filter((l) => l !== "es" && String(values[textColumn(l)] ?? "").trim() === "");
+  return LOCALES.filter((l) => l !== "es" && locales.includes(l) && String(values[textColumn(l)] ?? "").trim() === "");
 }
 
 const andList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);

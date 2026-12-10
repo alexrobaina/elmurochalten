@@ -3,11 +3,33 @@ import { SHEETS, safeCell, scheduleKey, rowsToObjects, parseClosures, parseMenu,
 import { missingColumns, rowOfId, orderRow } from "./rows";
 import spreadsheet from "@/adapters/local/spreadsheet.json";
 
-const ENC = ["id", "seccion_id", "orden", "nombre_es", "nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "precio", "foto", "veggie", "visible"];
+/** A Carta header from before the five locales added on 09/12/2026 (AD-9). */
+const OLD_ENC = ["id", "seccion_id", "orden", "nombre_es", "nombre_en", "nombre_fr", "descripcion_es", "descripcion_en", "descripcion_fr", "precio", "foto", "veggie", "visible"];
+const ADDED = ["de", "pt", "zh", "ru", "he"].flatMap((l) => [`nombre_${l}`, `descripcion_${l}`]);
+/** Migrated: the new columns at the end, as the migration appends them (columns are found by header, AD-14). */
+const ENC = [...OLD_ENC, ...ADDED];
 
 describe("Carta parser", () => {
+  it("eight locales (AD-9): each `_<locale>` column by header; an empty translation is undefined (the site shows Spanish)", () => {
+    const row = ["locro", "s", 1, "Locro", "Locro stew", "", "", "", "", 40000, "", false, true, "Locro-Eintopf", "", "", "", "洛克罗炖菜", "", "", "", "לוקרו", ""];
+    const { rows, problems } = parseMenu([ENC, row]);
+    expect(problems).toEqual([]);
+    expect(rows[0].name).toEqual({ es: "Locro", en: "Locro stew", de: "Locro-Eintopf", zh: "洛克罗炖菜", he: "לוקרו" });
+    expect(rows[0].name.ru).toBeUndefined();
+  });
+
+  it("a sheet not migrated yet (no _de… columns): read as before, flagged until `--migrate` (AD-2)", () => {
+    const { rows, problems } = parseMenu([OLD_ENC, ["locro", "s", 1, "Locro", "Locro stew", "", "", "", "", 40000, "", false, true]]);
+    expect(rows.map((r) => r.id)).toEqual(["locro"]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ sheet: "Carta", row: 1 });
+    expect(problems[0].error).toContain("faltan columnas nuevas: nombre_de");
+    expect(problems[0].error).toContain("--migrate");
+    expect(parseSections([["id", "orden", "nombre_es", "nombre_en", "nombre_fr", "visible"], ["s", 1, "Postres", "", "", true]]).rows[0].name.es).toBe("Postres");
+  });
+
   it("reads a valid row by header, not by position", () => {
-    const enc = [...ENC].reverse();
+    const enc = [...OLD_ENC].reverse().concat(ADDED);
     const row = ["goulash", "montana", 1, "Goulash", "", "", "", "", "", 40000, "goulash", false, true].reverse();
     const { rows, problems } = parseMenu([enc, row]);
     expect(problems).toEqual([]);

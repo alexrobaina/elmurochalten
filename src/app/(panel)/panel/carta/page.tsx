@@ -1,4 +1,4 @@
-// Panel · Carta (AD-21): sections and dishes in ES/EN/FR, with photos. Only for carta_emails (and Lenga): the rest of
+// Panel · Carta (AD-21): sections and dishes in every enabled language, with photos. Only for carta_emails (and Lenga): the rest of
 // the team gets a "no access" notice and doesn't see the tab.
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -64,7 +64,7 @@ async function Content() {
     <div className="pn-app" id="pn-app">
       <main className="pn-main">
         <Header title="Carta" />
-        <p className="pn-text pn-subtitle">Lo que guardes acá se ve en la web en unos segundos, en los tres idiomas.</p>
+        <p className="pn-text pn-subtitle">Lo que guardes acá se ve en la web en unos segundos, en todos sus idiomas.</p>
         <MenuEditor data={read.data} canTranslate={translator !== null} />
       </main>
       <PanelBar current="menu" hasNotices={notices} menu />

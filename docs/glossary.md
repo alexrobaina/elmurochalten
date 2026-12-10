@@ -42,7 +42,7 @@ The product, the spreadsheet and the team speak Spanish; the code is written in 
 | tablero | board | The table × time grid on the panel's Today screen. |
 | Hoy / Semana / Nueva / Avisos | Today / Week / New / Notices | The panel's four screens. |
 | sesión | session | The panel login cookie. |
-| idioma | locale (`Locale`) | `es`, `en` or `fr`. `intlLocale` is the BCP 47 tag (`es-AR`). |
+| idioma | locale (`Locale`) | `es`, `en`, `fr`, `de`, `pt`, `zh`, `ru` or `he` (AD-9). `LANG_TAG` is the page's tag (`pt-BR`, `zh-Hans`), `INTL_LOCALE` the one for Intl (`es-AR`). Config `idiomas` lists the enabled ones. |
 | borrador | draft | Placeholder text or reference photo not ready for production. |
 | guarda (de borradores) | draft guard | Build step that fails on drafts (`scripts/draft-guard.mjs`). |
 | foto de referencia | reference photo | Stock photo used until the real shoot (`origin: "reference"`). |

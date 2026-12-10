@@ -6,7 +6,7 @@ import { Photo } from "@/components/Photo";
 import { images } from "@/content/images";
 import os from "node:os";
 import path from "node:path";
-import { guardMode, manifestReferencePhotos, checkPages, findPageFile } from "./draft-guard-lib.mjs";
+import { guardMode, manifestReferencePhotos, checkPages, findPageFile, dictionaryDrafts, isNotFoundPage } from "./draft-guard-lib.mjs";
 
 const html = `<html><body><picture data-photo="goulash" data-origin="reference"><img></picture>
 <picture data-photo="salon" data-origin="el-muro"><img></picture><p>[texto a escribir]</p>
@@ -26,6 +26,29 @@ describe("draft guard", () => {
     expect(guardMode({ VERCEL_ENV: "preview" }).strict).toBe(true);
     expect(guardMode({ GUARDA_BORRADORES: "estricta" }).strict).toBe(true);
     expect(guardMode({ VERCEL_ENV: "development" }).strict).toBe(false);
+  });
+});
+
+describe("guard on the dictionaries (every locale, also the ones switched off, AD-9)", () => {
+  it("finds drafts in string literals only, not in comments", () => {
+    const source = `// Texts in [brackets] are drafts\nexport const de = {\n  "m.note": "[Text zum gemeinsamen Schreiben]",\n  "x": "Hallo \\"Welt\\"",\n};`;
+    expect(dictionaryDrafts(source)).toEqual(["[Text zum gemeinsamen Schreiben]"]);
+  });
+
+  it("the real translations: the same drafts as Spanish (m.note), nothing else", () => {
+    const dir = new URL("../src/content/translations/", import.meta.url);
+    for (const f of fs.readdirSync(dir)) expect(dictionaryDrafts(fs.readFileSync(new URL(f, dir), "utf8")), f).toHaveLength(1);
+  });
+
+  it("a prerendered 404 (a switched-off home) is recognised by its .meta", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "guard-meta-"));
+    fs.writeFileSync(path.join(root, "de.html"), "<html id=\"__next_error__\"></html>");
+    fs.writeFileSync(path.join(root, "de.meta"), JSON.stringify({ status: 404 }));
+    fs.writeFileSync(path.join(root, "en.html"), "<p>en</p>");
+    fs.writeFileSync(path.join(root, "en.meta"), JSON.stringify({ headers: {} }));
+    expect(isNotFoundPage(path.join(root, "de.html"))).toBe(true);
+    expect(isNotFoundPage(path.join(root, "en.html"))).toBe(false);
+    expect(isNotFoundPage(path.join(root, "zz.html"))).toBe(false);
   });
 });
 

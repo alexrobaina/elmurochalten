@@ -2,7 +2,7 @@
 // Textos screen (AD-21, part 2): the site texts by block, in page order, each with its current Spanish text and an
 // "editado" mark. A tap opens the sheet with the generic form (EntityForm) of a single localized field; the empty
 // fields show the code text as placeholder, which is what the site shows if they stay empty. Saving writes the Textos
-// tab under the `textos` lock and the site shows it in its three locales on the next load.
+// tab under the `textos` lock and the site shows it in its enabled locales on the next load.
 import { useRef, useState } from "react";
 import { saveTextAction, type TextsActionError } from "@/app/(panel)/panel/textos/actions";
 import { placeholderMarks, type Values } from "@/features/content/schema";
@@ -12,16 +12,18 @@ import { LOCALES, type Locale } from "@/lib/i18n";
 import { EntityForm } from "./EntityForm";
 import { usePanel } from "./PanelClient";
 import { Sheet } from "./Sheet";
+import { andList, LOCALE_TAG } from "./locale-names";
 import { ERROR_BANNER, LOCALE_NAME } from "./texts";
 import { useTranslate } from "./translate";
 
 type Target = { key: string; group: string; backTo: string; base: Values; nonce: number };
 
-const LOCALE_TAG: Record<Locale, string> = { es: "ES", en: "EN", fr: "FR" };
 /** What the site puts in each placeholder. */
-const MARK_MEANING: Record<string, string> = { "{n}": "el número de temporadas", "{tolerancia_min}": "los minutos de tolerancia" };
-
-const andList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
+const MARK_MEANING: Record<string, string> = {
+  "{n}": "el número de temporadas",
+  "{tolerancia_min}": "los minutos de tolerancia",
+  "{idiomas}": "los idiomas prendidos de la web",
+};
 
 /** "inglés y francés". */
 const localeNames = (locales: Locale[]) => andList(locales.map((l) => LOCALE_NAME[l]));
@@ -59,7 +61,7 @@ function hintOf(t: EditorText): string {
 }
 
 /** `canTranslate`: the server has a translator (ANTHROPIC_API_KEY), so the form offers "Traducir lo que falta". */
-export function TextsEditor({ groups, canTranslate = false }: { groups: EditorTextGroup[]; canTranslate?: boolean }) {
+export function TextsEditor({ groups, locales, canTranslate = false }: { groups: EditorTextGroup[]; locales: Locale[]; canTranslate?: boolean }) {
   const { execute, notify } = usePanel();
   const translate = useTranslate();
   const [target, setTarget] = useState<Target | null>(null);
@@ -113,7 +115,7 @@ export function TextsEditor({ groups, canTranslate = false }: { groups: EditorTe
     if (!r.data.changed.length) return notify({ text: `${name}: no había cambios.` });
     if (LOCALES.every((l) => String(values[textColumn(l)] ?? "").trim() === "")) return notify({ text: `${name}: la web muestra el texto original.` });
     // Spanish changed and another locale wasn't touched in the same save: its text (customised or the code one) may be stale.
-    const stale = staleLocales(values, t.base);
+    const stale = staleLocales(values, t.base, locales);
     notify({
       text:
         stale.length
@@ -153,7 +155,7 @@ export function TextsEditor({ groups, canTranslate = false }: { groups: EditorTe
                       {t.edited || t.stale.length ? (
                         <span className="pn-marks">
                           {t.edited ? <span className="pn-tag">editado</span> : null}
-                          {t.stale.length ? <span className="pn-tag pn-tag-alert">revisá {t.stale.map((l) => LOCALE_TAG[l]).join(" y ")}</span> : null}
+                          {t.stale.length ? <span className="pn-tag pn-tag-alert">revisá {andList(t.stale.map((l) => LOCALE_TAG[l]))}</span> : null}
                         </span>
                       ) : null}
                     </span>
@@ -172,6 +174,7 @@ export function TextsEditor({ groups, canTranslate = false }: { groups: EditorTe
             key={target.nonce}
             schema={textSchema(current.text)}
             initial={target.base}
+            locales={locales}
             photoUpload={false}
             placeholders={current.text.code}
             errorTexts={errorTexts}
@@ -186,7 +189,7 @@ export function TextsEditor({ groups, canTranslate = false }: { groups: EditorTe
           >
             {current.text.edited ? (
               <div className="pn-sheet-more">
-                <p className="pn-help">Borra lo que guardaste en los tres idiomas: la web vuelve a mostrar el texto original.</p>
+                <p className="pn-help">Borra lo que guardaste en todos los idiomas: la web vuelve a mostrar el texto original.</p>
                 <button
                   type="button"
                   className="pn-link-button"

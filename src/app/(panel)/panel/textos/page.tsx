@@ -1,5 +1,5 @@
 // Panel · Textos (AD-21, part 2): the site's fixed texts (cover, the house, a day, menu titles, the place, where we are,
-// bookings and footer) in ES/EN/FR. The same permission as Carta (carta_emails and Lenga): the rest of the team gets a
+// bookings and footer) in every enabled language. The same permission as Carta (carta_emails and Lenga): the rest of the team gets a
 // "no access" notice and doesn't see the tab. Without the Textos tab in the spreadsheet, it says so and saves nothing.
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -78,7 +78,7 @@ async function Content() {
       <main className="pn-main">
         <Header title="Textos" />
         <p className="pn-text pn-subtitle">Los textos de la web, por bloque y en el orden de la página. Lo que guardes se ve en la web en unos segundos.</p>
-        <TextsEditor groups={read.data} canTranslate={translator !== null} />
+        <TextsEditor groups={read.data} locales={read.locales} canTranslate={translator !== null} />
       </main>
       <PanelBar current="texts" hasNotices={notices} menu />
     </div>

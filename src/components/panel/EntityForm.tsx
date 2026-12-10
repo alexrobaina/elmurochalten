@@ -1,24 +1,28 @@
 "use client";
-// Generic form built from a content schema (AD-21, features/content/schema.ts): ES/EN/FR tabs for the localized fields,
+// Generic form built from a content schema (AD-21, features/content/schema.ts): one tab per enabled language (AD-9, ES
+// always first) for the localized fields,
 // then the rest (integer, select, photo, checkboxes). Reused by the menu and the site texts. It doesn't save:
 // it hands the values and the pending photo to whoever opened it.
 import { useEffect, useId, useRef, useState } from "react";
 import { columnOf, missingTranslations, type EntitySchema, type Field, type Values } from "@/features/content/schema";
-import { LOCALES, type Locale } from "@/lib/i18n";
+import { DEFAULT_ENABLED, LANG_TAG, LOCALES, NATIVE_NAME, parseLocaleList, type Locale } from "@/lib/i18n";
 import { appliedLocales, fillEmpty } from "./fill-empty";
+import { andList, LOCALE_NAME as TAB_NAME, LOCALE_TAG as TAB } from "./locale-names";
 import { shrinkPhoto } from "./shrink-photo";
 
 export type PendingPhoto = { blob: Blob; preview: string };
-/** "Traducir lo que falta": the empty EN/FR columns filled in (nothing saved), the ones it had to drop, or a notice. */
+/** "Traducir lo que falta": the empty columns of the enabled languages filled in (nothing saved), the ones it had to drop, or a notice. */
 export type TranslateOutcome = { ok: true; data: Values; skipped: string[] } | { ok: false; message: string };
 export type SelectOption = { value: string; label: string };
-
-const TAB: Record<Locale, string> = { es: "ES", en: "EN", fr: "FR" };
-const TAB_NAME: Record<Locale, string> = { es: "español", en: "inglés", fr: "francés" };
 
 type Props = {
   schema: EntitySchema;
   initial: Values;
+  /**
+   * The site's enabled languages (Config `idiomas`, AD-9): one tab each, Spanish first. The columns of the other languages
+   * keep their values (they're sent and saved unchanged) but aren't shown, translated or marked as missing.
+   */
+  locales?: readonly Locale[];
   /** Options of each select, by its `options` name. */
   options?: Record<string, SelectOption[]>;
   /** Preview of the current photo (480 px). */
@@ -31,7 +35,7 @@ type Props = {
   placeholders?: Record<string, string>;
   /** Error text of an invalid column, instead of the generic one ("Tiene que incluir {n}"). */
   errorTexts?: Record<string, string>;
-  /** Hint above the localized fields of every tab. By default, under EN and FR: empty shows the Spanish text. */
+  /** Hint above the localized fields of every tab. By default, under the other languages: empty shows the Spanish text. */
   emptyHelp?: string;
   message?: string | null;
   sending: boolean;
@@ -40,7 +44,7 @@ type Props = {
   /** Notice for a photo that can't be read (toast). */
   onPhotoError: (text: string) => void;
   /**
-   * Translates the empty EN/FR fields from Spanish (AD-21, part 3). Only when the server has a translator: without it,
+   * Translates the empty fields of the enabled languages from Spanish (AD-21, part 3). Only when the server has a translator: without it,
    * no button. The answer only fills in the form; the person reviews it and taps the submit button as always.
    */
   onTranslate?: (values: Values) => Promise<TranslateOutcome>;
@@ -52,6 +56,7 @@ type Props = {
 export function EntityForm({
   schema,
   initial,
+  locales: enabled = DEFAULT_ENABLED,
   options = {},
   photoThumb,
   photoUpload,
@@ -83,10 +88,11 @@ export function EntityForm({
   const errors = new Set([...invalid, ...local]);
   const localized = schema.fields.filter((f) => f.localized);
   const rest = schema.fields.filter((f) => !f.localized);
-  const missing = missingTranslations(schema, values);
+  const shown = LOCALES.filter((l) => l === "es" || enabled.includes(l));
+  const missing = missingTranslations(schema, values, shown);
   const notices = warnings ? warnings(values) : [];
 
-  const columnsInOrder = () => schema.fields.flatMap((f) => (f.localized ? LOCALES.map((l) => columnOf(f, l)) : [f.name]));
+  const columnsInOrder = () => schema.fields.flatMap((f) => (f.localized ? shown.map((l) => columnOf(f, l)) : [f.name]));
   /** The first of those fields gets the focus (the sheet may be scrolled down to the Guardar button). */
   const focusFirst = (columns: string[]) =>
     requestAnimationFrame(() => {
@@ -99,7 +105,7 @@ export function EntityForm({
 
   // If the server flags a field of another language, that tab opens and the first flagged field gets the focus.
   useEffect(() => {
-    const l = LOCALES.find((x) => localized.some((f) => invalid.includes(columnOf(f, x))));
+    const l = shown.find((x) => localized.some((f) => invalid.includes(columnOf(f, x))));
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (l) setLocale(l);
     if (invalid.length) focusFirst(invalid);
@@ -112,7 +118,7 @@ export function EntityForm({
   /** The skipped columns by field: "nombre en inglés", "texto en inglés y francés". */
   const columnNames = (columns: string[]) =>
     localized.flatMap((f) => {
-      const ls = LOCALES.filter((l) => columns.includes(columnOf(f, l)));
+      const ls = shown.filter((l) => columns.includes(columnOf(f, l)));
       return ls.length ? [`${f.label.toLowerCase()} en ${andList(ls.map((l) => TAB_NAME[l]))}`] : [];
     });
 
@@ -120,7 +126,7 @@ export function EntityForm({
     if (!onTranslate || translating) return;
     if (!missing.length) {
       const hasSpanish = localized.some((f) => String(values[columnOf(f, "es")] ?? "").trim() !== "");
-      setTranslateNote({ text: hasSpanish ? "No hay nada que traducir: inglés y francés ya están escritos." : "No hay nada que traducir: escribí primero el español.", alert: false });
+      setTranslateNote({ text: hasSpanish ? `No hay nada que traducir: ${andList(shown.filter((l) => l !== "es").map((l) => TAB_NAME[l]))} ya ${shown.length > 2 ? "están escritos" : "está escrito"}.` : "No hay nada que traducir: escribí primero el español.", alert: false });
       return;
     }
     setTranslating(true);
@@ -299,6 +305,39 @@ export function EntityForm({
             <span>{f.label}</span>
           </label>
         );
+      case "locales": {
+        // One checkbox per built-in language, in its own words; Spanish is always on.
+        const on = parseLocaleList(String(values[c] ?? "")).locales;
+        const was = parseLocaleList(String(initial[c] ?? "")).locales;
+        const turnedOn = on.some((l) => !was.includes(l));
+        const toggle = (l: Locale, checked: boolean) => set(c, LOCALES.filter((x) => x === "es" || (x === l ? checked : on.includes(x))).join(","));
+        return (
+          <fieldset className="pn-field pn-locale-field" key={c} aria-describedby={f.help ? `${id}-help` : undefined}>
+            <legend className="sr-only">{f.label}</legend>
+            <div className="pn-locale-list">
+              {LOCALES.map((l) => (
+                <label className="pn-check" key={l}>
+                  <input type="checkbox" id={l === "es" ? id : undefined} checked={on.includes(l)} disabled={l === "es"} onChange={(e) => toggle(l, e.target.checked)} />
+                  <span>
+                    <span lang={LANG_TAG[l]}>{NATIVE_NAME[l]}</span>
+                    {l === "es" ? <span className="pn-optional"> (siempre)</span> : null}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {f.help ? (
+              <p className="pn-help" id={`${id}-help`}>
+                {f.help}
+              </p>
+            ) : null}
+            {turnedOn ? (
+              <p className="pn-warnings" role="status">
+                Antes de prenderlo, revisá que la carta y los textos estén traducidos (Traducir lo que falta).
+              </p>
+            ) : null}
+          </fieldset>
+        );
+      }
       case "photo":
         return (
           <PhotoField
@@ -325,7 +364,7 @@ export function EntityForm({
     }
   };
 
-  const tabs = localized.length > 0;
+  const tabs = localized.length > 0 && shown.length > 1;
   return (
     <form className="pn-form" noValidate onSubmit={submit}>
       {tabs && onTranslate ? (
@@ -345,8 +384,8 @@ export function EntityForm({
         </div>
       ) : null}
       {tabs ? (
-        <div className="pn-tabs" role="group" aria-label="Idioma">
-          {LOCALES.map((l) => (
+        <div className={`pn-tabs${shown.length > 4 ? " pn-tabs-many" : ""}`} role="group" aria-label="Idioma">
+          {shown.map((l) => (
             <button key={l} type="button" aria-pressed={locale === l} className={missing.includes(l) ? "pn-tab-missing" : undefined} onClick={() => setLocale(l)}>
               {TAB[l]}
               {missing.includes(l) ? <span className="sr-only"> (falta traducir)</span> : null}
@@ -359,7 +398,13 @@ export function EntityForm({
           {emptyHelp ? <p className="pn-help">{emptyHelp}</p> : locale !== "es" ? <p className="pn-help">Si lo dejás vacío, la web muestra el texto en español.</p> : null}
           {localized.map((f) => field(f, locale))}
         </div>
-      ) : null}
+      ) : (
+        // Only Spanish on: the localized fields without tabs.
+        <>
+          {emptyHelp && localized.length ? <p className="pn-help">{emptyHelp}</p> : null}
+          {localized.map((f) => field(f, "es"))}
+        </>
+      )}
       {rest.map((f) => field(f))}
       {notices.length ? (
         <ul className="pn-warnings" aria-live="polite">
@@ -382,8 +427,6 @@ export function EntityForm({
     </form>
   );
 }
-
-const andList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`);
 
 function errorOf(f: Field, l?: Locale): string {
   if (f.type === "integer") return f.min !== undefined ? `Un número entero, de ${f.min} a ${f.max ?? "más"}.` : "Un número entero en pesos, sin $ ni centavos.";

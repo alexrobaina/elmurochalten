@@ -8,6 +8,7 @@ import { textMax } from "@/features/texts/schema";
 import type { TextsEditorDeps } from "@/features/texts/editor";
 import type { Locale } from "@/lib/i18n";
 import { getLock, getRepos } from "@/lib/container";
+import { loadEnabledLocales } from "@/lib/locales";
 import { log } from "@/lib/log";
 
 export type EditorText = {
@@ -28,15 +29,18 @@ export type EditorText = {
 export type EditorTextGroup = { id: string; label: string; texts: EditorText[] };
 
 /** `sheet_missing`: the spreadsheet has no Textos tab yet (needs the migration); nothing can be saved. */
-export type TextsEditorRead = { ok: true; data: EditorTextGroup[] } | { ok: false; error: "service_unavailable" | "sheet_missing" };
+/** `locales`: the site's enabled languages (AD-9): the form's tabs and what "revisá EN" looks at. */
+export type TextsEditorRead = { ok: true; data: EditorTextGroup[]; locales: Locale[] } | { ok: false; error: "service_unavailable" | "sheet_missing" };
 
 export async function loadTextsEditor(): Promise<TextsEditorRead> {
   try {
-    const r = await (await getRepos()).texts.readTexts();
+    const [repos, locales] = await Promise.all([getRepos(), loadEnabledLocales()]);
+    const r = await repos.texts.readTexts();
     if (!r.ok) return { ok: false, error: r.error };
     const byKey = new Map(r.data.map((row) => [row.key, row]));
     return {
       ok: true,
+      locales,
       data: TEXT_GROUPS.map((g) => ({
         id: g.id,
         label: g.label,
@@ -50,7 +54,7 @@ export async function loadTextsEditor(): Promise<TextsEditorRead> {
             values,
             code: codeTexts(t.key) as Record<string, string>,
             edited: Object.values(values).some((v) => String(v).trim() !== ""),
-            stale: codeLocales(values),
+            stale: codeLocales(values, locales),
           };
         }),
       })),

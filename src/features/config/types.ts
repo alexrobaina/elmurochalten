@@ -1,3 +1,5 @@
+import { DEFAULT_ENABLED, type Locale } from "@/lib/i18n";
+
 // Configuration registry (AD-16): the only valid keys of the Config sheet.
 export const CONFIG_KEYS = [
   "max_personas_reserva",
@@ -10,6 +12,12 @@ export const CONFIG_KEYS = [
   "horario_atencion_es",
   "horario_atencion_en",
   "horario_atencion_fr",
+  "horario_atencion_de",
+  "horario_atencion_pt",
+  "horario_atencion_zh",
+  "horario_atencion_ru",
+  "horario_atencion_he",
+  "idiomas",
   "plato_destacado",
   "panel_emails",
   "carta_emails",
@@ -44,6 +52,13 @@ export type Config = {
   horario_atencion_es: string;
   horario_atencion_en: string;
   horario_atencion_fr: string;
+  horario_atencion_de: string;
+  horario_atencion_pt: string;
+  horario_atencion_zh: string;
+  horario_atencion_ru: string;
+  horario_atencion_he: string;
+  /** The site's languages (AD-9): Spanish always first, then the ones the owner switched on, in LOCALES order. */
+  idiomas: Locale[];
   plato_destacado: string;
   panel_emails: string[];
   /** Who edits the menu from the panel (AD-21), besides PANEL_EMAILS_ADMIN. Lowercase. */
@@ -61,6 +76,12 @@ export const DEFAULT_CONFIG: Config = {
   horario_atencion_es: "",
   horario_atencion_en: "",
   horario_atencion_fr: "",
+  horario_atencion_de: "",
+  horario_atencion_pt: "",
+  horario_atencion_zh: "",
+  horario_atencion_ru: "",
+  horario_atencion_he: "",
+  idiomas: [...DEFAULT_ENABLED],
   plato_destacado: "",
   panel_emails: [],
   carta_emails: [],

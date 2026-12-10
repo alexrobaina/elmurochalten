@@ -1,6 +1,5 @@
-import { Site } from "@/components/Site";
-import { loadSite } from "@/lib/site-data";
+import { LocaleHome } from "@/components/LocalePages";
 
-export default async function Page() {
-  return <Site locale="es" data={await loadSite("es")} />;
+export default function Page() {
+  return <LocaleHome locale="es" />;
 }

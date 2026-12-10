@@ -7,6 +7,7 @@ import type { PhotoStore } from "@/features/photos/port";
 import { removeUploadedPhoto } from "@/features/photos/service";
 import { isImageKey } from "@/content/images";
 import { isUploadedPhoto, uploadedPhotoDish } from "@/features/photos/urls";
+import { LOCALES, type LocalizedText } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import type { MenuCells, MenuKind, MenuWriter } from "./port";
 import { isMenuPhoto } from "./service";
@@ -25,19 +26,19 @@ const failure = (error: MenuEditError, fields?: string[]): MenuEditFailure => (f
 
 // ── Values: what the form edits, by column ────────────────────────────────────────────────────────────
 
+/** A localized text as form columns: `nombre_es`, `nombre_en`… ("" where the translation is missing). */
+const localizedValues = (base: string, text: LocalizedText | undefined): Values =>
+  Object.fromEntries(LOCALES.map((l) => [`${base}_${l}`, (l === "es" ? text?.es : text?.[l]) ?? ""]));
+
 export function sectionValues(s: MenuSection): Values {
-  return { nombre_es: s.name.es, nombre_en: s.name.en ?? "", nombre_fr: s.name.fr ?? "", visible: s.visible };
+  return { ...localizedValues("nombre", s.name), visible: s.visible };
 }
 
 /** A `foto` that the site would discard (an unknown key or someone else's URL) shows as "no photo". */
 export function dishValues(d: Dish): Values {
   return {
-    nombre_es: d.name.es,
-    nombre_en: d.name.en ?? "",
-    nombre_fr: d.name.fr ?? "",
-    descripcion_es: d.description?.es ?? "",
-    descripcion_en: d.description?.en ?? "",
-    descripcion_fr: d.description?.fr ?? "",
+    ...localizedValues("nombre", d.name),
+    ...localizedValues("descripcion", d.description),
     precio: d.price,
     seccion_id: d.sectionId,
     foto: d.photo && isMenuPhoto(d.photo) ? d.photo : "",

@@ -7,6 +7,7 @@ import type { Values } from "@/features/content/schema";
 import { configValues, tablePhotoKeys, tableValues, type SettingsEditorDeps } from "@/features/settings/editor";
 import { WEEKDAYS, largestWebTable } from "@/features/settings/schemas";
 import { getLock, getRepos } from "@/lib/container";
+import { parseLocaleList, type Locale } from "@/lib/i18n";
 import { log } from "@/lib/log";
 
 export type SettingsDay = { weekday: number; label: string; times: { time: string; active: boolean }[] };
@@ -20,6 +21,8 @@ export type SettingsData = {
   hiddenDishes: string[];
   /** The largest party an active web table takes (AD-4), or 0. */
   largest: number;
+  /** The site's enabled languages (AD-9): the tabs of the localized fields (Horario de atención). */
+  locales: Locale[];
   /** Rows the parser skipped, by tab: they don't show here (Avisos lists them). */
   problems: { sheet: string; count: number }[];
 };
@@ -76,6 +79,7 @@ export async function loadSettingsEditor(): Promise<{ ok: true; data: SettingsDa
         options: { tablePhotos: photoKeys.map((k) => ({ value: k, label: photoLabel(k) })), dishes: dishOptions },
         hiddenDishes,
         largest: largestWebTable(snapshot.data.tables),
+        locales: parseLocaleList(String(values.idiomas)).locales,
         problems: ["Horarios", "Mesas", "Config"].map((sheet) => ({ sheet, count: count(sheet) })).filter((p) => p.count > 0),
       },
     };

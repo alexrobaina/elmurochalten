@@ -31,7 +31,7 @@ describe("texts editor", () => {
   it("edit h.lede in Spanish only: a row with texto_es; /es shows it, /en and /fr the code text", async () => {
     const r = await saveText("h.lede", values("Cocina de montaña, todo el día."), values(), deps());
     expect(r).toEqual({ ok: true, data: { key: "h.lede", changed: ["texto_es"] } });
-    expect(localSheet("Textos")).toEqual([[...SHEETS.Textos], ["h.lede", "Cocina de montaña, todo el día.", "", ""]]);
+    expect(localSheet("Textos")).toEqual([[...SHEETS.Textos], ["h.lede", "Cocina de montaña, todo el día.", "", "", "", "", "", "", ""]]);
     expect(await site("es", "h.lede")).toBe("Cocina de montaña, todo el día.");
     expect(await site("en", "h.lede")).toBe(dictionaries.en["h.lede"]);
     expect(await site("fr", "h.lede")).toBe(dictionaries.fr["h.lede"]);
@@ -41,7 +41,7 @@ describe("texts editor", () => {
     await saveText("h.lede", values("A", "B", "C"), values(), deps());
     const r = await saveText("h.lede", values(), await base("h.lede"), deps());
     expect(r).toEqual({ ok: true, data: { key: "h.lede", changed: ["texto_es", "texto_en", "texto_fr"] } });
-    expect(localSheet("Textos")[1]).toEqual(["h.lede", "", "", ""]);
+    expect(localSheet("Textos")[1]).toEqual(["h.lede", "", "", "", "", "", "", "", ""]);
     for (const l of ["es", "en", "fr"] as const) expect(await site(l, "h.lede")).toBe(dictionaries[l]["h.lede"]);
   });
 

@@ -17,7 +17,7 @@ export function codeTexts(key: TextKey): Values {
 }
 
 /** What the form edits: the sheet's texts ("" = the code text). */
-export function textValues(row?: Pick<TextRow, Locale>): Values {
+export function textValues(row?: Partial<Pick<TextRow, Locale>>): Values {
   return Object.fromEntries(LOCALES.map((l) => [textColumn(l), row?.[l] ?? ""]));
 }
 
@@ -35,18 +35,19 @@ export function validTextValues(key: string, values: unknown): Checked {
   const v = zodOf(textSchema(t), { reference: code }).safeParse(values);
   if (!v.success) return { ok: false, error: "invalid_data", detail: { fields: invalidColumns(v.error) } };
   const data = v.data as Values;
-  const fields = LOCALES.map(textColumn).filter((c) => String(data[c]) !== "" && textRuleError(String(data[c]), code[c], textMax(t)) !== null);
+  const fields = LOCALES.map(textColumn).filter((c) => data[c] !== undefined && String(data[c]) !== "" && textRuleError(String(data[c]), code[c], textMax(t)) !== null);
   return fields.length ? { ok: false, error: "invalid_data", detail: { fields } } : { ok: true, data };
 }
 
 /**
- * The form's base (what it opened with): only compared, never written, so any three strings do, even a cell typed by
+ * The form's base (what it opened with): only compared, never written, so any strings do, even a cell typed by
  * hand in the sheet that breaks the rules (otherwise that key could never be saved again, not even back to the original).
  */
 export function textBase(key: string, base: unknown): Checked {
   if (!editableText(key) || !base || typeof base !== "object") return { ok: false, error: "invalid_data" };
   const b = base as Record<string, unknown>;
-  const columns = LOCALES.map(textColumn);
+  // Spanish is always there; a translation the form doesn't know (absent) is left out, like in its values (zodOf).
+  const columns = LOCALES.map(textColumn).filter((c) => c === textColumn("es") || b[c] !== undefined);
   if (columns.some((c) => typeof b[c] !== "string")) return { ok: false, error: "invalid_data" };
   return { ok: true, data: Object.fromEntries(columns.map((c) => [c, b[c] as string])) };
 }
@@ -63,7 +64,7 @@ export function textOverrides(rows: TextRow[]): TextOverrides {
       continue;
     }
     for (const l of LOCALES) {
-      const text = row[l].trim();
+      const text = (row[l] ?? "").trim();
       if (!text) continue;
       if (!usable(row.key, l, text)) {
         log({ event: "texts_invalid_text", key: row.key, locale: l });

@@ -21,6 +21,12 @@ const ERROR_FIELD: Record<string, string> = {
   horario_atencion_es: "horario en español",
   horario_atencion_en: "horario en inglés",
   horario_atencion_fr: "horario en francés",
+  horario_atencion_de: "horario en alemán",
+  horario_atencion_pt: "horario en portugués",
+  horario_atencion_zh: "horario en chino",
+  horario_atencion_ru: "horario en ruso",
+  horario_atencion_he: "horario en hebreo",
+  idiomas: "idiomas de la web",
   plato_destacado: "plato de la casa",
 };
 

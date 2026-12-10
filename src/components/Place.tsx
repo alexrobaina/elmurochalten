@@ -2,7 +2,7 @@ import type { TextKey, T } from "@/content/dictionaries";
 import type { ImageKey } from "@/content/images";
 import { seasons } from "@/content/site";
 import { emphasis } from "@/lib/emphasis";
-import type { Locale } from "@/lib/i18n";
+import { languageList, type Locale } from "@/lib/i18n";
 import { Carousel } from "./Carousel";
 import { Photo, PhotoMark } from "./Photo";
 
@@ -17,7 +17,8 @@ const POSTCARDS: { n: 1 | 2 | 3 | 4 | 5; shape: "h" | "v"; photo?: ImageKey; ton
   { n: 5, shape: "v", tone: "peach" },
 ];
 
-export function Place({ locale, t }: { locale: Locale; t: T }) {
+/** `languages`: the site's enabled languages (AD-9): the count and names in the facts. */
+export function Place({ locale, t, languages }: { locale: Locale; t: T; languages: readonly Locale[] }) {
   return (
     <section className="place" id="lugar" aria-labelledby="place-title">
       <header className="wrap place-head">
@@ -50,8 +51,8 @@ export function Place({ locale, t }: { locale: Locale; t: T }) {
           <p>{t("fa.1")}</p>
         </div>
         <div className="fact">
-          <b>3</b>
-          <p>{t("fa.2")}</p>
+          <b>{languages.length}</b>
+          <p>{t("fa.2", { idiomas: languageList(languages, locale) })}</p>
         </div>
         <div className="fact">
           <b>12:00</b>

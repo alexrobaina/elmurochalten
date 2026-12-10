@@ -19,6 +19,7 @@ const data: SiteData = {
   availability: null,
   bookingsEnabled: false,
   texts: { es: { "h.lede": "Cocina de montaña, todo el día.", "c.t": "Nuestra *carta*" } },
+  locales: ["es", "en", "fr"],
 };
 
 describe("Site with Textos overrides", () => {

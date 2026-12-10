@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "@/lib/i18n";
 import { template, type MailData } from "./templates";
 
 const data: MailData = {
@@ -31,6 +32,22 @@ describe("mail templates (AD-6)", () => {
     const fr = template("confirmacion", { ...data, locale: "fr", partySize: 2 });
     expect(fr.text).toContain("Nous vous attendons le vendredi 27 novembre à 19:00. Table pour 2 personnes.");
     expect(fr.text).toContain("Annuler la réservation");
+  });
+
+  it("every locale: a template for each event, in its language and direction (bookings keep their locale even if it's switched off)", () => {
+    for (const locale of LOCALES) {
+      for (const event of ["confirmacion", "modificacion", "cancelacion"] as const) {
+        const m = template(event, { ...data, locale });
+        expect(m.subject, `${locale} ${event}`).not.toMatch(/\{\w+\}/);
+        expect(m.text, `${locale} ${event}`).not.toMatch(/\{\w+\}/);
+        expect(m.text).toContain("El Muro");
+      }
+    }
+    const de = template("confirmacion", { ...data, locale: "de", partySize: 2 });
+    expect(de.text).toContain("Wir erwarten Sie am Freitag 27. November um 19:00 Uhr");
+    expect(de.html).toContain('<html lang="de" dir="ltr">');
+    expect(template("confirmacion", { ...data, locale: "he" }).html).toContain('<html lang="he" dir="rtl">');
+    expect(template("confirmacion", { ...data, locale: "pt" }).html).toContain('<html lang="pt-BR"');
   });
 
   it("cancellation: no grace period or photo", () => {

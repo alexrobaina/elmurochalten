@@ -1,10 +1,11 @@
-// Mail templates per locale (AD-6, AD-9): voseo in Spanish, "vous" in French, signed "El Muro".
+// Mail templates per locale (AD-6, AD-9): voseo in Spanish, "vous" in French, "Sie" in German, "você" in Portuguese,
+// signed "El Muro". A booking keeps its locale even if the owner switches that language off on the site.
 // They say the same as the site's ticket: day, time, party size, grace and, if shared, the table photo.
 // Phrases the site also uses come from the dictionary, so the mail and the web never say different things.
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
 import { formatDate } from "@/lib/dates";
-import { INTL_LOCALE, type Locale } from "@/lib/i18n";
+import { DIR, INTL_LOCALE, LANG_TAG, type Locale } from "@/lib/i18n";
 
 export type NoticeEvent = "confirmacion" | "modificacion" | "cancelacion";
 
@@ -60,6 +61,66 @@ const TEXTS: Record<Locale, Record<string, string>> = {
     verReserva: "Voir la réservation",
     firma: "El Muro",
   },
+  de: {
+    asuntoConfirmacion: "Ihr Tisch im El Muro: {dia}, {hora} Uhr",
+    asuntoCancelacion: "Ihre Reservierung im El Muro wurde storniert",
+    asuntoModificacion: "Ihre Reservierung im El Muro wurde geändert: {dia}, {hora} Uhr",
+    hola: "Hallo {nombre},",
+    confirmacion: "Wir erwarten Sie am {dia} um {hora} Uhr. Tisch für {personas}.",
+    modificacion: "Wir haben Ihre Reservierung geändert: Wir erwarten Sie jetzt am {dia} um {hora} Uhr. Tisch für {personas}.",
+    cancelacion: "Wir haben Ihre Reservierung am {dia} um {hora} Uhr für {personas} storniert. Wenn Sie einen anderen Termin möchten, reservieren Sie auf unserer Website oder schreiben Sie uns auf WhatsApp.",
+    direccion: "Unsere Adresse: {calle}, {localidad}.",
+    verReserva: "Reservierung ansehen",
+    firma: "El Muro",
+  },
+  pt: {
+    asuntoConfirmacion: "Sua mesa no El Muro: {dia}, {hora}",
+    asuntoCancelacion: "Cancelamos sua reserva no El Muro",
+    asuntoModificacion: "Mudamos sua reserva no El Muro: {dia}, {hora}",
+    hola: "Olá, {nombre},",
+    confirmacion: "Esperamos você {dia} às {hora}. Mesa para {personas}.",
+    modificacion: "Mudamos sua reserva: agora esperamos você {dia} às {hora}. Mesa para {personas}.",
+    cancelacion: "Cancelamos sua reserva de {dia} às {hora}, para {personas}. Se quiser outra data, reserve pelo site ou fale com a gente no WhatsApp.",
+    direccion: "Estamos na {calle}, {localidad}.",
+    verReserva: "Ver a reserva",
+    firma: "El Muro",
+  },
+  zh: {
+    asuntoConfirmacion: "您在 El Muro 的餐桌：{dia} {hora}",
+    asuntoCancelacion: "您在 El Muro 的预订已取消",
+    asuntoModificacion: "您在 El Muro 的预订已更改：{dia} {hora}",
+    hola: "{nombre}，您好：",
+    confirmacion: "{dia} {hora}，我们恭候您的光临。用餐人数：{personas}。",
+    modificacion: "您的预订已更改：{dia} {hora}，我们恭候您的光临。用餐人数：{personas}。",
+    cancelacion: "您 {dia} {hora} 的预订（{personas}）已取消。如需改约其他日期，请在官网重新预订，或通过 WhatsApp 联系我们。",
+    direccion: "我们的地址：{calle}，{localidad}。",
+    verReserva: "查看预订",
+    firma: "El Muro",
+  },
+  ru: {
+    asuntoConfirmacion: "Ваш столик в El Muro: {dia}, {hora}",
+    asuntoCancelacion: "Ваша бронь в El Muro отменена",
+    asuntoModificacion: "Ваша бронь в El Muro изменена: {dia}, {hora}",
+    hola: "Здравствуйте, {nombre}!",
+    confirmacion: "Ждём вас: {dia}, {hora}. Столик на {personas}.",
+    modificacion: "Мы изменили вашу бронь. Теперь ждём вас: {dia}, {hora}. Столик на {personas}.",
+    cancelacion: "Мы отменили вашу бронь на {personas} ({dia}, {hora}). Если хотите выбрать другую дату, забронируйте столик на сайте или напишите нам в WhatsApp.",
+    direccion: "Наш адрес: {calle}, {localidad}.",
+    verReserva: "Посмотреть бронь",
+    firma: "El Muro",
+  },
+  he: {
+    asuntoConfirmacion: "השולחן שלכם ב-El Muro: {dia}, {hora}",
+    asuntoCancelacion: "ההזמנה שלכם ב-El Muro בוטלה",
+    asuntoModificacion: "ההזמנה שלכם ב-El Muro עודכנה: {dia}, {hora}",
+    hola: "שלום {nombre},",
+    confirmacion: "נתראה ב{dia} בשעה {hora}. שולחן ל-{personas}.",
+    modificacion: "עדכנו את ההזמנה: נתראה ב{dia} בשעה {hora}. שולחן ל-{personas}.",
+    cancelacion: "ביטלנו את ההזמנה ל{dia} בשעה {hora}, ל-{personas}. כדי לבחור תאריך אחר, אפשר להזמין באתר או לכתוב לנו ב-WhatsApp.",
+    direccion: "אנחנו ב-{calle}, {localidad}.",
+    verReserva: "לצפייה בהזמנה",
+    firma: "El Muro",
+  },
 };
 
 const fill = (s: string, vars: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
@@ -106,7 +167,7 @@ export function template(event: NoticeEvent, d: MailData): { subject: string; ht
     `<a href="${escape(href)}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 18px;border:1px solid ${WALNUT};border-radius:999px;color:${WALNUT};text-decoration:none;font-weight:600">${escape(label)}</a>`;
   const p = (s: string, style = "") => `<p style="margin:0 0 14px;${style}">${escape(s)}</p>`;
 
-  const html = `<!doctype html><html lang="${d.locale}"><head><meta charset="utf-8"><title>${escape(subject)}</title></head>
+  const html = `<!doctype html><html lang="${LANG_TAG[d.locale]}" dir="${DIR[d.locale]}"><head><meta charset="utf-8"><title>${escape(subject)}</title></head>
 <body style="margin:0;background:${PEACH};padding:24px 12px;font-family:Georgia,'Times New Roman',serif;color:${WALNUT}">
 <div style="max-width:560px;margin:0 auto;background:${PAPER};border-radius:24px;padding:28px 24px;font-size:17px;line-height:1.55">
 ${p(t("hola"))}

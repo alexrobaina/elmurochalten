@@ -1,9 +1,10 @@
 // Structured data (schema.org, JSON-LD): Restaurant with its menu (hasMenu).
-// Everything comes from the same data shown on the page: the spreadsheet menu and Config.
+// Everything comes from the same data shown on the page: the spreadsheet menu and Config. Only the enabled languages
+// (AD-9) are listed.
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
 import type { SiteData } from "./site-data";
-import { HOME_PATH, type Locale } from "./i18n";
+import { HOME_PATH, LANG_TAG, languageList, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
 export function structuredData(locale: Locale, data: SiteData) {
@@ -15,7 +16,7 @@ export function structuredData(locale: Locale, data: SiteData) {
     "@id": id,
     name: site.name,
     alternateName: site.longName,
-    description: localize(locale, "meta.description"),
+    description: localize(locale, "meta.description", { idiomas: languageList(data.locales, locale) }),
     url,
     image: [`${SITE_URL}/og.jpg`],
     servesCuisine: [localize(locale, "meta.cuisine"), "Argentina"],
@@ -42,7 +43,7 @@ export function structuredData(locale: Locale, data: SiteData) {
       "@type": "Menu",
       // The menu title can be edited from the panel (AD-21): the same one the page shows.
       name: localize(locale, "c.t", undefined, data.texts).replace(/\*/g, ""),
-      inLanguage: locale,
+      inLanguage: LANG_TAG[locale],
       url: `${url}#carta`,
       hasMenuSection: data.menu.map((s) => ({
         "@type": "MenuSection",
@@ -61,8 +62,8 @@ export function structuredData(locale: Locale, data: SiteData) {
     "@context": "https://schema.org",
     "@graph": [
       restaurant,
-      { "@type": "WebSite", "@id": `${SITE_URL}/#sitio`, url: `${SITE_URL}/`, name: site.longName, inLanguage: ["es", "en", "fr"], publisher: { "@id": id } },
-      { "@type": "WebPage", "@id": `${url}#pagina`, url, name: localize(locale, "meta.title"), inLanguage: locale, isPartOf: { "@id": `${SITE_URL}/#sitio` }, about: { "@id": id } },
+      { "@type": "WebSite", "@id": `${SITE_URL}/#sitio`, url: `${SITE_URL}/`, name: site.longName, inLanguage: data.locales.map((l) => LANG_TAG[l]), publisher: { "@id": id } },
+      { "@type": "WebPage", "@id": `${url}#pagina`, url, name: localize(locale, "meta.title"), inLanguage: LANG_TAG[locale], isPartOf: { "@id": `${SITE_URL}/#sitio` }, about: { "@id": id } },
     ],
   };
 }

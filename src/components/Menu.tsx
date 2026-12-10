@@ -3,13 +3,14 @@ import { isImageKey, hasReferencePhotos } from "@/content/images";
 import type { MenuSectionView } from "@/features/menu/types";
 import { formatPrice } from "@/lib/money";
 import { emphasis } from "@/lib/emphasis";
-import type { Locale } from "@/lib/i18n";
+import { languageList, type Locale } from "@/lib/i18n";
 import { DishPhoto, dishPhotoOrigin, dishPreviewUrl } from "./Photo";
 import { ActiveMenuIndex } from "./ActiveMenuIndex";
 
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
-export function Menu({ locale, t, sections }: { locale: Locale; t: T; sections: MenuSectionView[] | null }) {
+/** `languages`: the site's enabled languages (AD-9), named in the intro ("Nuestra carta, en español, inglés y francés."). */
+export function Menu({ locale, t, sections, languages }: { locale: Locale; t: T; sections: MenuSectionView[] | null; languages: readonly Locale[] }) {
   // Thumbnails don't carry the mark one by one (AD-11): it's stated in the menu note.
   const withReferencePhotos = hasReferencePhotos((sections ?? []).flatMap((s) => s.dishes.map((p) => p.photo)).filter(isImageKey));
   return (
@@ -18,7 +19,7 @@ export function Menu({ locale, t, sections }: { locale: Locale; t: T; sections: 
         <div className="menu-top">
           <h2>{emphasis(t("c.t"))}</h2>
           <p>
-            {t("c.p")} <span className="hover-only">{t("c.hover")}</span>
+            {t("c.p", { idiomas: languageList(languages, locale) })} <span className="hover-only">{t("c.hover")}</span>
           </p>
         </div>
         {sections === null ? (

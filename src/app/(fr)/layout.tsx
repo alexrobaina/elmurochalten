@@ -1,10 +1,13 @@
 import "../globals.css";
-import { Root } from "@/components/Root";
-import { buildMetadata } from "@/lib/metadata";
+import { LocaleRoot, localeMetadata } from "@/components/LocalePages";
 
-export const metadata = buildMetadata("fr");
+export const generateMetadata = localeMetadata("fr");
 export { viewport } from "@/lib/metadata";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <Root locale="fr">{children}</Root>;
+  return (
+    <LocaleRoot locale="fr">
+      {children}
+    </LocaleRoot>
+  );
 }

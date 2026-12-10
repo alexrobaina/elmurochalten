@@ -6,8 +6,8 @@ const isPhoto = (v: string) => v === "locro" || v.startsWith("https://ok/");
 const dish = { ...emptyValues(DISH_SCHEMA), nombre_es: "Locro", precio: "45000", seccion_id: "tradicionales" };
 
 describe("content schema", () => {
-  it("a localized field is three columns", () => {
-    expect(columnsOf(SECTION_SCHEMA)).toEqual(["nombre_es", "nombre_en", "nombre_fr", "visible"]);
+  it("a localized field is one column per locale (eight, AD-9)", () => {
+    expect(columnsOf(SECTION_SCHEMA)).toEqual(["nombre_es", "nombre_en", "nombre_fr", "nombre_de", "nombre_pt", "nombre_zh", "nombre_ru", "nombre_he", "visible"]);
     expect(columnsOf(DISH_SCHEMA)).toContain("descripcion_fr");
   });
 

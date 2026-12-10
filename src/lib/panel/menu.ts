@@ -7,12 +7,14 @@ import { dishValues, sectionValues, type MenuEditorDeps } from "@/features/menu/
 import { isUploadedPhoto, uploadedVariant } from "@/features/photos/urls";
 import type { Locale } from "@/lib/i18n";
 import { getLock, getPhotoStore, getRepos } from "@/lib/container";
+import { loadEnabledLocales } from "@/lib/locales";
 import { log } from "@/lib/log";
 
 export type EditorDish = { id: string; values: Values; thumb?: string; missing: Locale[] };
 /** `id` "" groups dishes whose section no longer exists (edited in the spreadsheet): they can be moved to another one. */
 export type EditorSection = { id: string; values: Values; missing: Locale[]; dishes: EditorDish[] };
-export type EditorData = { sections: EditorSection[]; photoUpload: boolean };
+/** `locales`: the site's enabled languages (AD-9): the form's tabs and what "falta EN" looks at. */
+export type EditorData = { sections: EditorSection[]; photoUpload: boolean; locales: Locale[] };
 
 /**
  * Small preview for the panel: 480 px WebP of a manifest photo or of an uploaded one. Reference (stock) photos get none,
@@ -32,21 +34,21 @@ const inOrder = <T extends { order: number }>(items: T[]) => items.map((x, i) =>
 
 export async function loadMenuEditor(): Promise<{ ok: true; data: EditorData } | { ok: false }> {
   try {
-    const [repos, store] = await Promise.all([getRepos(), getPhotoStore()]);
+    const [repos, store, locales] = await Promise.all([getRepos(), getPhotoStore(), loadEnabledLocales()]);
     const r = await repos.menu.readMenu();
     if (!r.ok) return { ok: false };
     const { sections, dishes } = r.data;
     const dishView = (d: (typeof dishes)[number]): EditorDish => {
       const values = dishValues(d);
-      return { id: d.id, values, thumb: photoThumb(String(values.foto) || undefined), missing: missingTranslations(DISH_SCHEMA, values) };
+      return { id: d.id, values, thumb: photoThumb(String(values.foto) || undefined), missing: missingTranslations(DISH_SCHEMA, values, locales) };
     };
     const list: EditorSection[] = inOrder(sections).map((s) => {
       const values = sectionValues(s);
-      return { id: s.id, values, missing: missingTranslations(SECTION_SCHEMA, values), dishes: inOrder(dishes.filter((d) => d.sectionId === s.id)).map(dishView) };
+      return { id: s.id, values, missing: missingTranslations(SECTION_SCHEMA, values, locales), dishes: inOrder(dishes.filter((d) => d.sectionId === s.id)).map(dishView) };
     });
     const orphans = inOrder(dishes.filter((d) => !sections.some((s) => s.id === d.sectionId)));
     if (orphans.length) list.push({ id: "", values: { nombre_es: "Platos sin sección" }, missing: [], dishes: orphans.map(dishView) });
-    return { ok: true, data: { sections: list, photoUpload: store !== null } };
+    return { ok: true, data: { sections: list, photoUpload: store !== null, locales } };
   } catch (error) {
     log({ event: "panel_menu_read_failed", error });
     return { ok: false };

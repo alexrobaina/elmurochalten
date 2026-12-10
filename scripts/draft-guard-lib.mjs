@@ -47,6 +47,26 @@ export function draftTexts(html) {
   return [...findings];
 }
 
+/**
+ * Draft texts in the dictionaries' string literals (src/content/dictionaries.ts and src/content/translations/*.ts). A
+ * language the owner has switched off isn't prerendered with content (its home is a 404), but she can switch it on
+ * after the deploy (AD-9): its texts are checked here, in the source, so a draft never reaches a page unchecked.
+ */
+export function dictionaryDrafts(source) {
+  const findings = new Set();
+  for (const m of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) for (const t of draftTexts(m[1])) findings.add(t);
+  return [...findings];
+}
+
+/** Is the prerendered page a 404 (a switched-off language's home)? From its .meta next to the HTML. */
+export function isNotFoundPage(htmlPath) {
+  try {
+    return JSON.parse(fs.readFileSync(htmlPath.replace(/\.html$/, ".meta"), "utf8")).status === 404;
+  } catch {
+    return false;
+  }
+}
+
 /** The guard blocks on Vercel deploys (production and preview) or when asked to; ALLOW_DRAFT=1 lets it pass. */
 export function guardMode(env) {
   const strict = env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview" || env.GUARDA_BORRADORES === "estricta";

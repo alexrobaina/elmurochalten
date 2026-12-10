@@ -30,7 +30,7 @@ describe("loadTextsEditor", () => {
   it("an edited row: its values, edited, EN and FR still on the code text, the code texts as placeholders", async () => {
     resetLocal({ Textos: [[...SHEETS.Textos], ["h.lede", "Nueva", "", ""]] });
     const t = await find("h.lede");
-    expect(t.values).toEqual({ texto_es: "Nueva", texto_en: "", texto_fr: "" });
+    expect(t.values).toEqual({ texto_es: "Nueva", texto_en: "", texto_fr: "", texto_de: "", texto_pt: "", texto_zh: "", texto_ru: "", texto_he: "" });
     expect(t.edited).toBe(true);
     expect(t.stale).toEqual(["en", "fr"]);
     expect(t.code).toEqual(codeTexts("h.lede"));

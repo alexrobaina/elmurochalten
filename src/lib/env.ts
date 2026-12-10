@@ -41,6 +41,8 @@ const schema = z
     ANTHROPIC_API_KEY: text,
     /** Panel development clock (DATA_SOURCE=local only): "HH:mm" today or an ISO instant. It runs from there. */
     PANEL_AHORA: text,
+    /** DATA_SOURCE=local only: the sample Config's `idiomas` ("es,en,fr,de,pt,zh,ru,he"), read by src/adapters/local. */
+    LOCAL_IDIOMAS: text,
     // Flags each host sets when building and serving. With none, it's a development machine.
     VERCEL: text,
     NETLIFY: text,

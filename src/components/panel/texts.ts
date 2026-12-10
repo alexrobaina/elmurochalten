@@ -4,10 +4,8 @@ import type { ActionErrorCode } from "@/app/(panel)/panel/actions";
 import type { PanelErrorDetail } from "@/features/bookings/table-choice";
 import { shortTime, tablesText } from "@/features/bookings/board";
 import { formatDate, addDays } from "@/lib/dates";
-import type { Locale } from "@/lib/i18n";
 
-export const LOCALE_NAME: Record<Locale, string> = { es: "español", en: "inglés", fr: "francés" };
-export const LOCALE_OPTION: Record<Locale, string> = { es: "Español", en: "English", fr: "Français" };
+export { LOCALE_NAME, LOCALE_OPTION, LOCALE_TAG } from "./locale-names";
 
 export const ERROR_BANNER = "No pudimos guardar. Probá de nuevo.";
 export const SESSION_BANNER = "Se cerró la sesión. Entrá de nuevo: el último cambio no se guardó.";

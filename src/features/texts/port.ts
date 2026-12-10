@@ -1,12 +1,14 @@
-// Site texts edited from the panel (AD-21, part 2): the Textos tab, `clave | texto_es | texto_en | texto_fr`. It overrides
+// Site texts edited from the panel (AD-21, part 2): the Textos tab, `clave | texto_es | texto_en | texto_fr | texto_de…`
+// (one column per locale, AD-9). It overrides
 // src/content/dictionaries.ts per locale; an empty cell means "the code text".
+import type { Locale } from "@/lib/i18n";
 import type { Result } from "@/lib/result";
 
 /** A Textos row as read: the key as written in the sheet (not yet checked) and its texts ("" = the code text). */
-export type TextRow = { key: string; es: string; en: string; fr: string };
+export type TextRow = { key: string } & Record<Locale, string>;
 
 /**
- * `sheet_missing`: the spreadsheet has no Textos tab (or it lacks a column) yet, it needs
+ * `sheet_missing`: the spreadsheet has no Textos tab (or it lacks one of its first columns, `clave`…`texto_fr`) yet, it needs
  * `npm run sheet-template -- --migrate`. The site then shows the code texts; the panel says so and doesn't save.
  */
 export type TextsReadError = "service_unavailable" | "sheet_missing";

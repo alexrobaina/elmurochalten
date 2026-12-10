@@ -29,7 +29,7 @@ import {
   type SheetValues,
 } from "./parsers";
 import { withFallback } from "./fallback";
-import { column, missingColumns, nextFreeRow, rowOfId, orderRow } from "./rows";
+import { column, missingColumns, missingTextColumns, nextFreeRow, rowOfId, orderRow } from "./rows";
 
 const sheets = () => withFallback<PublicSheets>(readPublicSheets, "public-sheets");
 const bookingSheets = () => withFallback<BookingSheets>(readBookingSheets, "booking-sheets");
@@ -165,7 +165,7 @@ export const menuWriter: MenuWriter = {
 
 /** Textos values → rows. A tab missing a column counts as not migrated: the site keeps the code texts. */
 function textsOf(values: SheetValues): { ok: true; data: TextRow[] } | { ok: false; error: TextsReadError } {
-  const missing = missingColumns("Textos", values[0] ?? []);
+  const missing = missingTextColumns(values[0] ?? []);
   if (missing.length) {
     log({ event: "sheets_texts_not_migrated", missing });
     return fail("sheet_missing");
@@ -216,7 +216,7 @@ export const textsWriter: TextsWriter = {
     try {
       const values = lastTexts ?? (await batchGet(["Textos"] as const)).Textos;
       const header = values[0] ?? [];
-      if (missingColumns("Textos", header).length) return unavailable;
+      if (missingTextColumns(header).length) return unavailable;
       const keyCol = column(header, "clave");
       const keyLetter = letter(keyCol + 1);
       // Rows by `clave`, confirmed by re-reading those cells (AD-14); if someone moved rows, the column is read again.

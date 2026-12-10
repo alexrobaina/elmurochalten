@@ -17,7 +17,9 @@ export function Hero({ locale, t }: { locale: Locale; t: T }) {
           <defs>
             <path id="circ" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0" />
           </defs>
-          <text fontFamily="var(--font-body), Arial, sans-serif" fontSize="10.5" fontWeight="700" letterSpacing="3.2" fill="#EFE8DA">
+          {/* The ring always runs from the path's start: a right-to-left page (Hebrew) would push it off the path. Each word
+              still reads in its own direction. --f-body: the locale's font (Hebrew, Chinese). */}
+          <text direction="ltr" fontFamily="var(--f-body)" fontSize="10.5" fontWeight="700" letterSpacing={locale === "he" || locale === "zh" ? "1.2" : "3.2"} fill="#EFE8DA">
             <textPath href="#circ">{t("badge")}</textPath>
           </text>
         </svg>

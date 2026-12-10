@@ -51,8 +51,8 @@ export function tableValues(t: Table): Values {
 }
 
 /**
- * The Config values the panel edits: integers as the site uses them (the default if missing or invalid, AD-16), the
- * rest as written in the sheet (an invalid WhatsApp shows, so it can be fixed).
+ * The Config values the panel edits: integers and `idiomas` as the site uses them (the default if missing or invalid,
+ * AD-16), the rest as written in the sheet (an invalid WhatsApp shows, so it can be fixed).
  */
 export function configValues(rows: ConfigRow[]): Values {
   const config = buildConfig(rows);
@@ -60,6 +60,8 @@ export function configValues(rows: ConfigRow[]): Values {
   for (const r of rows) if (!raw.has(r.clave)) raw.set(r.clave, r.valor.trim());
   const v: Values = {};
   for (const c of columnsOf(CONFIG_SCHEMA)) v[c] = (INTEGER_KEYS as readonly string[]).includes(c) ? (config[c as ConfigKey] as number) : (raw.get(c) ?? "");
+  // The site's languages as the site reads them (empty = es, en, fr; unknown codes dropped): what the checkboxes show.
+  v.idiomas = config.idiomas.join(",");
   return v;
 }
 

@@ -290,6 +290,12 @@ button.pn-cell { cursor: pointer; }
 .pn-tabs [aria-pressed="true"] { background: var(--nogal); color: var(--papel); }
 .pn-tabs .pn-tab-missing::after { content: ""; position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--miel); }
 .pn-tabs [aria-pressed="true"].pn-tab-missing::after { background: var(--ambar); }
+/* More than four languages on (AD-9): equal columns across the form, so eight fit at 360 px. */
+.pn-tabs-many { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-self: stretch; }
+.pn-tabs-many button { min-width: 0; padding: 0 2px; font-size: 14px; }
+.pn-tabs-many .pn-tab-missing::after { top: 6px; right: 4px; }
+.pn-locale-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); column-gap: 12px; }
+.pn-locale-list input:disabled { opacity: 0.55; }
 .pn-translate { display: flex; flex-direction: column; align-items: flex-start; gap: 0; margin: -6px 0 -8px; }
 .pn-translate .pn-link-button { padding: 0 2px; }
 .pn-translate .pn-link-button[aria-disabled="true"] { color: var(--ink-muted); text-decoration-style: dotted; }

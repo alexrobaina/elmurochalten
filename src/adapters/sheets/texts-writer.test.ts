@@ -44,8 +44,8 @@ describe("texts writer (Sheets)", () => {
   it("reads Textos uncached, by header", async () => {
     const r = await readUnderLock();
     expect(r.ok && r.data).toEqual([
-      { key: "m.k", es: "Casa", en: "", fr: "" },
-      { key: "h.lede", es: "Vieja bajada", en: "Old lede", fr: "" },
+      { key: "m.k", es: "Casa", en: "", fr: "", de: "", pt: "", zh: "", ru: "", he: "" },
+      { key: "h.lede", es: "Vieja bajada", en: "Old lede", fr: "", de: "", pt: "", zh: "", ru: "", he: "" },
     ]);
   });
 

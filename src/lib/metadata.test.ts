@@ -24,6 +24,7 @@ describe("JSON-LD Restaurant", () => {
     availability: { 2: { largeGroup: false, days: [{ date: "2026-11-27", status: "free", times: [{ time: "19:00", status: "free", shared: false }] }] } },
     bookingsEnabled: true,
     texts: {},
+    locales: ["es", "en", "fr"],
   };
 
   it("includes the menu (hasMenu) with prices in ARS and doesn't make up opening hours", () => {

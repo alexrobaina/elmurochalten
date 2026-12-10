@@ -2,6 +2,8 @@
 // Measured on the build (.next), without a browser, as an upper bound:
 //   HTML, CSS and JS gzipped; woff2 fonts named by the CSS (all subsets); photos without loading="lazy"
 //   in their widest AVIF variant; and the motion chunks (GSAP, Lenis) loaded after the content.
+// Every locale's home (AD-9). A language switched off at build time is prerendered as a 404 and isn't measured: build
+// with all eight on to measure them (DATA_SOURCE=local LOCAL_IDIOMAS=es,en,fr,de,pt,zh,ru,he npm run build).
 // Usage: node scripts/check-weight.mjs   (after npm run build)
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +12,16 @@ import zlib from "node:zlib";
 const CAP = 2 * 1024 * 1024;
 const NEXT = path.resolve(".next");
 const PUBLIC = path.resolve("public");
-const PAGES = { "/": "index.html", "/en": "en.html", "/fr": "fr.html" };
+const PAGES = { "/": "index.html", "/en": "en.html", "/fr": "fr.html", "/de": "de.html", "/pt": "pt.html", "/zh": "zh.html", "/ru": "ru.html", "/he": "he.html" };
+
+/** A prerendered 404 (a switched-off language's home), from the .meta next to the HTML. */
+function isNotFound(htmlPath) {
+  try {
+    return JSON.parse(fs.readFileSync(htmlPath.replace(/\.html$/, ".meta"), "utf8")).status === 404;
+  } catch {
+    return false;
+  }
+}
 
 const gz = (buf) => zlib.gzipSync(buf, { level: 9 }).length;
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
@@ -27,6 +38,10 @@ for (const [route, file] of Object.entries(PAGES)) {
   if (!fs.existsSync(htmlPath)) {
     console.error(`✗ ${htmlPath} is missing. Run npm run build first.`);
     process.exit(1);
+  }
+  if (isNotFound(htmlPath)) {
+    console.log(`- ${route.padEnd(4)} switched off in this build (404): not measured`);
+    continue;
   }
   const html = fs.readFileSync(htmlPath, "utf8");
   const parts = { html: gz(Buffer.from(html)), css: 0, js: 0, fonts: 0, photos: 0, motion: 0 };

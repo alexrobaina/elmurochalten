@@ -30,6 +30,24 @@ describe("EntityForm", () => {
     expect(html.indexOf("Traducir lo que falta")).toBeLessThan(html.indexOf('aria-label="Idioma"'));
   });
 
+  it("one tab per enabled language, Spanish first; switched-off ones don't show (AD-9)", () => {
+    const tabs = (html: string) => [...html.matchAll(/aria-pressed="(?:true|false)"[^>]*>([A-Z]{2})/g)].map((m) => m[1]);
+    expect(tabs(render())).toEqual(["ES", "EN", "FR"]);
+    expect(tabs(render({ locales: ["es", "de", "he"] }))).toEqual(["ES", "DE", "HE"]);
+    expect(render({ locales: ["es", "en", "fr", "de", "pt", "zh", "ru", "he"] })).toContain("pn-tabs pn-tabs-many");
+    // Only Spanish on: the fields without tabs.
+    expect(render({ locales: ["es"] })).not.toContain('aria-label="Idioma"');
+  });
+
+  it("Idiomas de la web: a checkbox per language in its own words, Spanish fixed", () => {
+    const schema: EntitySchema = { name: "config", label: "Idiomas", fields: [{ name: "idiomas", label: "Idiomas de la web", type: "locales" }] };
+    const html = render({ schema, initial: { idiomas: "es,en,de" } });
+    for (const name of ["Español", "English", "Français", "Deutsch", "中文", "עברית"]) expect(html).toContain(name);
+    expect((html.match(/type="checkbox"/g) ?? []).length).toBe(8);
+    expect((html.match(/checked=""/g) ?? []).length).toBe(3);
+    expect((html.match(/disabled=""/g) ?? []).length).toBe(1);
+  });
+
   it("an optional select with `empty`: that choice first, selected when the value is empty", () => {
     const schema: EntitySchema = { name: "t", label: "Mesa", fields: [{ name: "foto", label: "Foto de la mesa", type: "select", options: "photos", empty: "Sin foto", placeholder: "Elegí una foto" }] };
     const html = render({ schema, initial: { foto: "" }, options: { photos: [{ value: "salon", label: "El salón" }] } });

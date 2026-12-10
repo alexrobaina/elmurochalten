@@ -73,7 +73,7 @@ describe("textos action", () => {
   it("carta_emails: writes and expires sheet:texts (the three locales on the next load)", async () => {
     signIn("virginia@elmuro.test");
     expect(await saveTextAction("h.lede", values("Nueva bajada"), values())).toEqual({ ok: true, data: { key: "h.lede", changed: ["texto_es"] } });
-    expect(localSheet("Textos")[1]).toEqual(["h.lede", "Nueva bajada", "", ""]);
+    expect(localSheet("Textos")[1]).toEqual(["h.lede", "Nueva bajada", "", "", "", "", "", "", ""]);
     expect(cache.updateTag).toHaveBeenCalledWith("sheet:texts");
     expect(cache.updateTag).not.toHaveBeenCalledWith("sheet:menu");
     expect(cache.refresh).toHaveBeenCalled();

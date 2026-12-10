@@ -1,21 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { dictionaries, localize, translator } from "./dictionaries";
 import { images } from "./images";
+import { TEXT_GROUPS } from "./editable-texts";
+import { LOCALES } from "@/lib/i18n";
 import generated from "./images.generated.json";
 
 describe("dictionary", () => {
-  it("the three locales have the same keys, no empty texts", () => {
+  it("the eight locales have the same keys, no empty texts", () => {
     const keys = Object.keys(dictionaries.es).sort();
-    for (const locale of ["en", "fr"] as const) expect(Object.keys(dictionaries[locale]).sort()).toEqual(keys);
+    expect(Object.keys(dictionaries).sort()).toEqual([...LOCALES].sort());
+    for (const locale of LOCALES) expect(Object.keys(dictionaries[locale]).sort(), locale).toEqual(keys);
     for (const d of Object.values(dictionaries)) for (const v of Object.values(d)) expect(v.trim()).not.toBe("");
   });
 
   it("the {…} placeholders match across locales", () => {
     const marks = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
     for (const k of Object.keys(dictionaries.es) as (keyof typeof dictionaries.es)[]) {
-      expect(marks(dictionaries.en[k]), k).toBe(marks(dictionaries.es[k]));
-      expect(marks(dictionaries.fr[k]), k).toBe(marks(dictionaries.es[k]));
+      for (const locale of LOCALES) expect(marks(dictionaries[locale][k]), `${locale} ${k}`).toBe(marks(dictionaries.es[k]));
     }
+  });
+
+  it("the *italics* spans match across locales (the site draws them in fixed places)", () => {
+    const stars = (s: string) => (s.match(/\*/g) ?? []).length;
+    for (const k of Object.keys(dictionaries.es) as (keyof typeof dictionaries.es)[]) {
+      for (const locale of LOCALES) expect(stars(dictionaries[locale][k]), `${locale} ${k}`).toBe(stars(dictionaries.es[k]));
+    }
+  });
+
+  it("editable texts with a length limit fit it in every locale", () => {
+    for (const group of TEXT_GROUPS)
+      for (const { key, max } of group.keys)
+        if (max) for (const locale of LOCALES) expect(dictionaries[locale][key].length, `${locale} ${key}`).toBeLessThanOrEqual(max);
   });
 
   it("replaces variables", () => {

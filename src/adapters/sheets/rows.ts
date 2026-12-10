@@ -1,6 +1,6 @@
 // Row identity (AD-14): a row is found by `id` and a column by its header, never by position.
 // Pure functions shared by the Sheets adapter and the local one (which keeps the tabs in memory with the same shape).
-import { SHEETS, type SheetName, type SheetValues } from "./parsers";
+import { SHEETS, TEXTS_REQUIRED_COLUMNS, type SheetName, type SheetValues } from "./parsers";
 
 type Cell = string | number | boolean;
 
@@ -9,6 +9,12 @@ const normal = (c: unknown) => String(c ?? "").trim().toLowerCase();
 /** Model columns missing from the real header (without them nothing is written). */
 export const missingColumns = (sheet: SheetName, header: unknown[]) =>
   SHEETS[sheet].filter((c) => !header.some((e) => normal(e) === c));
+
+/**
+ * Textos columns that keep the tab from being used: `clave` and the first three locales. The columns of the locales added
+ * later may be missing (those languages show the code texts until `npm run sheet-template -- --migrate`).
+ */
+export const missingTextColumns = (header: unknown[]) => TEXTS_REQUIRED_COLUMNS.filter((c) => !header.some((e) => normal(e) === c));
 
 /** The row in the sheet's real column order; columns the app doesn't know stay empty. */
 export const orderRow = (header: unknown[], cells: Record<string, Cell>): Cell[] =>

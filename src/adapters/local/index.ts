@@ -27,7 +27,7 @@ import {
   SHEETS,
   type SheetValues,
 } from "@/adapters/sheets/parsers";
-import { column, missingColumns, rowOfId, orderRow } from "@/adapters/sheets/rows";
+import { column, missingTextColumns, rowOfId, orderRow } from "@/adapters/sheets/rows";
 import spreadsheet from "./spreadsheet.json";
 import { panelSamples } from "./samples";
 
@@ -35,6 +35,19 @@ type SheetName = "Secciones" | "Carta" | "Horarios" | "Mesas" | "Config" | "Rese
 const sheets = spreadsheet as unknown as Record<SheetName, SheetValues>;
 
 const copy = (v: SheetValues): SheetValues => v.map((f) => [...f]);
+
+/**
+ * LOCAL_IDIOMAS (development only): the sample Config's `idiomas` (AD-9), e.g. "es,en,fr,de,pt,zh,ru,he" to build and
+ * look at every language without going through the panel. Never in tests.
+ */
+function withLocalLocales(config: SheetValues): SheetValues {
+  const value = process.env.VITEST ? "" : (process.env.LOCAL_IDIOMAS ?? "").trim();
+  if (!value) return config;
+  const row = config.findIndex((r) => r[0] === "idiomas");
+  if (row > 0) config[row][1] = value;
+  else config.push(["idiomas", value]);
+  return config;
+}
 /** `Textos` null: the tab doesn't exist (a spreadsheet not migrated yet; tests use it). */
 type Memory = {
   Reservas: SheetValues;
@@ -60,7 +73,7 @@ memory.Carta ??= copy(sheets.Carta);
 // Horarios, Mesas and Config, editable from the panel's Ajustes (AD-21, part 3b).
 memory.Horarios ??= copy(sheets.Horarios);
 memory.Mesas ??= copy(sheets.Mesas);
-memory.Config ??= copy(sheets.Config);
+memory.Config ??= withLocalLocales(copy(sheets.Config));
 // The site texts (AD-21, part 2): an empty Textos tab (header only), so the site shows the code texts.
 const emptyTexts = (): SheetValues => [[...SHEETS.Textos]];
 if (memory.Textos === undefined) memory.Textos = emptyTexts();
@@ -128,7 +141,7 @@ export const menuWriter: MenuWriter = {
 
 function readLocalTexts() {
   const values = memory.Textos;
-  if (!values || missingColumns("Textos", values[0] ?? []).length) return fail("sheet_missing" as const);
+  if (!values || missingTextColumns(values[0] ?? []).length) return fail("sheet_missing" as const);
   return ok(parseTexts(values).rows);
 }
 
@@ -145,7 +158,7 @@ export const textsWriter: TextsWriter = {
 
   async upsertRows(changes) {
     const values = memory.Textos;
-    if (!values || missingColumns("Textos", values[0] ?? []).length) return unavailable;
+    if (!values || missingTextColumns(values[0] ?? []).length) return unavailable;
     const header = values[0];
     // All or nothing, like a single Sheets write.
     const writes = changes.flatMap((c) => {

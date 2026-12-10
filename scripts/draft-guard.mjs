@@ -1,22 +1,26 @@
 // Build guard (AD-11): the production build fails if "reference" photos remain (in the generated pages
 // or in the src/content/images.ts manifest, from which the spreadsheet can pick them later) or draft
-// texts ([…], "Demo", "boceto") remain in the generated pages. Runs after `next build`.
+// texts ([…], "Demo", "boceto") remain in the generated pages or in the dictionaries (every locale, also the ones
+// switched off, AD-9). Runs after `next build`.
 //   - Blocks on Vercel (VERCEL_ENV=production or preview) or with GUARDA_BORRADORES=estricta.
 //   - ALLOW_DRAFT=1 lets it pass (previews until the photo shoot happens).
 //   - In local builds it only warns.
 // Standalone use: node scripts/draft-guard.mjs   (on the last build)
 import fs from "node:fs";
 import path from "node:path";
-import { guardMode, manifestReferencePhotos, checkPages, findPageFile } from "./draft-guard-lib.mjs";
+import { guardMode, manifestReferencePhotos, checkPages, findPageFile, dictionaryDrafts, isNotFoundPage } from "./draft-guard-lib.mjs";
 
 const NEXT_DIR = path.resolve(".next");
-const PAGES = { "/": "index.html", "/en": "en.html", "/fr": "fr.html" };
+// Every locale's home (AD-9). A switched-off one is prerendered as a 404 with no content: its texts are checked in the
+// dictionaries below.
+const PAGES = { "/": "index.html", "/en": "en.html", "/fr": "fr.html", "/de": "de.html", "/pt": "pt.html", "/zh": "zh.html", "/ru": "ru.html", "/he": "he.html" };
 const { strict, allowed } = guardMode(process.env);
 
 const pages = {};
 const missing = [];
 for (const [route, file] of Object.entries(PAGES)) {
   const f = findPageFile(NEXT_DIR, file);
+  if (f && isNotFoundPage(f)) continue;
   if (f) pages[route] = fs.readFileSync(f, "utf8");
   else missing.push(route);
 }
@@ -39,7 +43,8 @@ if (missing.length) {
 const inPages = checkPages(pages);
 const inManifest = manifestReferencePhotos(fs.readFileSync(path.resolve("src/content/images.ts"), "utf8"));
 const photos = [...new Set([...inPages.photos, ...inManifest])].sort();
-const { texts } = inPages;
+const dictionaries = [path.resolve("src/content/dictionaries.ts"), ...fs.readdirSync(path.resolve("src/content/translations")).filter((f) => f.endsWith(".ts")).map((f) => path.resolve("src/content/translations", f))];
+const texts = [...new Set([...inPages.texts, ...dictionaries.flatMap((f) => dictionaryDrafts(fs.readFileSync(f, "utf8")))])];
 
 if (!photos.length && !texts.length) {
   console.log("✓ Draft guard: no reference photos or draft texts.");

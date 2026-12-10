@@ -1,4 +1,4 @@
-// Automatic translation port (AD-21, part 3): from the Spanish text of a panel form to English and French. The domain
+// Automatic translation port (AD-21, part 3): from the Spanish text of a panel form to the site's other languages. The domain
 // only knows this interface; the Claude adapter (src/adapters/translate/claude.ts) is the only file that imports the
 // Anthropic SDK, and the container (src/lib/container.ts) wires it only when ANTHROPIC_API_KEY is set.
 import type { Locale } from "@/lib/i18n";

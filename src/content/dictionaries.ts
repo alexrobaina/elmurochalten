@@ -1,12 +1,19 @@
-// The single dictionary of fixed copy (AD-9). The same keys in all three locales (a test checks it).
-// Tone: voseo in Spanish, "vous" in French. `*text*` renders in italics (see src/lib/emphasis.tsx).
+// The single dictionary of fixed copy (AD-9). The same keys in all eight locales (a test checks it).
+// Tone: voseo in Spanish, "vous" in French, "Sie" in German, "você" in Portuguese, the polite standard register in Chinese
+// and Russian, neutral Hebrew. `{idiomas}` is the list of the enabled languages' names (languageList in src/lib/i18n.ts).
+// The five newer locales live in src/content/translations/. `*text*` renders in italics (see src/lib/emphasis.tsx).
 // Texts in [brackets] are drafts: the build's draft guard blocks them in production (AD-11).
 import type { Locale } from "@/lib/i18n";
+import { de } from "./translations/de";
+import { he } from "./translations/he";
+import { pt } from "./translations/pt";
+import { ru } from "./translations/ru";
+import { zh } from "./translations/zh";
 
 const es = {
   "meta.title": "El Muro · Fonda gourmet en El Chaltén | Cocina de montaña",
   "meta.description":
-    "Goulash de cordero, locro y cordero patagónico en un salón de madera que mira a la cordillera. Av. San Martín 948, El Chaltén. Carta en español, inglés y francés y reservas online.",
+    "Goulash de cordero, locro y cordero patagónico en un salón de madera que mira a la cordillera. Av. San Martín 948, El Chaltén. Carta en {idiomas} y reservas online.",
   "meta.ogAlt": "El salón de El Muro, en El Chaltén",
   "meta.cuisine": "Cocina de montaña patagónica",
   "skip": "Saltar al contenido",
@@ -53,7 +60,7 @@ const es = {
   "ref": "Foto de referencia",
   "refs": "Fotos de referencia",
   "c.t": "La *carta*",
-  "c.p": "Nuestra carta, en español, inglés y francés.",
+  "c.p": "Nuestra carta, en {idiomas}.",
   "c.hover": "Pasá el mouse por un plato para verlo.",
   "c.note": "Precios en pesos argentinos.",
   "c.indice": "Secciones de la carta",
@@ -77,7 +84,7 @@ const es = {
   "p.d4": "Manos haciendo el repulgue de las empanadas, harina sobre la mesa. Horizontal.",
   "p.d5": "Una copa de tinto en la mesa y la montaña desenfocada atrás. Vertical.",
   "fa.1": "temporadas cocinando en El Chaltén",
-  "fa.2": "idiomas en la carta: español, inglés y francés",
+  "fa.2": "idiomas en la carta: {idiomas}",
   "fa.3": "abrimos todos los días, hasta las 22:30",
   "mo.aria": "El Chaltén",
   "mo.k": "Dónde estamos",
@@ -209,7 +216,7 @@ export type Dictionary = Record<TextKey, string>;
 const en: Dictionary = {
   "meta.title": "El Muro · Mountain bistro in El Chaltén | Patagonian cooking",
   "meta.description":
-    "Lamb goulash, locro and Patagonian lamb in a wooden dining room facing the Andes. Av. San Martín 948, El Chaltén. Menu in Spanish, English and French, and online booking.",
+    "Lamb goulash, locro and Patagonian lamb in a wooden dining room facing the Andes. Av. San Martín 948, El Chaltén. Menu in {idiomas}, and online booking.",
   "meta.ogAlt": "El Muro's dining room, in El Chaltén",
   "meta.cuisine": "Patagonian mountain cooking",
   "skip": "Skip to content",
@@ -256,7 +263,7 @@ const en: Dictionary = {
   "ref": "Reference photo",
   "refs": "Reference photos",
   "c.t": "The *menu*",
-  "c.p": "Our menu, in Spanish, English and French.",
+  "c.p": "Our menu, in {idiomas}.",
   "c.hover": "Hover a dish to see it.",
   "c.note": "Prices in Argentine pesos.",
   "c.indice": "Menu sections",
@@ -280,7 +287,7 @@ const en: Dictionary = {
   "p.d4": "Hands crimping empanadas, flour on the table. Landscape.",
   "p.d5": "A glass of red on the table, the mountain blurred behind. Portrait.",
   "fa.1": "seasons cooking in El Chaltén",
-  "fa.2": "languages on the menu: Spanish, English and French",
+  "fa.2": "languages on the menu: {idiomas}",
   "fa.3": "we open every day, until 10:30 pm",
   "mo.aria": "El Chaltén",
   "mo.k": "Where we are",
@@ -408,7 +415,7 @@ const en: Dictionary = {
 const fr: Dictionary = {
   "meta.title": "El Muro · Auberge gourmande à El Chaltén | Cuisine de montagne",
   "meta.description":
-    "Goulasch d’agneau, locro et agneau de Patagonie dans une salle en bois face à la cordillère. Av. San Martín 948, El Chaltén. Carte en espagnol, anglais et français, et réservation en ligne.",
+    "Goulasch d’agneau, locro et agneau de Patagonie dans une salle en bois face à la cordillère. Av. San Martín 948, El Chaltén. Carte en {idiomas}, et réservation en ligne.",
   "meta.ogAlt": "La salle d’El Muro, à El Chaltén",
   "meta.cuisine": "Cuisine de montagne de Patagonie",
   "skip": "Aller au contenu",
@@ -455,7 +462,7 @@ const fr: Dictionary = {
   "ref": "Photo de référence",
   "refs": "Photos de référence",
   "c.t": "La *carte*",
-  "c.p": "Notre carte, en espagnol, anglais et français.",
+  "c.p": "Notre carte, en {idiomas}.",
   "c.hover": "Survolez un plat pour le voir.",
   "c.note": "Prix en pesos argentins.",
   "c.indice": "Sections de la carte",
@@ -479,7 +486,7 @@ const fr: Dictionary = {
   "p.d4": "Des mains qui ferment les empanadas, farine sur la table. Horizontal.",
   "p.d5": "Un verre de rouge sur la table, la montagne floue derrière. Vertical.",
   "fa.1": "saisons de cuisine à El Chaltén",
-  "fa.2": "langues sur la carte : espagnol, anglais et français",
+  "fa.2": "langues sur la carte : {idiomas}",
   "fa.3": "ouvert tous les jours, jusqu’à 22 h 30",
   "mo.aria": "El Chaltén",
   "mo.k": "Où nous trouver",
@@ -604,7 +611,7 @@ const fr: Dictionary = {
   "nf.back": "Retour à l’accueil",
 };
 
-export const dictionaries: Record<Locale, Dictionary> = { es, en, fr };
+export const dictionaries: Record<Locale, Dictionary> = { es, en, fr, de, pt, zh, ru, he };
 
 /**
  * Texts saved from the panel's Textos screen (AD-21, part 2), by locale. They win over this file in their own locale

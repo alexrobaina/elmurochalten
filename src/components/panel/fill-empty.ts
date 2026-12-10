@@ -16,7 +16,7 @@ const text = (v: Values, c: string) => String(v[c] ?? "").trim();
 
 /**
  * `sent`: the values sent to translate; `current`: the form now; `translated`: the answer by column. Only localized
- * EN/FR columns of the schema whose field is still empty (blank counts as empty) and whose Spanish is unchanged.
+ * non-Spanish columns of the schema whose field is still empty (blank counts as empty) and whose Spanish is unchanged.
  */
 export function fillEmpty(sent: Values, current: Values, translated: Values, schema: EntitySchema): FillResult {
   const values = { ...current };

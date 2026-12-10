@@ -1,14 +1,15 @@
 // Declarative content schemas (AD-21): what fields an editable entity has, from which the panel builds its form
 // and the server its zod validation. The field `name` is the spreadsheet column (`nombre`); a localized field
-// becomes three columns (`nombre_es`, `nombre_en`, `nombre_fr`). Reused by the menu editor (part 1), the site texts
+// becomes one column per locale (`nombre_es`, `nombre_en`, `nombre_fr`, `nombre_de`…, AD-9). Reused by the menu editor (part 1), the site texts
 // (part 2) and other clients. Plain data with no server code: client components import it too.
 import { z } from "zod";
-import { LOCALES, type Locale } from "@/lib/i18n";
+import { DEFAULT_ENABLED, LOCALES, parseLocaleList, type Locale } from "@/lib/i18n";
 
-export type FieldType = "text" | "longtext" | "integer" | "checkbox" | "select" | "photo" | "time" | "email" | "phone";
+/** `locales`: which site languages are on (AD-9), as "es,en,de" (Spanish always first and always on). */
+export type FieldType = "text" | "longtext" | "integer" | "checkbox" | "select" | "photo" | "time" | "email" | "phone" | "locales";
 
 export type Field = {
-  /** Column name, or its base if `localized` (`nombre` → `nombre_es`, `nombre_en`, `nombre_fr`). */
+  /** Column name, or its base if `localized` (`nombre` → `nombre_es`, `nombre_en`… one per locale). */
   name: string;
   /** Label in the panel (Spanish, AD-8). */
   label: string;
@@ -163,7 +164,11 @@ export const placeholderMarks = (text: string): string[] => (text.match(/\{\w+\}
 /** Does `text` carry exactly the placeholders of `reference` (same ones, same count, any order)? */
 export const sameMarks = (text: string, reference: string) => placeholderMarks(text).join() === placeholderMarks(reference).join();
 
-/** zod object for a schema's columns. Unknown keys are dropped; every column must be present. */
+/**
+ * zod object for a schema's columns. Unknown keys are dropped; every column must be present, except the translations
+ * (a localized field's non-Spanish columns): an absent one is left out of the result, so it is neither checked nor
+ * written (a form that only knows some languages, like one opened before a language was added, AD-9).
+ */
 export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
   const shape: Record<string, z.ZodType> = {};
   for (const f of schema.fields) {
@@ -207,6 +212,14 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
           shape[column] = required ? s.pipe(z.string().min(1)) : s;
           break;
         }
+        case "locales":
+          // Only the built-in languages: an unknown code from the panel is invalid (the site would just ignore it).
+          shape[column] = z
+            .string()
+            .max(200)
+            .refine((v) => parseLocaleList(v).unknown.length === 0)
+            .transform((v) => parseLocaleList(v).locales.join(","));
+          break;
         case "photo":
           shape[column] = z
             .string()
@@ -217,6 +230,7 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
       }
       const extra = ctx.valid?.[column];
       if (extra) shape[column] = shape[column].refine((v) => v === "" || (typeof v === "string" ? extra(v) : extra(String(v))));
+      if (f.localized && !primary) shape[column] = shape[column].optional();
     }
   }
   return z.object(shape);
@@ -225,13 +239,16 @@ export function zodOf(schema: EntitySchema, ctx: ValidationContext = {}) {
 /** Columns with a problem in a zod error, without duplicates (for "Revisá 2 datos: …"). */
 export const invalidColumns = (error: z.ZodError) => [...new Set(error.issues.map((i) => String(i.path[0])))];
 
-/** Locales with a missing translation of any filled-in localized text field ("falta EN/FR"). */
-export function missingTranslations(schema: EntitySchema, values: Values): Locale[] {
+/**
+ * Locales with a missing translation of any filled-in localized text field ("falta EN/FR"). `locales`: the ones to look
+ * at (the site's enabled languages; es, en and fr by default); a switched-off language is never "missing".
+ */
+export function missingTranslations(schema: EntitySchema, values: Values, locales: readonly Locale[] = DEFAULT_ENABLED): Locale[] {
   const missing = new Set<Locale>();
   for (const f of schema.fields) {
     if (!isLocalizedText(f)) continue;
     if (String(values[columnOf(f, "es")] ?? "").trim() === "") continue;
-    for (const l of LOCALES) if (l !== "es" && String(values[columnOf(f, l)] ?? "").trim() === "") missing.add(l);
+    for (const l of locales) if (l !== "es" && String(values[columnOf(f, l)] ?? "").trim() === "") missing.add(l);
   }
   return LOCALES.filter((l) => missing.has(l));
 }

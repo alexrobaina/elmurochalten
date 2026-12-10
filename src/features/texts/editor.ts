@@ -16,7 +16,7 @@ export type TextEditResult<T> = { ok: true; data: T } | { ok: false; error: Text
 export type TextsEditorDeps = LockDeps & { writer: TextsWriter };
 
 /**
- * Saves one site text in ES/EN/FR. Writes only the columns the person changed (`values` against `base`, what the form
+ * Saves one site text in its languages. Writes only the columns the person changed (`values` against `base`, what the form
  * opened with) that differ from the sheet now: a cell changed in the sheet meanwhile and left alone in the form keeps
  * the sheet's value. A key with no row yet gets one. Emptying a text leaves its cell empty: the site shows the code text.
  * Lock busy: `busy_retry`. Sheet down or not migrated, exception or no time left: `service_unavailable`.

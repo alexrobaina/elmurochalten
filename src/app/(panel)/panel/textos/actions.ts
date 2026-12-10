@@ -2,7 +2,7 @@
 // Textos screen server action (AD-21, part 2). It validates its input (an editable key, lengths and the code text's
 // `{placeholders}`), checks the session, the panel allowlist and `carta_emails` (the same permission as Carta), writes
 // through the texts editor (under the `textos` lock) and, if it wrote, expires `sheet:texts` and refreshes: the site
-// shows the change in the three locales on its next load, within seconds.
+// shows the change in every locale on its next load, within seconds.
 import { refresh } from "next/cache";
 import type { Values } from "@/features/content/schema";
 import { saveText, type TextEditError, type TextEditResult, type TextsEditorDeps } from "@/features/texts/editor";
@@ -29,7 +29,7 @@ async function withTexts<T>(fn: (deps: TextsEditorDeps) => Promise<TextsResponse
   return fn(deps);
 }
 
-/** After a write: the site (its three locales) and this screen read again (AD-10). */
+/** After a write: the site (all its locales) and this screen read again (AD-10). */
 function afterWrite<T extends { changed: string[] }>(r: TextEditResult<T>): TextEditResult<T> {
   if (!r.ok || !r.data.changed.length) return r;
   expireTags([TAGS.texts]);
@@ -40,7 +40,7 @@ function afterWrite<T extends { changed: string[] }>(r: TextEditResult<T>): Text
 }
 
 /**
- * Saves one site text in ES/EN/FR. `base` is what the form opened with: only what the person changed is written, so a
+ * Saves one site text in its languages. `base` is what the form opened with: only what the person changed is written, so a
  * change made in the spreadsheet meanwhile isn't overwritten. An empty text means "the code text".
  */
 export async function saveTextAction(key: string, values: Values, base: Values): Promise<TextsResponse<{ key: string; changed: string[] }>> {

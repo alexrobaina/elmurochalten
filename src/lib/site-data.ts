@@ -1,7 +1,8 @@
 // Data for a site page, built from the services.
+import { notFound } from "next/navigation";
 import { buildMenu, featuredDish } from "@/features/menu/service";
 import type { DishView, MenuSectionView } from "@/features/menu/types";
-import { getConfig } from "@/features/config/service";
+import { enabledLocales, getConfig } from "@/features/config/service";
 import type { Config } from "@/features/config/types";
 import type { AvailabilityByPartySize } from "@/features/bookings/contract";
 import type { TextOverrides } from "@/content/dictionaries";
@@ -22,6 +23,8 @@ export type SiteData = {
   bookingsEnabled: boolean;
   /** Texts saved from the panel (Textos tab, AD-21). Empty: the tab is empty, missing or down, and the code texts show. */
   texts: TextOverrides;
+  /** The site's enabled languages (Config `idiomas`, AD-9): the switcher, hreflang and JSON-LD. Spanish first. */
+  locales: Locale[];
 };
 
 /** The Textos overrides. Never throws: whatever happens, the site falls back to the code texts. */
@@ -35,6 +38,10 @@ async function loadTexts(repos: Repos): Promise<TextOverrides> {
   }
 }
 
+/**
+ * A locale's home page data. A language the owner switched off (AD-9) has no home: notFound() (404). Spanish is always on.
+ * Its booking pages keep working: bookings made in that language still get their mails and links.
+ */
 export async function loadSite(locale: Locale): Promise<SiteData> {
   const repos = await getRepos();
   const [menu, { config, available }, availability, texts] = await Promise.all([
@@ -43,12 +50,15 @@ export async function loadSite(locale: Locale): Promise<SiteData> {
     loadAvailability(),
     loadTexts(repos),
   ]);
+  const locales = enabledLocales(config);
+  if (!locales.includes(locale)) notFound();
   return {
-    menu: menu.ok ? buildMenu(menu.data, locale) : null,
-    featured: menu.ok ? featuredDish(menu.data, config.plato_destacado, locale) : null,
+    menu: menu.ok ? buildMenu(menu.data, locale, locales) : null,
+    featured: menu.ok ? featuredDish(menu.data, config.plato_destacado, locale, locales) : null,
     config,
     availability,
     bookingsEnabled: available && availability !== null,
     texts,
+    locales,
   };
 }

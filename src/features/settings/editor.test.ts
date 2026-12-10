@@ -250,6 +250,20 @@ describe("settings editor · Config", () => {
     expect((await getConfig(configRepo)).config.horario_atencion_es).toBe("-Todos los días");
   });
 
+  it("languages (Idiomas de la web): normalised, Spanish always; an unknown code is invalid_data; German on → the site's config", async () => {
+    const base = await configBase();
+    expect(base.idiomas).toBe("es,en,fr");
+    expect(validConfigValues("languages", { idiomas: "es,xx" }, { dishes: [] })).toMatchObject({ ok: false, detail: { fields: ["idiomas"] } });
+    expect(validConfigValues("languages", { idiomas: "DE,en" }, { dishes: [] })).toEqual({ ok: true, data: { idiomas: "es,en,de" } });
+    const r = await saveConfig("languages", { idiomas: "es,en,fr,de" }, base, deps());
+    expect(r).toEqual({ ok: true, data: { changed: ["idiomas"] } });
+    expect(configCell("idiomas")).toBe("es,en,fr,de");
+    expect((await getConfig(configRepo)).config.idiomas).toEqual(["es", "en", "fr", "de"]);
+    // French off.
+    await saveConfig("languages", { idiomas: "es,en,de" }, await configBase(), deps());
+    expect((await getConfig(configRepo)).config.idiomas).toEqual(["es", "en", "de"]);
+  });
+
   it("signature dish: one of the menu's or none", async () => {
     const base = await configBase();
     expect(validConfigValues("featured", { plato_destacado: "inventado" }, { dishes: ["locro"] })).toMatchObject({ ok: false, detail: { fields: ["plato_destacado"] } });

@@ -84,11 +84,12 @@ describe("migrate-spreadsheet.gs", () => {
   });
 
   it("carries the Textos tab (every column as text) for new spreadsheets and the migration", () => {
-    expect(SHEETS.Textos).toEqual(["clave", "texto_es", "texto_en", "texto_fr"]);
-    expect(code).toContain('"Textos":["text","text","text","text"]');
+    const columns = ["clave", ...["es", "en", "fr", "de", "pt", "zh", "ru", "he"].map((l) => `texto_${l}`)];
+    expect(SHEETS.Textos).toEqual(columns);
+    expect(code).toContain(`"Textos":${JSON.stringify(columns.map(() => "text"))}`);
     const create = fs.readFileSync(path.join(dir, "output", "create-spreadsheet.gs"), "utf8");
-    expect(create).toContain('"Textos":["clave","texto_es","texto_en","texto_fr"]');
-    expect(fs.readFileSync(path.join(dir, "output", "Textos.csv"), "utf8")).toBe("clave,texto_es,texto_en,texto_fr\n");
+    expect(create).toContain(`"Textos":${JSON.stringify(columns)}`);
+    expect(fs.readFileSync(path.join(dir, "output", "Textos.csv"), "utf8")).toBe(`${columns.join()}\n`);
   });
 
   it("migrates an old spreadsheet without touching rows, reports old keys and changes nothing the second time", () => {
@@ -123,5 +124,26 @@ describe("migrate-spreadsheet.gs", () => {
     p.run();
     expect(JSON.stringify(Object.fromEntries(Object.entries(p.sheets).map(([n, s]) => [n, s.cells])))).toBe(before);
     expect(p.logs.at(-1)).toBe("La planilla ya estaba al día.");
+  });
+
+  it("the five newer locales (AD-9): their columns appended to an es/en/fr spreadsheet, rows untouched, and the idiomas key", () => {
+    const added = ["de", "pt", "zh", "ru", "he"];
+    const old = (cols: readonly string[]) => cols.filter((c) => !added.some((l) => c.endsWith(`_${l}`)));
+    const dish = old(SHEETS.Carta).map((c) => (c === "id" ? "locro" : c === "nombre_es" ? "Locro" : c === "precio" ? 40000 : ""));
+    const p = fakeSpreadsheet({
+      Secciones: { values: [old(SHEETS.Secciones), ["s", 1, "Platos", "", "", true]] },
+      Carta: { values: [old(SHEETS.Carta), dish] },
+      Textos: { values: [old(SHEETS.Textos), ["h.lede", "Nueva", "", ""]] },
+      Config: { values: [["clave", "valor"], ["horario_atencion_es", "Todos los días"]] },
+    });
+    p.run();
+    expect(p.sheets.Carta.cells[0].slice(old(SHEETS.Carta).length)).toEqual(added.flatMap((l) => [`nombre_${l}`]).concat(added.map((l) => `descripcion_${l}`)));
+    expect(p.sheets.Carta.cells[1].slice(0, dish.length)).toEqual(dish);
+    expect(p.sheets.Secciones.cells[0].slice(-5)).toEqual(added.map((l) => `nombre_${l}`));
+    expect(p.sheets.Textos.cells[0].slice(-5)).toEqual(added.map((l) => `texto_${l}`));
+    expect(p.sheets.Textos.cells[1]).toEqual(["h.lede", "Nueva", "", ""]);
+    const keys = p.sheets.Config.cells.slice(1).map((f) => f[0]);
+    expect(keys).toEqual(expect.arrayContaining(["idiomas", ...added.map((l) => `horario_atencion_${l}`)]));
+    expect(p.logs.at(-1)).toContain("Carta.nombre_de");
   });
 });

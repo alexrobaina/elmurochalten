@@ -1,6 +1,6 @@
 # El Muro · web
 
-Public site for El Muro (a gourmet fonda in El Chaltén) in Spanish (`/`), English (`/en`) and French (`/fr`), with the menu and configuration read from Google Sheets. Built by Lenga Studio.
+Public site for El Muro (a gourmet fonda in El Chaltén) in up to eight languages: Spanish (`/`), English (`/en`), French (`/fr`), German (`/de`), Portuguese (`/pt`), Chinese (`/zh`), Russian (`/ru`) and Hebrew (`/he`), switched on and off from the panel (es, en and fr by default), with the menu and configuration read from Google Sheets. Built by Lenga Studio.
 
 Architecture: `lenga-studio/_bmad-output/planning-artifacts/architecture/architecture-el-muro-2026-11-24/ARCHITECTURE-SPINE.md` (the AD-n decisions are cited in the code). Design: the approved mockup in `lenga-studio/08-diseno/clientes/el-muro/boceto/`.
 
@@ -27,7 +27,7 @@ npm run dev                  # http://localhost:3000
 ## Structure
 
 ```text
-src/app/(es) (en)/en (fr)/fr   one root layout per locale, page, not-found and no-encontrada
+src/app/(es) (en)/en … (he)/he one root layout per locale (src/components/LocalePages.tsx), page, not-found and no-encontrada
 src/app/actions.ts            server action for the booking widget
 src/app/(panel)/panel/         team panel (its own root layout, Google login, actions); see docs/panel.md
 src/proxy.ts                   unknown routes → the locale's 404 page
@@ -36,7 +36,7 @@ src/features/{menu,texts,content,translate,config,bookings,notices,panel}/   dom
 src/adapters/sheets/           Google Sheets (the only one importing googleapis), zod parsers, tagged cache
 src/adapters/local/            the same ports with sample data (real menu from the PDF)
 src/adapters/translate/        panel translation with Claude (the only one importing @anthropic-ai/sdk) and a local fake
-src/content/                   ES/EN/FR dictionary, the texts editable from the panel, photo manifest with origin, site.ts
+src/content/                   dictionary (es/en/fr; the other locales in translations/), the texts editable from the panel, photo manifest with origin, site.ts
 src/lib/                       container, env, dates, metadata, JSON-LD
 scripts/                       photos, weight, draft guard, spreadsheet template
 fotos/                         original photos

@@ -4,21 +4,34 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
-import type { TranslationRequest, TranslationResult, Translator } from "@/features/translate/port";
+import type { TargetLocale, TranslationRequest, TranslationResult, Translator } from "@/features/translate/port";
 import { log } from "@/lib/log";
 
 export const MODEL = "claude-opus-5-5";
-/** A form has at most a few short fields: a dish is ~700 characters in two languages. */
-const MAX_TOKENS = 4096;
-/** Per attempt, with one retry: the person waits ~25 s at worst before "No pudimos traducir ahora". */
-const TIMEOUT_MS = 12_000;
+/** A form has at most a few short fields: a dish is ~700 characters in two languages, ~2500 in seven. */
+const MAX_TOKENS = 8192;
+/** Per attempt, with one retry: seven languages take longer to write than two; ~60 s at worst before "No pudimos traducir ahora". */
+const TIMEOUT_MS = 30_000;
 
-const LANGUAGE = { en: "English", fr: "French" } as const;
+const LANGUAGE: Record<TargetLocale, string> = {
+  en: "English",
+  fr: "French",
+  de: "German",
+  pt: "Brazilian Portuguese",
+  zh: "Simplified Chinese",
+  ru: "Russian",
+  he: "Hebrew",
+};
 
 export const SYSTEM_PROMPT = [
   "You translate the website texts of El Muro, a small mountain restaurant in El Chaltén, Patagonia (Argentina), from Argentine Spanish.",
   "English: natural and warm, the way a native speaker would write a restaurant menu or website, not a word-for-word rendering.",
   'French: natural, addressing the reader as "vous".',
+  'German: natural, addressing the reader as "Sie".',
+  'Brazilian Portuguese (pt-BR): natural, addressing the reader as "você".',
+  "Simplified Chinese (mainland usage): the standard polite register, full-width punctuation; Latin names stay in Latin script.",
+  'Russian: natural, the polite "вы".',
+  "Hebrew: modern and neutral, preferring plural or impersonal phrasing to a gendered singular; no niqqud; Latin names stay in Latin script.",
   "Keep proper names and the names of typical dishes as they are (locro, goulash, empanadas, milanesa, guiso); translate the words around them.",
   "Do not invent: translate only what the Spanish says, without adding details, and keep its tone and roughly its length.",
   "Follow each field's rules and never go over its max characters.",

@@ -2,18 +2,22 @@
 // Top bar, full-screen menu (popover: opens and closes even without JS) and floating booking button.
 import { useEffect, useRef, useState } from "react";
 import { emphasis } from "@/lib/emphasis";
+import type { Locale } from "@/lib/i18n";
 import { Arch } from "./Logo";
 
 type Props = {
-  locale: "es" | "en" | "fr";
+  locale: Locale;
   t: Record<
     "brand.aria" | "nav.aria" | "nav.dia" | "nav.carta" | "nav.lugar" | "nav.reservar" | "cta.mesa" | "lang.aria" | "menu.abrir" | "menu.cerrar" | "ov.dia" | "ov.res",
     string
   >;
+  /** The top bar's language switcher (a drop-down with more than three languages). */
   locales: React.ReactNode;
+  /** The full-screen menu's (every language in sight). */
+  localesMenu: React.ReactNode;
 };
 
-export function Header({ t, locales }: Props) {
+export function Header({ t, locales, localesMenu }: Props) {
   const nav = useRef<HTMLElement>(null);
   const fab = useRef<HTMLAnchorElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -34,6 +38,21 @@ export function Header({ t, locales }: Props) {
     handleScroll();
     addEventListener("scroll", handleScroll, { passive: true });
     return () => removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // The language drop-down (<details>) closes on a click outside it or on Escape, like any menu.
+  useEffect(() => {
+    const close = (e: Event) => {
+      for (const d of document.querySelectorAll<HTMLDetailsElement>("details.lang-menu[open]")) {
+        if (e instanceof KeyboardEvent ? e.key === "Escape" : !d.contains(e.target as Node)) d.open = false;
+      }
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", close);
+    };
   }, []);
 
   useEffect(() => {
@@ -90,7 +109,7 @@ export function Header({ t, locales }: Props) {
         <a href="#carta">{t["nav.carta"]}</a>
         <a href="#lugar">{t["nav.lugar"]}</a>
         <a href="#reservar">{emphasis(t["ov.res"])}</a>
-        {locales}
+        {localesMenu}
       </div>
       <a className="btn btn-amber fab" id="fab" href="#reservar" ref={fab}>
         {t["nav.reservar"]}

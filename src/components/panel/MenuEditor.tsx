@@ -10,6 +10,7 @@ import type { EditorData, EditorDish, EditorSection } from "@/lib/panel/menu";
 import type { Locale } from "@/lib/i18n";
 import { formatPrice } from "@/lib/money";
 import { EntityForm, type PendingPhoto, type TranslateOutcome } from "./EntityForm";
+import { andList, LOCALE_TAG } from "./locale-names";
 import { usePanel } from "./PanelClient";
 import { Sheet } from "./Sheet";
 import { ERROR_BANNER } from "./texts";
@@ -30,10 +31,8 @@ type Target = {
 };
 
 const SCHEMA: Record<MenuKind, EntitySchema> = { section: SECTION_SCHEMA, dish: DISH_SCHEMA };
-const LOCALE_TAG: Record<Locale, string> = { es: "ES", en: "EN", fr: "FR" };
-
-/** "falta EN", "falta EN y FR". */
-export const missingText = (missing: Locale[]) => (missing.length ? `falta ${missing.map((l) => LOCALE_TAG[l]).join(" y ")}` : "");
+/** "falta EN", "falta EN y FR", "falta EN, DE y PT". */
+export const missingText = (missing: Locale[]) => (missing.length ? `falta ${andList(missing.map((l) => LOCALE_TAG[l]))}` : "");
 
 const nameOf = (v: Values) => String(v.nombre_es ?? "");
 
@@ -248,6 +247,7 @@ export function MenuEditor({ data, canTranslate = false }: { data: EditorData; c
           thumb={sheet.dish?.thumb}
           options={{ sections: realSections.map((x) => ({ value: x.id, label: nameOf(x.values) })) }}
           photoUpload={data.photoUpload}
+          locales={data.locales}
           sending={sending}
           message={message}
           invalid={invalid}
@@ -288,6 +288,8 @@ function MenuSheet(p: {
   thumb?: string;
   options: Record<string, { value: string; label: string }[]>;
   photoUpload: boolean;
+  /** The site's enabled languages: the form's tabs (AD-9). */
+  locales: Locale[];
   sending: string | null;
   message: string | null;
   invalid: string[];
@@ -314,7 +316,7 @@ function MenuSheet(p: {
           <p>
             {blocked
               ? `Esta sección tiene ${p.dishCount === 1 ? "1 plato" : `${p.dishCount} platos`}. Para borrarla, primero pasalos a otra sección o borralos.`
-              : `Sale de la carta y de la planilla, en los tres idiomas${t.kind === "dish" ? ", con su foto" : ""}. No se puede deshacer: si solo querés que no se vea, destildá "Se ve en la carta".`}
+              : `Sale de la carta y de la planilla, en todos los idiomas${t.kind === "dish" ? ", con su foto" : ""}. No se puede deshacer: si solo querés que no se vea, destildá "Se ve en la carta".`}
           </p>
           {p.message ? (
             <p className="pn-message" role="alert">
@@ -345,6 +347,7 @@ function MenuSheet(p: {
         options={p.options}
         photoThumb={p.thumb}
         photoUpload={p.photoUpload}
+        locales={p.locales}
         invalid={p.invalid}
         message={p.message}
         sending={p.sending === "save"}

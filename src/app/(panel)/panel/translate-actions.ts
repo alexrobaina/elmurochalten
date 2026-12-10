@@ -1,7 +1,8 @@
 "use server";
 // "Traducir lo que falta" (AD-21, part 3), shared by the Carta (sections and dishes) and Textos forms. It checks the
 // session, the panel allowlist and `carta_emails` (the same permission as editing them) first, then the input, before
-// calling the translator; it sends it only the form's Spanish texts and returns the empty EN/FR fields filled in. It
+// calling the translator; it sends it only the form's Spanish texts and returns the empty fields of the enabled languages
+// filled in. It
 // writes nothing: the form keeps them until the person taps Guardar.
 import { editableText } from "@/content/editable-texts";
 import { localizedTextSchema, zodOf, type EntitySchema, type Values } from "@/features/content/schema";
@@ -10,6 +11,7 @@ import { codeTexts } from "@/features/texts/service";
 import { textMax, textRuleError, textSchema } from "@/features/texts/schema";
 import { translateMissing, type TranslateError, type TranslationCheck } from "@/features/translate/service";
 import { getTranslator } from "@/lib/container";
+import { loadEnabledLocales } from "@/lib/locales";
 import { actionSession, canEditMenu } from "@/lib/panel/session";
 
 export type TranslateActionError = TranslateError | "invalid_data" | "session_expired" | "no_access" | "service_unavailable" | "translate_unavailable";
@@ -53,5 +55,6 @@ export async function translateAction(kind: TranslateKind, values: Values): Prom
   if (!texts) return { ok: false, error: "invalid_data" };
   const translator = await getTranslator().catch(() => null);
   if (!translator) return { ok: false, error: "translate_unavailable" };
-  return translateMissing(target.schema, texts, translator, target.check);
+  // Only the languages the site shows (AD-9): a switched-off one is never filled in.
+  return translateMissing(target.schema, texts, translator, target.check, await loadEnabledLocales());
 }

@@ -1,5 +1,6 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 import { isMail } from "@/features/content/schema";
+import { parseLocaleList, type Locale } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import { CONFIG_KEYS, DEFAULT_CONFIG, INTEGER_KEYS, LIMITS, type ConfigKey, type Config, type ConfigRow, type IntegerKey } from "./types";
 import type { ConfigRepo } from "./port";
@@ -46,6 +47,12 @@ export function readConfigValue<K extends ConfigKey>(key: K, raw: string): Parse
     }
     case "mail_restaurante":
       return isMail(v) ? ({ ok: true, value: v } as Parsed<K>) : { ok: false };
+    case "idiomas": {
+      // Unknown codes are ignored (and logged); Spanish is always on. Never invalid: "xx" alone is just Spanish.
+      const { locales, unknown } = parseLocaleList(v);
+      if (unknown.length) log({ event: "config_unknown_locales", unknown });
+      return { ok: true, value: locales as Config[K] };
+    }
     case "panel_emails":
     case "carta_emails":
       // Lowercased: the panel lists are matched regardless of how the email was typed (AD-8, AD-21).
@@ -57,7 +64,7 @@ export function readConfigValue<K extends ConfigKey>(key: K, raw: string): Parse
 
 /** Builds the Config from the sheet rows; anything missing or invalid takes the default value. */
 export function buildConfig(rows: ConfigRow[]): Config {
-  const config: Config = { ...DEFAULT_CONFIG, panel_emails: [], carta_emails: [] };
+  const config: Config = { ...DEFAULT_CONFIG, panel_emails: [], carta_emails: [], idiomas: [...DEFAULT_CONFIG.idiomas] };
   for (const { clave: key, valor: value } of rows) {
     if (!isKey(key)) {
       log({ event: "config_unknown_key", key });
@@ -83,8 +90,12 @@ export function configValueToStore(key: ConfigKey, raw: string): string {
     return n?.isValid() ? n.number : v;
   }
   if (key === "instagram") return instagramUser(v) ?? v;
+  if (key === "idiomas") return parseLocaleList(v).locales.join(",");
   return v;
 }
+
+/** The locales the site shows (AD-9): selector, hreflang, sitemap and JSON-LD; the others' homes answer 404. */
+export const enabledLocales = (config: Pick<Config, "idiomas">): Locale[] => config.idiomas;
 
 /** Config with default values even if the spreadsheet does not respond. */
 export async function getConfig(repo: ConfigRepo): Promise<{ config: Config; available: boolean }> {

@@ -1,0 +1,61 @@
+// The pages every locale has (AD-9), shared by the route groups `(es)`, `(en)`/en … `(he)`/he: each group keeps its own
+// root layout (its <html lang dir>) and its files only say which locale they are.
+import { Suspense } from "react";
+import { BookingFrame, BookingPage } from "@/components/BookingPage";
+import { NotFoundView } from "@/components/NotFoundView";
+import { Root } from "@/components/Root";
+import { Site } from "@/components/Site";
+import type { Locale } from "@/lib/i18n";
+import { loadEnabledLocales } from "@/lib/locales";
+import { buildMetadata, notFoundMetadata } from "@/lib/metadata";
+import { loadSite } from "@/lib/site-data";
+
+/** The locale's metadata, with hreflang to the enabled languages only. */
+export const localeMetadata = (locale: Locale) => async () => buildMetadata(locale, await loadEnabledLocales());
+
+/** /…/no-encontrada's title: in the locale's language, or in Spanish if it's off (like the page). */
+export const localeNotFoundMetadata = (locale: Locale) => async () =>
+  notFoundMetadata((await loadEnabledLocales()).includes(locale) ? locale : "es");
+
+export function LocaleRoot({ locale, fonts, children }: { locale: Locale; fonts?: string; children: React.ReactNode }) {
+  return (
+    <Root locale={locale} fonts={fonts}>
+      {children}
+    </Root>
+  );
+}
+
+/** The home page. A switched-off language answers 404 (loadSite → notFound()). */
+export async function LocaleHome({ locale }: { locale: Locale }) {
+  return <Site locale={locale} data={await loadSite(locale)} />;
+}
+
+/**
+ * The segment's not-found: only reached through notFound(), that is, the home of a switched-off language (unknown
+ * routes go through src/proxy.ts to /…/no-encontrada). That language isn't on the site, so the page speaks Spanish.
+ */
+export function LocaleOff({ locale }: { locale: Locale }) {
+  return <NotFoundView locale="es" root={locale} />;
+}
+
+/** /…/no-encontrada: the locale's not-found page, served by src/proxy.ts with a 404. In Spanish if the language is off. */
+export async function LocaleNotFound({ locale }: { locale: Locale }) {
+  const on = (await loadEnabledLocales()).includes(locale);
+  return <NotFoundView locale={on ? locale : "es"} root={locale} />;
+}
+
+type BookingProps = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+/**
+ * Booking page, reached from the mail link (cancelLink), in the booking's language even if it was switched off since.
+ * The id and signature are request data: they are read inside <Suspense> (cacheComponents).
+ */
+export function LocaleBooking({ locale, params, searchParams }: BookingProps & { locale: Locale }) {
+  return (
+    <Suspense fallback={<BookingFrame locale={locale} />}>
+      {Promise.all([params, searchParams]).then(([{ id }, sp]) => (
+        <BookingPage locale={locale} id={id} signature={typeof sp.f === "string" ? sp.f : ""} />
+      ))}
+    </Suspense>
+  );
+}

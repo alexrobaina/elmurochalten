@@ -138,6 +138,22 @@ export const CONFIG_GROUPS: { id: string; label: string; schema: EntitySchema }[
     },
   },
   {
+    id: "languages",
+    label: "Idiomas de la web",
+    schema: {
+      name: "config",
+      label: "Idiomas de la web",
+      fields: [
+        {
+          name: "idiomas",
+          label: "Idiomas de la web",
+          type: "locales",
+          help: "El español siempre está. Un idioma apagado no aparece en el selector de la web ni en Google.",
+        },
+      ],
+    },
+  },
+  {
     id: "featured",
     label: "Plato de la casa",
     schema: {

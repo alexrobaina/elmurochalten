@@ -1,8 +1,9 @@
-import { NotFoundView } from "@/components/NotFoundView";
+import { LocaleOff } from "@/components/LocalePages";
 import { notFoundMetadata } from "@/lib/metadata";
 
-export const metadata = notFoundMetadata("fr");
+// Reached only through notFound(): the home of this language while the owner has it switched off (AD-9), in Spanish.
+export const metadata = notFoundMetadata("es");
 
 export default function NotFound() {
-  return <NotFoundView locale="fr" />;
+  return <LocaleOff locale="fr" />;
 }

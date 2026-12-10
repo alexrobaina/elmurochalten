@@ -16,6 +16,9 @@ describe("unknown routes", () => {
     ["/xyz", "/no-encontrada"],
     ["/en/abc", "/en/no-encontrada"],
     ["/fr/x/y", "/fr/no-encontrada"],
+    ["/de/abc", "/de/no-encontrada"],
+    ["/zh/x", "/zh/no-encontrada"],
+    ["/he/x/y", "/he/no-encontrada"],
   ] as const) {
     it(`${path} → ${destination} with 404`, async () => {
       const fetch = vi.fn(async () => new Response(`<html lang="x">${destination}</html>`, { status: 200 }));
@@ -36,8 +39,8 @@ describe("unknown routes", () => {
 });
 
 describe("<html lang> per locale", () => {
-  it.each(["es", "en", "fr"] as const)("%s", (locale) => {
-    expect(renderToStaticMarkup(Root({ locale, children: null }))).toContain(`<html lang="${locale}"`);
+  it.each(["es", "en", "fr", "de", "ru"] as const)("%s", (locale) => {
+    expect(renderToStaticMarkup(Root({ locale, children: null }))).toContain(`<html lang="${locale}" dir="ltr"`);
   });
 });
 
@@ -46,12 +49,12 @@ describe("proxy matcher", async () => {
   const { config } = await import("./proxy");
   const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
 
-  it.each(["/", "/en", "/fr", "/img/x.avif", "/uploads-local/carta/locro/01JDQ8Z6V3X9K2M4N5P6Q7R8S9-480.avif", "/_next/static/a.js", "/og.jpg", "/favicon.svg", "/robots.txt", "/sitemap.xml"])(
+  it.each(["/", "/en", "/fr", "/de", "/pt", "/zh", "/ru", "/he", "/img/x.avif", "/uploads-local/carta/locro/01JDQ8Z6V3X9K2M4N5P6Q7R8S9-480.avif", "/_next/static/a.js", "/og.jpg", "/favicon.svg", "/robots.txt", "/sitemap.xml"])(
     "skips the proxy: %s",
     (url) => expect(matches(url)).toBe(false),
   );
 
-  it.each(["/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9?f=abc", "/en/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9", "/fr/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9?f=x"])(
+  it.each(["/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9?f=abc", "/en/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9", "/fr/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9?f=x", "/he/reserva/01JDQ8Z6V3X9K2M4N5P6Q7R8S9?f=x"])(
     "the booking page skips the proxy: %s",
     (url) => expect(matches(url)).toBe(false),
   );
@@ -60,5 +63,5 @@ describe("proxy matcher", async () => {
     expect(matches(url)).toBe(false),
   );
 
-  it.each(["/xyz", "/en/abc", "/reserva", "/reserva/a/b", "/de/reserva/x", "/panelx", "/en/panel"])("goes through the proxy: %s", (url) => expect(matches(url)).toBe(true));
+  it.each(["/xyz", "/en/abc", "/reserva", "/reserva/a/b", "/xx/reserva/x", "/panelx", "/en/panel"])("goes through the proxy: %s", (url) => expect(matches(url)).toBe(true));
 });

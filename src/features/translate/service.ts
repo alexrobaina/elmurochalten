@@ -1,5 +1,5 @@
-// "Traducir lo que falta" (AD-21, part 3): fills in a panel form only the English and French fields that are empty and
-// whose Spanish field has text. Nothing is saved here: the person reviews the form and taps Guardar as always. Every
+// "Traducir lo que falta" (AD-21, part 3): fills in a panel form only the fields of the site's enabled languages (AD-9)
+// that are empty and whose Spanish field has text. Nothing is saved here: the person reviews the form and taps Guardar as always. Every
 // translation follows the same rules as a save (the save's cleaning and length, the Spanish text's `{placeholders}`,
 // italics only where the Spanish has them) plus the caller's own check; one that breaks them is dropped and reported.
 import {
@@ -14,7 +14,7 @@ import {
   type Field,
   type Values,
 } from "@/features/content/schema";
-import { LOCALES } from "@/lib/i18n";
+import { DEFAULT_ENABLED, LOCALES, type Locale } from "@/lib/i18n";
 import { log } from "@/lib/log";
 import type { TargetLocale, TranslationField, Translator } from "./port";
 
@@ -26,11 +26,11 @@ export type TranslateMissingResult = { ok: true; data: { values: Values; skipped
 /** Extra rule for one translated column (the site texts: the code text's rules). Returns why it can't be used, or null. */
 export type TranslationCheck = (column: string, text: string) => string | null;
 
-/** The fields to translate and, for each, its missing locales (`missingTranslations` of that field alone). */
-export function missingColumns(schema: EntitySchema, values: Values): { field: Field; es: string; targets: TargetLocale[] }[] {
+/** The fields to translate and, for each, its missing locales among `locales` (`missingTranslations` of that field alone). */
+export function missingColumns(schema: EntitySchema, values: Values, locales: readonly Locale[] = DEFAULT_ENABLED): { field: Field; es: string; targets: TargetLocale[] }[] {
   return schema.fields.flatMap((f) => {
     if (!isLocalizedText(f)) return [];
-    const targets = missingTranslations({ ...schema, fields: [f] }, values).filter((l): l is TargetLocale => l !== "es");
+    const targets = missingTranslations({ ...schema, fields: [f] }, values, locales).filter((l): l is TargetLocale => l !== "es");
     return targets.length ? [{ field: f, es: String(values[columnOf(f, "es")]).trim(), targets }] : [];
   });
 }
@@ -58,11 +58,18 @@ export function translationRuleError(text: string, es: string): string | null {
 }
 
 /**
- * Translates the missing EN/FR fields of a form (`values` already checked as a save would). Returns only the columns
- * that were empty and now have a translation that follows the rules; `skipped` lists the ones it had to drop.
+ * Translates the missing fields of a form (`values` already checked as a save would) into `locales` (the site's enabled
+ * languages; es, en and fr by default). Returns only the columns that were empty and now have a translation that follows
+ * the rules; `skipped` lists the ones it had to drop.
  */
-export async function translateMissing(schema: EntitySchema, values: Values, translator: Translator, check?: TranslationCheck): Promise<TranslateMissingResult> {
-  const missing = missingColumns(schema, values);
+export async function translateMissing(
+  schema: EntitySchema,
+  values: Values,
+  translator: Translator,
+  check?: TranslationCheck,
+  locales: readonly Locale[] = DEFAULT_ENABLED,
+): Promise<TranslateMissingResult> {
+  const missing = missingColumns(schema, values, locales);
   if (!missing.length) return { ok: false, error: "nothing_to_translate" };
   const fields: TranslationField[] = missing.map((m) => ({ column: m.field.name, es: m.es, max: fieldMax(m.field), rules: rulesOf(m.field, m.es), targets: m.targets }));
   const targets = TARGETS.filter((l) => missing.some((m) => m.targets.includes(l)));

@@ -25,7 +25,8 @@ export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
   const t = translator(locale, data.texts);
   const menuPhotos = (data.menu ?? []).flatMap((s) => s.dishes.map((p) => p.photo)).filter(isImageKey);
   const withReferencePhotos = hasReferencePhotos([...FIXED, ...menuPhotos]);
-  const locales = <LanguageSwitcher locale={locale} label={t("lang.aria")} />;
+  const locales = <LanguageSwitcher locale={locale} label={t("lang.aria")} locales={data.locales} variant="menu" />;
+  const localesMenu = <LanguageSwitcher locale={locale} label={t("lang.aria")} locales={data.locales} />;
   const jsonLd = JSON.stringify(structuredData(locale, data)).replace(/</g, "\\u003c");
   return (
     <>
@@ -38,6 +39,7 @@ export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
       <Header
         locale={locale}
         locales={locales}
+        localesMenu={localesMenu}
         t={{
           "brand.aria": t("brand.aria"),
           "nav.aria": t("nav.aria"),
@@ -57,13 +59,13 @@ export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
         <Hero locale={locale} t={t} />
         <Manifesto locale={locale} t={t} />
         <Day locale={locale} t={t} />
-        <Menu locale={locale} t={t} sections={data.menu} />
+        <Menu locale={locale} t={t} sections={data.menu} languages={data.locales} />
         {/* The signature dish (SignatureDish) left the page on 27/11/2026: there's no photo of its own and it will be redone. */}
-        <Place locale={locale} t={t} />
+        <Place locale={locale} t={t} languages={data.locales} />
         <Mountain locale={locale} t={t} />
         <BookingSection locale={locale} t={t} data={data} />
       </main>
-      <Footer locale={locale} t={t} config={data.config} withReferencePhotos={withReferencePhotos} />
+      <Footer locale={locale} t={t} config={data.config} locales={data.locales} withReferencePhotos={withReferencePhotos} />
       <Motion viewLabel={t("cur.ver")} />
     </>
   );

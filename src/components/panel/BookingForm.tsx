@@ -14,7 +14,7 @@ import { shortTime, tablesText } from "@/features/bookings/board";
 import type { Booking } from "@/features/bookings/types";
 import { customerWhatsappLink } from "@/features/bookings/whatsapp";
 import { weekday } from "@/lib/dates";
-import { LOCALES, type Locale } from "@/lib/i18n";
+import { LANG_TAG, LOCALES, type Locale } from "@/lib/i18n";
 import { usePanel } from "./PanelClient";
 import { TablePicker } from "./TablePicker";
 import { DAY_CLOSED, LOCALE_NAME, LOCALE_OPTION, fieldsSummary, errorText } from "./texts";
@@ -263,7 +263,7 @@ export function BookingForm(props: Props) {
             {LOCALES.map((i) => (
               <label key={i} className="pn-option">
                 <input type="radio" name="locale" value={i} checked={locale === i} onChange={() => setLocale(i)} />
-                <span>{LOCALE_OPTION[i]}</span>
+                <span lang={LANG_TAG[i]}>{LOCALE_OPTION[i]}</span>
               </label>
             ))}
           </div>

@@ -29,7 +29,16 @@ describe("loadSite with the spreadsheet down", () => {
       availability: null,
       bookingsEnabled: false,
       texts: {},
+      locales: ["es", "en", "fr"],
     });
+  });
+});
+
+describe("loadSite and the enabled languages (AD-9)", () => {
+  it("a switched-off language's home: notFound() (404); Spanish and the default ones load", async () => {
+    await expect(loadSite("de")).rejects.toThrow();
+    await expect(loadSite("he")).rejects.toThrow();
+    expect((await loadSite("es")).locales).toEqual(["es", "en", "fr"]);
   });
 });
 

@@ -33,11 +33,11 @@ describe("claudeTranslator", () => {
     sdk.parse.mockResolvedValue({ stop_reason: "end_turn", parsed_output: answer, usage: { input_tokens: 300, output_tokens: 40 } });
     const r = await claudeTranslator("sk-test").translate(request);
     expect(r).toEqual({ ok: true, data: answer });
-    expect(sdk.options[0]).toEqual({ apiKey: "sk-test", timeout: 12_000, maxRetries: 1 });
+    expect(sdk.options[0]).toEqual({ apiKey: "sk-test", timeout: 30_000, maxRetries: 1 });
     const params = sdk.parse.mock.calls[0][0];
     expect(params.model).toBe(MODEL);
     expect(MODEL).toBe("claude-opus-5-5");
-    expect(params.max_tokens).toBeLessThanOrEqual(4096);
+    expect(params.max_tokens).toBeLessThanOrEqual(8192);
     expect(params.output_config.effort).toBe("low");
     expect(params.output_config.format).toBeDefined();
     expect(params.output_config.format.type).toBe("json_schema");

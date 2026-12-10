@@ -26,6 +26,8 @@ When tabs or columns change (for example, the Mesas tab and the new Reservas col
 
 It adds the missing tabs (with their launch data), appends the missing columns at the end with their format, checkboxes and validations, updates the `Config.clave` dropdown and appends the missing Config keys at the bottom (empty = default value). **It never touches existing rows** and can be run as many times as needed: the second time changes nothing. The Apps Script log says what it added.
 
+**Languages (09/12/2026, AD-9):** the site has 8 languages built in (`es`, `en`, `fr`, `de`, `pt`, `zh`, `ru`, `he`). The migration appends the columns of the five newer ones to Secciones (`nombre_de`…`nombre_he`), Carta (`nombre_…`, `descripcion_…`) and Textos (`texto_…`), and the Config keys `horario_atencion_de`…`_he` and `idiomas`. It never fills existing rows: the dishes of a spreadsheet in use get their German, Portuguese, Chinese, Russian and Hebrew names from the panel ("Traducir lo que falta"), or show the Spanish one meanwhile. Without migrating, the site keeps working in es/en/fr and the newer languages show Spanish.
+
 While a tab isn't migrated, the site still reads it and flags it in "Filas con problemas"; Reservas without the new columns doesn't accept bookings (the widget offers WhatsApp). If the Mesas tab is missing, reading the public tabs fails: that's why you migrate before publishing.
 
 Since the panel's Carta screen (AD-21), the migration also adds the `carta_emails` key to Config and relaxes the `Carta.foto` dropdown so it accepts the URLs of uploaded photos (Sheets shows a small warning triangle on those cells; that's expected). Run it before publishing that version.
@@ -40,7 +42,7 @@ The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the m
 - **Prices and party sizes**: whole numbers, no `$` or dots (`40000`, not `$ 40.000`). A row with a badly written price isn't shown and gets logged (AD-13).
 - **Dates and times as text**: `2026-12-24`, `20:30` (`20:30:00` is also accepted). The columns already come formatted as text.
 - **Checkboxes**: `visible`, `veggie`, `activo`, `compartida` and `web` are checkboxes.
-- **Translations**: if `nombre_en` or `nombre_fr` is missing, the site shows the Spanish name.
+- **Translations**: one column per language (`_es`, `_en`, `_fr`, `_de`, `_pt`, `_zh`, `_ru`, `_he`). If a translation is missing (or the column doesn't exist yet), the site shows the Spanish text.
 - **ids**: lowercase, with hyphens, no spaces or accents (`goulash-de-cordero`). Don't repeat them.
 - Changes made in the spreadsheet show on the site in about 10 minutes (600 s cache, AD-10); changes saved from the panel's Carta, Textos and Ajustes screens, within seconds. Bookings and closures, in a minute.
 - **Text starting with `=`, `+`, `-` or `@`** saved from the panel is stored with a leading `'` so Sheets doesn't take it as a formula; the site shows it without the `'`.
@@ -53,7 +55,7 @@ The old keys `capacidad_salon` and `duracion_mesa_min` are no longer used: the m
 | --- | --- | --- |
 | `id` | text | slug, for example `postres` |
 | `orden` | integer | order in the menu |
-| `nombre_es`, `nombre_en`, `nombre_fr` | text | `nombre_es` required |
+| `nombre_es`, `nombre_en`, `nombre_fr`, `nombre_de`, `nombre_pt`, `nombre_zh`, `nombre_ru`, `nombre_he` | text | `nombre_es` required |
 | `visible` | checkbox | unchecked, the section isn't shown |
 
 Sides and drinks come loaded but hidden: El Muro decides whether to show them.
@@ -65,8 +67,8 @@ Sides and drinks come loaded but hidden: El Muro decides whether to show them.
 | `id` | text | the dish's unique slug |
 | `seccion_id` | text | id of a Secciones row (dropdown) |
 | `orden` | integer | order within the section |
-| `nombre_es`, `nombre_en`, `nombre_fr` | text | `nombre_es` required |
-| `descripcion_es`, `descripcion_en`, `descripcion_fr` | text | optional. Without a description, the other languages go under the name |
+| `nombre_es`, `nombre_en`, `nombre_fr`, `nombre_de`, `nombre_pt`, `nombre_zh`, `nombre_ru`, `nombre_he` | text | `nombre_es` required |
+| `descripcion_es` … `descripcion_he` (one per language) | text | optional. Without a description, the Spanish page shows the English and French names under the dish name (the printed menu's languages, if they're on), and the other pages the Spanish one |
 | `precio` | integer | in pesos, unformatted |
 | `foto` | text | photo manifest key (`src/content/images.ts`, dropdown) or the URL the panel writes when a photo is uploaded. Any other URL is ignored. Empty: no photo |
 | `veggie` | checkbox | |
@@ -112,7 +114,8 @@ Only these keys (AD-16); any other is ignored. Empty = default value. The panel'
 | `mail_restaurante` | — | contact in the footer; reply-to for emails. If it isn't a plausible email, it's ignored |
 | `whatsapp` | — | WhatsApp number; without a country code, Argentina is assumed. If it isn't a valid number, it's ignored. The panel stores it as `+54…` |
 | `instagram` | — | username, `@username` or profile URL. The panel stores the bare username |
-| `horario_atencion_es`, `_en`, `_fr` | — | footer text |
+| `horario_atencion_es`, `_en`, `_fr`, `_de`, `_pt`, `_zh`, `_ru`, `_he` | — | footer text; empty = the Spanish one |
+| `idiomas` | `es,en,fr` | the site's languages, comma-separated (`es,en,fr,de`). Spanish is always on, even if it isn't written; unknown codes are ignored (and logged). A language that is off isn't in the language switcher, hreflang, the sitemap or the JSON-LD, and its home (`/de`…) answers 404; bookings already made in it keep getting their emails and WhatsApp in that language. Edited from the panel (Ajustes → Datos del local → Idiomas de la web) |
 | `plato_destacado` | — | Carta id for "El plato de la casa" |
 | `panel_emails` | — | team emails for the panel (comma-separated) |
 | `carta_emails` | — | emails that edit the menu from the panel (comma-separated; they also need to be in `panel_emails`). `PANEL_EMAILS_ADMIN` can always |
@@ -124,7 +127,7 @@ The site's fixed texts that El Muro can change (AD-21, part 2): one row per text
 | Column | Type | Notes |
 | --- | --- | --- |
 | `clave` | text | the text's key (`h.lede`, `m.title`…). Only the keys the panel lists count; any other row is ignored |
-| `texto_es`, `texto_en`, `texto_fr` | text | the text in each language; empty = the original one. `{n}` and `{tolerancia_min}` must stay as in the original. `*between asterisks*` is italics only in the titles whose original already has asterisks, and they go in pairs |
+| `texto_es` … `texto_he` (one per language) | text | the text in each language; empty = the original one. `{n}`, `{tolerancia_min}` and `{idiomas}` (the names of the enabled languages) must stay as in the original. `*between asterisks*` is italics only in the titles whose original already has asterisks, and they go in pairs |
 
 Best edited from the panel: it checks the `{…}`, the length of each place, the italics and draft markers (`[brackets]`, "demo", "boceto", which would fail the next deploy). A text typed here by hand that breaks those rules is ignored by the site, which keeps showing the original. The tab is read on its own, so if it's missing or wrong the menu and bookings keep working.
 

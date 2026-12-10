@@ -94,7 +94,7 @@ export const TEXT_GROUPS: TextGroup[] = [
     label: "El lugar · en números",
     keys: [
       { key: "fa.1", label: "Junto a los años" },
-      { key: "fa.2", label: "Junto al 3 (idiomas)" },
+      { key: "fa.2", label: "Junto al número de idiomas" },
       { key: "fa.3", label: "Junto a las 12:00" },
     ],
   },

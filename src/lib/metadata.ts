@@ -1,25 +1,37 @@
 import type { Metadata, Viewport } from "next";
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
-import { LOCALES, OG_LOCALE, HOME_PATH, type Locale } from "./i18n";
+import { DEFAULT_ENABLED, HOME_PATH, LANG_TAG, OG_LOCALE, languageList, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
-/** Per-locale alternates (hreflang) for the home page. */
-export function localeAlternates(): Record<string, string> {
-  return { ...Object.fromEntries(LOCALES.map((i) => [i, HOME_PATH[i]])), "x-default": HOME_PATH.es };
+/** Per-locale alternates (hreflang) for the home page: only the enabled languages (AD-9), by BCP 47 tag (pt-BR, zh-Hans). */
+export function localeAlternates(locales: readonly Locale[] = DEFAULT_ENABLED): Record<string, string> {
+  return { ...Object.fromEntries(locales.map((i) => [LANG_TAG[i], HOME_PATH[i]])), "x-default": HOME_PATH.es };
 }
 
+const CATEGORY: Record<Locale, string> = {
+  es: "Restaurante",
+  en: "Restaurant",
+  fr: "Restaurant",
+  de: "Restaurant",
+  pt: "Restaurante",
+  zh: "餐厅",
+  ru: "Ресторан",
+  he: "מסעדה",
+};
+
 // Per-locale metadata: title and description for "restaurante El Chaltén", canonical + hreflang
-// (es, en, fr, x-default), Open Graph / X and permission to show large images.
-export function buildMetadata(locale: Locale): Metadata {
-  const t = (k: Parameters<typeof localize>[1]) => localize(locale, k);
+// (the enabled languages and x-default), Open Graph / X and permission to show large images.
+// `locales`: the site's enabled languages (Config `idiomas`, AD-9).
+export function buildMetadata(locale: Locale, locales: readonly Locale[] = DEFAULT_ENABLED): Metadata {
+  const t = (k: Parameters<typeof localize>[1]) => localize(locale, k, { idiomas: languageList(locales, locale) });
   return {
     metadataBase: new URL(SITE_URL),
     title: t("meta.title"),
     description: t("meta.description"),
     applicationName: site.name,
-    category: locale === "fr" ? "Restaurant" : locale === "en" ? "Restaurant" : "Restaurante",
-    alternates: { canonical: HOME_PATH[locale], languages: localeAlternates() },
+    category: CATEGORY[locale],
+    alternates: { canonical: HOME_PATH[locale], languages: localeAlternates(locales) },
     robots: {
       index: true,
       follow: true,
@@ -31,7 +43,7 @@ export function buildMetadata(locale: Locale): Metadata {
       url: HOME_PATH[locale],
       siteName: site.longName,
       locale: OG_LOCALE[locale],
-      alternateLocale: LOCALES.filter((i) => i !== locale).map((i) => OG_LOCALE[i]),
+      alternateLocale: locales.filter((i) => i !== locale).map((i) => OG_LOCALE[i]),
       type: "website",
       images: [{ url: "/og.jpg", width: 1200, height: 630, alt: t("meta.ogAlt"), type: "image/jpeg" }],
     },

@@ -4,8 +4,9 @@ import { dictionaries } from "@/content/dictionaries";
 import { textOverrides, validTextValues, codeTexts, textValues, staleLocales, codeLocales, textBase } from "./service";
 import { textErrorText, textMax } from "./schema";
 import { editableText } from "@/content/editable-texts";
+import { LOCALES } from "@/lib/i18n";
 
-const row = (key: string, es = "", en = "", fr = "") => ({ key, es, en, fr });
+const row = (key: string, es = "", en = "", fr = "") => ({ key, es, en, fr, de: "", pt: "", zh: "", ru: "", he: "" });
 
 describe("textOverrides", () => {
   it("per locale, only non-empty cells", () => {
@@ -75,10 +76,12 @@ describe("validTextValues", () => {
     expect(validTextValues("cta.mesa", values("Reservá tu mesa para esta noche en El Muro"))).toMatchObject({ ok: false, error: "invalid_data" });
   });
 
-  it("textBase (the form's base): any three strings, never the rules", () => {
+  it("textBase (the form's base): any strings, never the rules; a translation it doesn't carry is left out", () => {
     const long = "x".repeat(900);
     expect(textBase("m.title", values("Sin marcador", long, "[borrador]"))).toEqual({ ok: true, data: values("Sin marcador", long, "[borrador]") });
-    expect(textBase("m.title", { texto_es: "", texto_en: "" })).toEqual({ ok: false, error: "invalid_data" });
+    expect(textBase("m.title", { texto_es: "", texto_en: "" })).toEqual({ ok: true, data: { texto_es: "", texto_en: "" } });
+    expect(textBase("m.title", { texto_en: "" })).toEqual({ ok: false, error: "invalid_data" });
+    expect(textBase("m.title", { texto_es: "", texto_de: 3 })).toEqual({ ok: false, error: "invalid_data" });
     expect(textBase("w.grupo", values())).toEqual({ ok: false, error: "invalid_data" });
     expect(textBase("h.lede", null)).toEqual({ ok: false, error: "invalid_data" });
   });
@@ -86,8 +89,10 @@ describe("validTextValues", () => {
 
 describe("helpers", () => {
   it("codeTexts, textValues and codeLocales (the list's mark)", () => {
-    expect(codeTexts("h.lede")).toEqual({ texto_es: dictionaries.es["h.lede"], texto_en: dictionaries.en["h.lede"], texto_fr: dictionaries.fr["h.lede"] });
-    expect(textValues()).toEqual({ texto_es: "", texto_en: "", texto_fr: "" });
+    expect(codeTexts("h.lede")).toEqual(Object.fromEntries(LOCALES.map((l) => [`texto_${l}`, dictionaries[l]["h.lede"]])));
+    expect(textValues()).toEqual(Object.fromEntries(LOCALES.map((l) => [`texto_${l}`, ""])));
+    // Only the enabled languages are "still on the code text" (AD-9).
+    expect(codeLocales(textValues(row("h.lede", "Nueva")), ["es", "en", "de"])).toEqual(["en", "de"]);
     expect(codeLocales(textValues(row("h.lede", "Nueva")))).toEqual(["en", "fr"]);
     expect(codeLocales(textValues(row("h.lede", "Nueva", "New")))).toEqual(["fr"]);
     expect(codeLocales(textValues(row("h.lede", "", "New")))).toEqual([]);

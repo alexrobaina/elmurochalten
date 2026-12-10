@@ -43,11 +43,11 @@ for (const [sheet, columns] of Object.entries(SHEETS)) {
 
 // Format per column: text (@), integer (0), checkbox. The site texts (Textos) are text too: "22:30" typed by hand would
 // otherwise become a time and reach the site as 0.9375.
-const TEXT = new Set(["texto_es", "texto_en", "texto_fr", "id", "seccion_id", "fecha", "hora", "telefono", "desde", "hasta", "hora_desde", "hora_hasta", "creado_en", "actualizado_en", "recordatorio_enviado", "clave", "valor", "foto", "email", "idioma", "estado", "origen", "mesa_id", "llego_en", "liberada_en", "creado_por"]);
+const TEXT = new Set(["id", "seccion_id", "fecha", "hora", "telefono", "desde", "hasta", "hora_desde", "hora_hasta", "creado_en", "actualizado_en", "recordatorio_enviado", "clave", "valor", "foto", "email", "idioma", "estado", "origen", "mesa_id", "llego_en", "liberada_en", "creado_por"]);
 const INTEGER = new Set(["orden", "precio", "personas", "dia_semana", "min_personas", "max_personas"]);
 const CHECKBOX = new Set(["visible", "veggie", "activo", "compartida", "web", "forzada"]);
 const formats = Object.fromEntries(
-  Object.entries(SHEETS).map(([h, cols]) => [h, cols.map((c) => (CHECKBOX.has(c) ? "checkbox" : INTEGER.has(c) ? "integer" : TEXT.has(c) ? "text" : "free"))]),
+  Object.entries(SHEETS).map(([h, cols]) => [h, cols.map((c) => (CHECKBOX.has(c) ? "checkbox" : INTEGER.has(c) ? "integer" : TEXT.has(c) || c.startsWith("texto_") ? "text" : "free"))]),
 );
 
 const CREATE_HEADER = "// Builds the El Muro spreadsheet: Extensions → Apps Script, paste this file and run createSpreadsheet().";

@@ -1,10 +1,10 @@
 // Link to the booking page, to cancel it from the mail (AD-5). Server only.
 // Built only by cancelLink: HMAC of the id with RESERVAS_SECRET. Path: locale prefix + reserva/{id}?f={signature}.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Locale } from "@/lib/i18n";
+import { PATH_PREFIX, type Locale } from "@/lib/i18n";
 import type { Booking } from "./types";
 
-const LOCALE_PREFIX: Record<Locale, string> = { es: "", en: "/en", fr: "/fr" };
+const LOCALE_PREFIX: Record<Locale, string> = PATH_PREFIX;
 
 export const sign = (id: string, secret: string) => createHmac("sha256", secret).update(id).digest("base64url");
 

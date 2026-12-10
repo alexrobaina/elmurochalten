@@ -4,7 +4,20 @@ import type { Config } from "@/features/config/types";
 import type { Locale } from "@/lib/i18n";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
-export function Footer({ locale, t, config, withReferencePhotos }: { locale: Locale; t: T; config: Config; withReferencePhotos: boolean }) {
+export function Footer({
+  locale,
+  t,
+  config,
+  locales,
+  withReferencePhotos,
+}: {
+  locale: Locale;
+  t: T;
+  config: Config;
+  /** The site's enabled languages (AD-9). */
+  locales: readonly Locale[];
+  withReferencePhotos: boolean;
+}) {
   const schedule = config[`horario_atencion_${locale}`] || config.horario_atencion_es;
   const map = mapLink;
   return (
@@ -58,10 +71,12 @@ export function Footer({ locale, t, config, withReferencePhotos }: { locale: Loc
           </p>
         </div>
         )}
-        <div>
-          <small>{t("ft.i")}</small>
-          <LanguageSwitcher locale={locale} label={t("lang.aria")} />
-        </div>
+        {locales.length > 1 ? (
+          <div>
+            <small>{t("ft.i")}</small>
+            <LanguageSwitcher locale={locale} label={t("lang.aria")} locales={locales} />
+          </div>
+        ) : null}
       </div>
       <div className="foot-word" id="footWord" aria-hidden="true">
         {"el ".split("").map((c, i) => (c === " " ? " " : <span className="ch" key={i}>{c}</span>))}
