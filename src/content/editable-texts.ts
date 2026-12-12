@@ -1,5 +1,5 @@
 // The site texts El Muro can change from the panel's Textos screen (AD-21, part 2): only the ones seen on the page, by
-// block in page order (decision of 09/12/2026). The single source of what is editable: the panel lists these, the server
+// block in page order (decision of 09/12/2026; the place moved before the day on 12/12/2026). The single source of what is editable: the panel lists these, the server
 // action accepts only these and the site ignores any other key in the Textos tab. Booking form, confirmation, WhatsApp
 // and mail templates, accessibility and SEO texts stay in code only (src/content/dictionaries.ts keeps the defaults).
 // Labels are panel copy, in Spanish (AD-8).
@@ -32,7 +32,7 @@ export const TEXT_GROUPS: TextGroup[] = [
       { key: "h.k2", label: "Rótulo de los años", max: 16 },
       { key: "h.v2", label: "Años abiertos" },
       { key: "badge", label: "Texto del sello redondo", max: 46 },
-      { key: "cta.mesa", label: "Botón para reservar (portada y menú)", max: 24 },
+      { key: "cta.mesa", label: "Botón para reservar (barra de arriba, portada y página de la carta)", max: 24 },
     ],
   },
   {
@@ -48,37 +48,6 @@ export const TEXT_GROUPS: TextGroup[] = [
     ],
   },
   {
-    id: "day",
-    label: "Un día en El Muro",
-    keys: [
-      { key: "d.k", label: "Título", max: 32 },
-      { key: "d1.l", label: "12:00 · rótulo", max: 24 },
-      { key: "d1.t", label: "12:00 · título" },
-      { key: "d1.p", label: "12:00 · texto", long: true },
-      { key: "d2.l", label: "14:00 · rótulo", max: 24 },
-      { key: "d2.t", label: "14:00 · título" },
-      { key: "d2.p", label: "14:00 · texto", long: true },
-      { key: "d3.l", label: "18:00 · rótulo", max: 24 },
-      { key: "d3.t", label: "18:00 · título" },
-      { key: "d3.p", label: "18:00 · texto", long: true },
-      { key: "d4.l", label: "21:00 · rótulo", max: 24 },
-      { key: "d4.t", label: "21:00 · título" },
-      { key: "d4.p", label: "21:00 · texto", long: true },
-    ],
-  },
-  {
-    id: "menu",
-    label: "La carta",
-    keys: [
-      { key: "c.t", label: "Título (inicio y página de la carta)" },
-      { key: "c.lead", label: "Texto en el inicio", long: true },
-      { key: "c.p", label: "Línea de los idiomas" },
-      { key: "c.ver", label: "Botón para ver la carta", max: 24 },
-      { key: "c.hover", label: "Ayuda en la computadora" },
-      { key: "c.note", label: "Nota al pie de la carta" },
-    ],
-  },
-  {
     id: "place",
     label: "El lugar",
     keys: [
@@ -89,6 +58,37 @@ export const TEXT_GROUPS: TextGroup[] = [
       { key: "p.c3", label: "Pie de la foto 3" },
       { key: "p.c4", label: "Pie de la foto 4" },
       { key: "p.c5", label: "Pie de la foto 5" },
+    ],
+  },
+  {
+    id: "day",
+    label: "Un día en El Muro",
+    keys: [
+      { key: "d.k", label: "Título", max: 32 },
+      { key: "d1.l", label: "1. Mediodía (12:00) · rótulo", max: 24 },
+      { key: "d1.t", label: "1. Mediodía (12:00) · título" },
+      { key: "d1.p", label: "1. Mediodía (12:00) · texto", long: true },
+      { key: "d2.l", label: "2. Almuerzo (14:00) · rótulo", max: 24 },
+      { key: "d2.t", label: "2. Almuerzo (14:00) · título" },
+      { key: "d2.p", label: "2. Almuerzo (14:00) · texto", long: true },
+      { key: "d3.l", label: "3. Tarde (18:00) · rótulo", max: 24 },
+      { key: "d3.t", label: "3. Tarde (18:00) · título" },
+      { key: "d3.p", label: "3. Tarde (18:00) · texto", long: true },
+      { key: "d4.l", label: "4. Cena (21:00) · rótulo", max: 24 },
+      { key: "d4.t", label: "4. Cena (21:00) · título" },
+      { key: "d4.p", label: "4. Cena (21:00) · texto", long: true },
+    ],
+  },
+  {
+    id: "menu",
+    label: "La carta",
+    keys: [
+      { key: "c.t", label: "Título (en el inicio y en la página de la carta)" },
+      { key: "c.lead", label: "Texto del inicio que invita a ver la carta", long: true },
+      { key: "c.p", label: "Línea de los idiomas (en el inicio y en la página de la carta)" },
+      { key: "c.ver", label: "Botón del inicio para ver la carta", max: 24 },
+      { key: "c.hover", label: "Página de la carta · ayuda en la computadora" },
+      { key: "c.note", label: "Página de la carta · nota al pie" },
     ],
   },
   {

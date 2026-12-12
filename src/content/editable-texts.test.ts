@@ -21,7 +21,7 @@ describe("editable texts", () => {
   });
 
   it("the page's blocks, in order, with every r.* key of the booking block", () => {
-    expect(TEXT_GROUPS.map((g) => g.id)).toEqual(["hero", "manifesto", "day", "menu", "place", "where", "booking", "footer"]);
+    expect(TEXT_GROUPS.map((g) => g.id)).toEqual(["hero", "manifesto", "place", "day", "menu", "where", "booking", "footer"]);
     const rKeys = Object.keys(dictionaries.es).filter((k) => k.startsWith("r."));
     expect(TEXT_GROUPS.find((g) => g.id === "booking")!.keys.map((k) => k.key).sort()).toEqual(rKeys.sort());
     expect(EDITABLE_KEYS.length).toBeGreaterThan(55);
