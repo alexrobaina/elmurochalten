@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
-import { DEFAULT_ENABLED, HOME_PATH, LANG_TAG, OG_LOCALE, type Locale } from "./i18n";
+import { DEFAULT_ENABLED, HOME_PATH, LANG_TAG, menuPath, OG_LOCALE, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
 /** Per-locale alternates (hreflang) for the home page: only the enabled languages (AD-9), by BCP 47 tag (pt-BR, zh-Hans). */
@@ -51,6 +51,27 @@ export function buildMetadata(locale: Locale, locales: readonly Locale[] = DEFAU
     icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }] },
     formatDetection: { telephone: false, address: false, email: false },
     ...(process.env.NEXT_PUBLIC_GSC_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GSC_VERIFICATION } } : {}),
+  };
+}
+
+/** Per-locale alternates (hreflang) for the menu page, like localeAlternates. */
+export function menuAlternates(locales: readonly Locale[] = DEFAULT_ENABLED): Record<string, string> {
+  return { ...Object.fromEntries(locales.map((i) => [LANG_TAG[i], menuPath(i)])), "x-default": menuPath("es") };
+}
+
+/** The menu page (/carta…): the home's metadata with its own title, description, canonical and hreflang. */
+export function menuMetadata(locale: Locale, locales: readonly Locale[] = DEFAULT_ENABLED): Metadata {
+  const base = buildMetadata(locale, locales);
+  const title = localize(locale, "meta.menuTitle");
+  const description = localize(locale, "meta.menuDescription");
+  const on = locales.includes(locale);
+  return {
+    ...base,
+    title,
+    description,
+    alternates: on ? { canonical: menuPath(locale), languages: menuAlternates(locales) } : {},
+    openGraph: { ...base.openGraph, title, description, url: menuPath(locale), ...(on ? {} : { alternateLocale: [] }) },
+    twitter: { ...base.twitter, title, description },
   };
 }
 

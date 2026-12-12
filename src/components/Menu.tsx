@@ -9,18 +9,31 @@ import { ActiveMenuIndex } from "./ActiveMenuIndex";
 
 const twoDigits = (n: number) => String(n).padStart(2, "0");
 
-/** `languages`: the site's enabled languages (AD-9), named in the intro ("Nuestra carta, en español, inglés y francés."). */
-export function Menu({ locale, t, sections, languages }: { locale: Locale; t: T; sections: MenuSectionView[] | null; languages: readonly Locale[] }) {
+type Props = {
+  locale: Locale;
+  t: T;
+  sections: MenuSectionView[] | null;
+  /** The site's enabled languages (AD-9), named in the intro ("Nuestra carta, en español, inglés y francés."). */
+  languages: readonly Locale[];
+  /** The menu page's language choice, under the intro. */
+  languageChoice?: React.ReactNode;
+};
+
+/** The full menu, on its own page (/carta, 12/12/2026): the home only has MenuTeaser. */
+export function Menu({ locale, t, sections, languages, languageChoice }: Props) {
   // Thumbnails don't carry the mark one by one (AD-11): it's stated in the menu note.
   const withReferencePhotos = hasReferencePhotos((sections ?? []).flatMap((s) => s.dishes.map((p) => p.photo)).filter(isImageKey));
   return (
     <section className="menu on-paper" id="carta">
       <div className="wrap">
         <div className="menu-top">
-          <h2>{emphasis(t("c.t"))}</h2>
-          <p>
-            {t("c.p", { idiomas: languageList(languages, locale) })} <span className="hover-only">{t("c.hover")}</span>
-          </p>
+          <h1>{emphasis(t("c.t"))}</h1>
+          <div className="menu-intro">
+            <p>
+              {t("c.p", { idiomas: languageList(languages, locale) })} <span className="hover-only">{t("c.hover")}</span>
+            </p>
+            {languageChoice}
+          </div>
         </div>
         {sections === null ? (
           <p className="menu-notice" role="status">

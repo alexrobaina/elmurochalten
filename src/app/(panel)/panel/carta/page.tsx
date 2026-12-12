@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { PanelBar } from "@/components/panel/PanelBar";
 import { ReadBanner, Loading, Header } from "@/components/panel/Header";
 import { MenuEditor } from "@/components/panel/MenuEditor";
+import { MenuQr } from "@/components/panel/MenuQr";
 import { hasNotices } from "@/features/bookings/board";
 import { getTranslator } from "@/lib/container";
 import { loadPanel } from "@/lib/panel/data";
@@ -68,6 +69,7 @@ async function Content() {
       <main className="pn-main">
         <Header title="Carta" />
         <p className="pn-text pn-subtitle">Lo que guardes acá se ve en la web en unos segundos, en todos sus idiomas.</p>
+        <MenuQr />
         <MenuEditor data={read.data} canTranslate={translator !== null} />
       </main>
       <PanelBar current="menu" hasNotices={notices} menu />

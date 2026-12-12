@@ -138,7 +138,7 @@ export type ValidationContext = {
   isPhoto?: (v: string) => boolean;
   /**
    * Reference text of a text column, by column (the site texts: the code text in that locale). A non-empty value must
-   * carry exactly its `{placeholders}` (the OPTIONAL_MARKS may be left out).
+   * carry only its `{placeholders}`, each at most as often as there (none is required).
    */
   reference?: Record<string, string>;
   /**
@@ -164,20 +164,17 @@ export const placeholderMarks = (text: string): string[] => (text.match(/\{\w+\}
 /** Does `text` carry exactly the placeholders of `reference` (same ones, same count, any order)? */
 export const sameMarks = (text: string, reference: string) => placeholderMarks(text).join() === placeholderMarks(reference).join();
 
-/**
- * Placeholders a site text may leave out: `{idiomas}` (the enabled languages' names, AD-9) was added to texts the owner
- * may already have rewritten without it, and a sentence without the list reads fine.
- */
-export const OPTIONAL_MARKS: ReadonlySet<string> = new Set(["{idiomas}"]);
 const count = (marks: string[], m: string) => marks.filter((x) => x === m).length;
 
-/** `text` against a code text: its required placeholders exactly, the optional ones at most as often, nothing else. */
+/**
+ * `text` against a code text: only the code text's placeholders, each at most as often as there. None is required
+ * (decision of 12/12/2026): the owner writes the sentence they want, and `{n}` or `{idiomas}` only if they want the
+ * site to fill in the number of seasons or the languages.
+ */
 export function marksFit(text: string, reference: string): boolean {
   const have = placeholderMarks(text);
   const ref = placeholderMarks(reference);
-  const required = (marks: string[]) => marks.filter((m) => !OPTIONAL_MARKS.has(m)).join();
-  if (required(have) !== required(ref)) return false;
-  return have.every((m) => !OPTIONAL_MARKS.has(m) || count(have, m) <= count(ref, m));
+  return have.every((m) => count(have, m) <= count(ref, m));
 }
 
 /**

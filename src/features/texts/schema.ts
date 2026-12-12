@@ -2,7 +2,7 @@
 // field whose columns are the Textos columns, plus the rules a text must follow to be shown (the server rejects what
 // breaks them and the site drops it from the Textos tab). Plain data, no dictionary import: client components use it.
 import type { EditableText } from "@/content/editable-texts";
-import { columnOf, marksFit, OPTIONAL_MARKS, placeholderMarks, type EntitySchema, type Values } from "@/features/content/schema";
+import { columnOf, marksFit, placeholderMarks, type EntitySchema, type Values } from "@/features/content/schema";
 import { DEFAULT_ENABLED, LOCALES, type Locale } from "@/lib/i18n";
 
 /** Longest text the panel accepts (and the site applies) when the key sets no tighter `max`. */
@@ -60,15 +60,13 @@ const andList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${
 export function textRuleError(value: string, code: string, max = TEXT_MAX): string | null {
   if (value.length > max) return `Hasta ${max} letras.`;
   const allowed = placeholderMarks(code);
-  // The OPTIONAL_MARKS ({idiomas}) may be left out; the rest are required.
-  const need = allowed.filter((m) => !OPTIONAL_MARKS.has(m));
   const have = placeholderMarks(value);
-  const missing = need.filter((m) => !have.includes(m));
+  // No placeholder is required (12/12/2026): the owner writes what they want; {n} and the like are an option.
   const extra = have.filter((m) => !allowed.includes(m));
-  if (missing.length) return `Tiene que incluir ${andList(missing)}.`;
   if (extra.length) return allowed.length ? `Sacá ${andList(extra)}: solo puede llevar ${andList([...new Set(allowed)])}.` : `Sacá ${andList(extra)}: este texto no lleva llaves.`;
-  if (have.filter((m) => !OPTIONAL_MARKS.has(m)).length !== need.length) return `Tiene que incluir ${andList(need)} una sola vez.`;
-  if (!marksFit(value, code)) return `Poné ${andList([...new Set(have.filter((m) => OPTIONAL_MARKS.has(m)))])} una sola vez.`;
+  if (!marksFit(value, code)) return `Poné ${andList([...new Set(have)])} una sola vez.`;
+  // A brace that isn't a placeholder ("{Nuestra especialidad…}") would be printed as is.
+  if (/[{}]/.test(value.replace(/\{\w+\}/g, ""))) return allowed.length ? `Sacá las llaves { }: solo se usan en ${andList([...new Set(allowed)])}.` : "Sacá las llaves { }: este texto no las lleva.";
   const stars = value.split("*").length - 1;
   if (stars && !takesItalics(code)) return "Este texto no lleva cursiva: sacá los asteriscos.";
   if (stars % 2) return "Falta cerrar la cursiva: los asteriscos van de a pares.";
@@ -78,7 +76,7 @@ export function textRuleError(value: string, code: string, max = TEXT_MAX): stri
   return null;
 }
 
-/** Why the server rejected a text, in panel words ("Tiene que incluir {n}."). `code`: the code text. */
+/** Why the server rejected a text, in panel words ("Sacá {x}: …"). `code`: the code text. */
 export function textErrorText(value: string, code: string, max = TEXT_MAX): string {
   return textRuleError(value, code, max) ?? "Revisá este texto.";
 }

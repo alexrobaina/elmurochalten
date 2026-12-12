@@ -70,8 +70,10 @@ export const TEXT_GROUPS: TextGroup[] = [
     id: "menu",
     label: "La carta",
     keys: [
-      { key: "c.t", label: "Título" },
-      { key: "c.p", label: "Bajada" },
+      { key: "c.t", label: "Título (inicio y página de la carta)" },
+      { key: "c.lead", label: "Texto en el inicio", long: true },
+      { key: "c.p", label: "Línea de los idiomas" },
+      { key: "c.ver", label: "Botón para ver la carta", max: 24 },
       { key: "c.hover", label: "Ayuda en la computadora" },
       { key: "c.note", label: "Nota al pie de la carta" },
     ],
@@ -87,15 +89,6 @@ export const TEXT_GROUPS: TextGroup[] = [
       { key: "p.c3", label: "Pie de la foto 3" },
       { key: "p.c4", label: "Pie de la foto 4" },
       { key: "p.c5", label: "Pie de la foto 5" },
-    ],
-  },
-  {
-    id: "facts",
-    label: "El lugar · en números",
-    keys: [
-      { key: "fa.1", label: "Junto a los años" },
-      { key: "fa.2", label: "Junto al número de idiomas" },
-      { key: "fa.3", label: "Junto a las 12:00" },
     ],
   },
   {

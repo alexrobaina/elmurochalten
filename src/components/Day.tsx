@@ -15,17 +15,6 @@ const PANELS: { time: string; n: 1 | 2 | 3 | 4; photo: ImageKey }[] = [
   { time: "21:00", n: 4, photo: "locro" },
 ];
 
-// "12:00" → big hour and small minutes, like a printed timetable.
-function HourMark({ time }: { time: string }) {
-  const [h, m] = time.split(":");
-  return (
-    <time className="ptime" dateTime={time}>
-      <span className="ph-h">{Number(h)}</span>
-      <span className="ph-m">{m}</span>
-    </time>
-  );
-}
-
 export function Day({ locale, t }: { locale: Locale; t: T }) {
   return (
     <section className="day" id="dia" aria-labelledby="day-title-heading">
@@ -38,7 +27,6 @@ export function Day({ locale, t }: { locale: Locale; t: T }) {
         {PANELS.map((p) => (
           <article className={`panel p${p.n}`} key={p.n}>
             <div className="pcopy">
-              <HourMark time={p.time} />
               <span className="plabel">{t(`d${p.n}.l` as TextKey)}</span>
               <h3>{emphasis(t(`d${p.n}.t` as TextKey))}</h3>
               <p>{t(`d${p.n}.p` as TextKey)}</p>

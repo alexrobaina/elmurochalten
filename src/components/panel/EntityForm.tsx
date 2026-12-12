@@ -33,7 +33,7 @@ type Props = {
   invalid?: string[];
   /** Placeholder of each text column (the site texts: the code text, what shows if the field is left empty). */
   placeholders?: Record<string, string>;
-  /** Error text of an invalid column, instead of the generic one ("Tiene que incluir {n}"). */
+  /** Error text of an invalid column, instead of the generic one ("Sacá {x}: …"). */
   errorTexts?: Record<string, string>;
   /** Hint above the localized fields of every tab. By default, under the other languages: empty shows the Spanish text. */
   emptyHelp?: string;

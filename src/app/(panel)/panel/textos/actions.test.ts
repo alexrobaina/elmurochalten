@@ -79,9 +79,9 @@ describe("textos action", () => {
     expect(cache.refresh).toHaveBeenCalled();
   });
 
-  it("m.title without {n}: invalid_data with the field, nothing written", async () => {
+  it("m.title with a placeholder it doesn't have: invalid_data with the field, nothing written", async () => {
     signIn("virginia@elmuro.test");
-    expect(await saveTextAction("m.title", values("Cocinamos para quienes bajan de la montaña."), values())).toEqual({
+    expect(await saveTextAction("m.title", values("Hace {anios} que cocinamos."), values())).toEqual({
       ok: false,
       error: "invalid_data",
       detail: { fields: ["texto_es"] },

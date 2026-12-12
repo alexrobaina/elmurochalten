@@ -41,3 +41,26 @@ describe("Site with Textos overrides", () => {
     expect(html).toContain(dictionaries.fr["h.lede"].replace(/'/g, "&#x27;"));
   });
 });
+
+const { MenuPage } = await import("./MenuPage");
+
+describe("the menu on its own page (12/12/2026)", () => {
+  it("the home only invites to it: a link to the page and to each section, no dishes", () => {
+    const html = renderToStaticMarkup(createElement(Site, { locale: "en", data }));
+    expect(html).toContain(`href="/en/carta">${dictionaries.en["c.ver"]}`);
+    expect(html).toContain('href="/en/carta#cat-s"');
+    // Only the JSON-LD (structured data) still lists the dishes.
+    expect(html.replace(/<script[^]*?<\/script>/g, "")).not.toContain("Trucha");
+    // The place comes before the day and the menu.
+    expect(html.indexOf('id="lugar"')).toBeLessThan(html.indexOf('id="dia"'));
+    expect(html.indexOf('id="dia"')).toBeLessThan(html.indexOf('id="carta"'));
+  });
+
+  it("the menu page: the dishes, and every enabled language by its own name, leading to its menu page", () => {
+    const html = renderToStaticMarkup(createElement(MenuPage, { locale: "es", data }));
+    expect(html).toContain("Trucha");
+    expect(html).toContain("<h1>Nuestra <em>carta</em></h1>");
+    for (const [href, name] of [["/carta", "Español"], ["/en/carta", "English"], ["/fr/carta", "Français"]]) expect(html).toMatch(new RegExp(`href="${href}"[^>]*>${name}<`));
+    expect(html).toContain('href="/#reservar"');
+  });
+});

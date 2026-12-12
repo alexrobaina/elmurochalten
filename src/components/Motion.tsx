@@ -40,6 +40,8 @@ export function Motion({ viewLabel }: { viewLabel: string }) {
 
 function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel: string) {
   G.registerPlugin(ST);
+  // The same motion runs on the home and on the menu page (/carta), which only has some of the targets.
+  G.config({ nullTargetWarn: false });
   const root = document.documentElement;
   const fine = matchMedia("(pointer: fine)").matches;
   const $ = <E extends Element = HTMLElement>(s: string) => document.querySelector<E>(s);
@@ -98,6 +100,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
 
     // Day: horizontal on desktop, with the sun crossing.
     mm.add("(min-width: 901px)", () => {
+      if (!$("#dayTrack")) return;
       const track = $("#dayTrack")!;
       const day = $("#dia")!;
       const prog = $("#dayProgress")!;
@@ -123,7 +126,7 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
       });
       $$(".panel").forEach((pnl, k) => {
         if (k === 0) return;
-        G.from(pnl.querySelectorAll(".sun, .ptime, .plabel, h3, .pcopy p"), { y: 36, autoAlpha: 0, stagger: 0.08, ease: "expo.out", duration: 1.2, scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left 65%", toggleActions: "play none none reverse" } });
+        G.from(pnl.querySelectorAll(".sun, .plabel, h3, .pcopy p"), { y: 36, autoAlpha: 0, stagger: 0.08, ease: "expo.out", duration: 1.2, scrollTrigger: { trigger: pnl, containerAnimation: h, start: "left 65%", toggleActions: "play none none reverse" } });
       });
       return () => {
         prog.style.display = "none";
@@ -132,12 +135,12 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
     });
     mm.add("(max-width: 900px)", () => {
       $$(".panel").forEach((pnl) => {
-        G.from(pnl.querySelectorAll(".ptime, h3, .pmedia"), { y: 50, autoAlpha: 0, stagger: 0.1, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: pnl, start: "top 75%" } });
+        G.from(pnl.querySelectorAll(".plabel, h3, .pmedia"), { y: 50, autoAlpha: 0, stagger: 0.1, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: pnl, start: "top 75%" } });
       });
     });
 
     // Menu.
-    G.from(".menu-top h2", { yPercent: 40, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: ".menu", start: "top 75%" } });
+    G.from(".menu-top h1, .menu-top h2", { yPercent: 40, autoAlpha: 0, duration: 1.4, ease: "expo.out", scrollTrigger: { trigger: ".menu", start: "top 75%" } });
     ST.batch(".dish", { start: "top 92%", once: true, onEnter: (els) => { G.from(els, { y: 30, autoAlpha: 0, stagger: 0.05, duration: 0.9, ease: "expo.out", overwrite: true }); } });
 
     // Signature dish.
@@ -149,10 +152,6 @@ function mount(G: Gsap, ST: ST, Lenis: typeof import("lenis").default, viewLabel
     // Place: the postcards come in one at a time, once (the carousel only moves by hand).
     G.from(".postal", { x: 60, autoAlpha: 0, stagger: 0.09, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: ".carousel", start: "top 78%" } });
     G.from(".place-head > *",{ y: 30, autoAlpha: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: ".place-head", start: "top 80%" } });
-    $$(".countup").forEach((el) => {
-      const o = { v: 0 };
-      G.to(o, { v: Number(el.dataset.to), duration: 1.8, ease: "power2.out", scrollTrigger: { trigger: el, start: "top 85%" }, onUpdate: () => { el.textContent = String(Math.round(o.v)); } });
-    });
 
     // Mountain.
     // Where we are: the photo drifts slightly inside its frame and the sign's boards settle with a sway.

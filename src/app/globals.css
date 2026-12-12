@@ -55,7 +55,7 @@ img { display: block; max-width: 100%; }
 h1, h2, h3 { font-family: var(--f-display); font-weight: 400; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
 p { margin: 0; }
 /* Alegreya uses old-style figures by default: times, prices and dates get lining, even ones. */
-.ptime, .fact b, .dish .dp, .date b, .stepper output, .tbody dd, .hero-badge b, .feature-meta .fp, .loader .lc b, .slot { font-variant-numeric: lining-nums tabular-nums; }
+.dish .dp, .date b, .stepper output, .tbody dd, .hero-badge b, .feature-meta .fp, .loader .lc b, .slot { font-variant-numeric: lining-nums tabular-nums; }
 em { font-style: italic; }
 .wrap { width: 100%; max-width: 1360px; margin: 0 auto; padding-left: var(--gl); padding-right: var(--gr); }
 .kicker { font-size: 15px; font-weight: 500; letter-spacing: .06em; text-transform: lowercase; color: var(--amber-ink); font-family: var(--f-sc); }
@@ -219,11 +219,6 @@ html.has-cursor .cursor { display: flex; }
 .panel.p3 { background: var(--dusk); color: var(--ink); }
 .panel.p4 { background: var(--night); color: var(--cream); }
 .pcopy { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 28em; padding-inline-end: clamp(24px, 4vw, 64px); }
-.ptime { display: inline-flex; direction: ltr; align-items: flex-start; font-family: var(--f-display); line-height: .9; font-variant-numeric: lining-nums proportional-nums; }
-.ph-h { font-size: clamp(64px, 6.4vw, 100px); letter-spacing: -0.02em; }
-.ph-m { font-size: clamp(20px, 1.9vw, 30px); margin: .14em 0 0 .1em; padding-bottom: .05em; border-bottom: 1px solid currentColor; }
-.p1 .ptime, .p2 .ptime, .p3 .ptime { color: var(--amber-ink); }
-.p4 .ptime { color: var(--amber); }
 .pcopy h3 { margin-top: 4px; font-size: clamp(28px, 2.5vw, 40px); line-height: 1.1; }
 .pcopy p { font-size: clamp(17px, 1.2vw, 19px); line-height: 1.6; color: var(--ink-soft); max-width: 36ch; }
 .p4 .pcopy p { color: var(--muted); }
@@ -253,9 +248,35 @@ picture { display: contents; }
 /* menu */
 .menu { background: var(--paper); color: var(--ink); padding-block: clamp(100px, 13vw, 180px); }
 .menu-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: clamp(48px, 7vw, 90px); }
-.menu-top h2 { font-size: clamp(48px, 7vw, 112px); line-height: .98; letter-spacing: -0.015em; }
-.menu-top h2 em { color: var(--amber-ink); }
+.menu-top h1, .menu-top h2 { font-size: clamp(48px, 7vw, 112px); line-height: .98; letter-spacing: -0.015em; }
+.menu-top h1 em, .menu-top h2 em { color: var(--amber-ink); }
 .menu-top p { max-width: 34ch; color: var(--ink-soft); }
+.menu-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+/* Dark pill for light backgrounds (the solid nav's look): the menu's buttons. */
+.btn-ink { background: var(--ink); color: var(--papel); }
+.btn-ink::before { background: var(--miel); }
+
+/* The menu on the home page (12/12/2026): an invitation, not the whole menu. */
+.menu-teaser { padding-block: clamp(80px, 10vw, 140px); }
+.menu-teaser .menu-top { margin-bottom: clamp(32px, 4vw, 52px); }
+.menu-teaser .menu-intro p:first-child { color: var(--ink); font-size: 20px; }
+.menu-teaser .btn { margin-top: 6px; }
+.teaser-index { display: flex; flex-wrap: wrap; gap: 10px 28px; padding-top: 22px; border-top: 1px solid var(--ink); }
+.teaser-index a { display: inline-flex; align-items: baseline; gap: 10px; text-decoration: none; font-family: var(--f-display); font-size: clamp(20px, 2vw, 26px); line-height: 1.3; }
+.teaser-index a:hover { color: var(--amber-ink); }
+.teaser-index small { font-family: var(--f-body); font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--amber-ink); }
+
+/* The menu page (/carta): a quiet bar on paper, the languages first (the QR lands here), then the menu. */
+.menu-bar { position: sticky; top: 0; z-index: 70; padding-top: env(safe-area-inset-top, 0px); background: rgba(247,240,230,.96); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); border-bottom: 1px solid var(--line-paper); color: var(--ink); }
+.menu-bar-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 12px; }
+.menu-bar .btn { padding: 11px 20px; font-size: 15px; }
+.menu-page .menu { padding-top: clamp(48px, 7vw, 96px); }
+@media (min-width: 901px) { .menu-page .cindex { top: 96px; } }
+.menu-page .cgroup { scroll-margin-top: 96px; }
+.menu .lang-names { border: 0; }
+.menu .lang-names a { color: var(--ink-soft); border-color: var(--line-paper); font-size: 15px; padding: 8px 16px; }
+.menu .lang-names a:hover { color: var(--ink); border-color: var(--ink); }
+.menu .lang-names a[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--papel); }
 .menu-grid { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(28px, 6vw, 110px); align-items: start; }
 .cindex { position: sticky; top: 110px; display: flex; flex-direction: column; gap: 4px; }
 .cindex a { display: flex; align-items: baseline; gap: 14px; text-decoration: none; font-family: var(--f-display); font-size: 24px; line-height: 1.25; color: var(--ink-soft); transition: color .3s, transform .5s var(--ease); }
@@ -327,11 +348,6 @@ html.has-cursor .dish.has-photo { cursor: none; }
 .carousel-btn:hover:not(:disabled) { background: var(--nogal); color: var(--papel); }
 .carousel-btn:disabled { opacity: .35; cursor: default; }
 .carousel-btn:focus-visible { outline: 2px solid var(--nogal); outline-offset: 3px; }
-/* The facts, like a photo caption: a quiet row, no boxes. */
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); margin-top: clamp(36px, 4.5vw, 64px); }
-.fact { display: flex; flex-direction: column; gap: 8px; padding-top: 18px; border-top: 1px solid rgba(46,30,21,.2); }
-.fact b { font-family: var(--f-display); font-weight: 400; font-size: clamp(36px, 3.6vw, 56px); line-height: 1; color: var(--amber-ink); font-variant-numeric: lining-nums tabular-nums; }
-.fact p { color: var(--ink-soft); max-width: 30ch; }
 
 /* mountain */
 /* Where we are: text and directions on the left; the Torre photo at its own size, with a trail sign. */
@@ -567,7 +583,6 @@ html[lang="he"] .brand b, html[lang="he"] .foot-word { font-family: var(--font-d
   html.peek-on .dish .thumb { width: 84px; }
   .dish.has-photo { cursor: default; }
   .hover-only { display: none; }
-  .facts { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .place { --postal-height: min(66vw, 340px); }
   .where { grid-template-columns: minmax(0, 1fr); }
   .sign { left: 10px; bottom: 8%; transform: scale(.82); transform-origin: 0 100%; }

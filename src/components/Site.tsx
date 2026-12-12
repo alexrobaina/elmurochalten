@@ -2,9 +2,9 @@ import { translator } from "@/content/dictionaries";
 import { isImageKey, hasReferencePhotos, type ImageKey } from "@/content/images";
 import { seasons } from "@/content/site";
 import type { SiteData } from "@/lib/site-data";
-import type { Locale } from "@/lib/i18n";
+import { menuPath, type Locale } from "@/lib/i18n";
 import { structuredData } from "@/lib/structuredData";
-import { Menu } from "./Menu";
+import { MenuTeaser } from "./MenuTeaser";
 import { Place } from "./Place";
 import { Header } from "./Header";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -38,6 +38,7 @@ export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
       <div className="grain" aria-hidden="true" />
       <Header
         locale={locale}
+        menuHref={menuPath(locale)}
         locales={locales}
         localesMenu={localesMenu}
         t={{
@@ -58,10 +59,11 @@ export function Site({ locale, data }: { locale: Locale; data: SiteData }) {
       <main id="top" tabIndex={-1}>
         <Hero locale={locale} t={t} />
         <Manifesto locale={locale} t={t} />
+        {/* The place before the food (12/12/2026); the whole menu has its own page, the home only invites to it. */}
+        <Place locale={locale} t={t} />
         <Day locale={locale} t={t} />
-        <Menu locale={locale} t={t} sections={data.menu} languages={data.locales} />
+        <MenuTeaser locale={locale} t={t} sections={data.menu} languages={data.locales} />
         {/* The signature dish (SignatureDish) left the page on 27/11/2026: there's no photo of its own and it will be redone. */}
-        <Place locale={locale} t={t} languages={data.locales} />
         <Mountain locale={locale} t={t} />
         <BookingSection locale={locale} t={t} data={data} />
       </main>

@@ -5,7 +5,7 @@
 // tab under the `textos` lock and the site shows it in its enabled locales on the next load.
 import { useRef, useState } from "react";
 import { saveTextAction, type TextsActionError } from "@/app/(panel)/panel/textos/actions";
-import { OPTIONAL_MARKS, placeholderMarks, type Values } from "@/features/content/schema";
+import { placeholderMarks, type Values } from "@/features/content/schema";
 import { staleLocales, takesItalics, textColumn, textErrorText, textSchema } from "@/features/texts/schema";
 import type { EditorText, EditorTextGroup } from "@/lib/panel/texts";
 import { LOCALES, type Locale } from "@/lib/i18n";
@@ -52,15 +52,13 @@ function errorSummary(error: TextsActionError, fields: string[] = []): string {
   }
 }
 
-/** Hint above the fields: what empty means, the placeholders to keep and the italics. */
+/** Hint above the fields: what empty means, the optional placeholders and the italics. */
 function hintOf(t: EditorText): string {
   const code = t.code[textColumn("es")];
-  const all = [...new Set(placeholderMarks(code))];
-  const marks = all.filter((m) => !OPTIONAL_MARKS.has(m));
-  const optional = all.filter((m) => OPTIONAL_MARKS.has(m));
+  const marks = [...new Set(placeholderMarks(code))];
   const parts = ["Si lo dejás vacío, la web muestra el texto original (el que ves en gris)."];
-  if (marks.length) parts.push(`Dejá ${andList(marks)} tal cual: ahí la web pone ${andList(marks.map((m) => MARK_MEANING[m] ?? "un dato"))}.`);
-  if (optional.length) parts.push(`${andList(optional)} es opcional: ahí la web pone ${andList(optional.map((m) => MARK_MEANING[m] ?? "un dato"))}.`);
+  // Optional (12/12/2026): said as a possibility, so nobody thinks the sentence has to be built around it.
+  for (const m of marks) parts.push(`Si querés, podés escribir ${m} y la web pone ahí ${MARK_MEANING[m] ?? "un dato"}.`);
   if (takesItalics(code)) parts.push("Lo que va entre asteriscos sale en cursiva: *así*.");
   return parts.join(" ");
 }

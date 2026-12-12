@@ -7,6 +7,8 @@ import { Arch } from "./Logo";
 
 type Props = {
   locale: Locale;
+  /** The menu page (/carta…): "La carta" goes straight there. */
+  menuHref: string;
   t: Record<
     "brand.aria" | "nav.aria" | "nav.dia" | "nav.carta" | "nav.lugar" | "nav.reservar" | "cta.mesa" | "lang.aria" | "menu.abrir" | "menu.cerrar" | "ov.dia" | "ov.res",
     string
@@ -17,7 +19,7 @@ type Props = {
   localesMenu: React.ReactNode;
 };
 
-export function Header({ t, locales, localesMenu }: Props) {
+export function Header({ t, menuHref, locales, localesMenu }: Props) {
   const nav = useRef<HTMLElement>(null);
   const fab = useRef<HTMLAnchorElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -88,9 +90,9 @@ export function Header({ t, locales, localesMenu }: Props) {
             <b>el Muro</b>
           </a>
           <nav className="links" aria-label={t["nav.aria"]}>
-            <a href="#dia">{t["nav.dia"]}</a>
-            <a href="#carta">{t["nav.carta"]}</a>
             <a href="#lugar">{t["nav.lugar"]}</a>
+            <a href="#dia">{t["nav.dia"]}</a>
+            <a href={menuHref}>{t["nav.carta"]}</a>
             <a href="#reservar">{t["nav.reservar"]}</a>
           </nav>
           <div className="nav-right">
@@ -110,9 +112,9 @@ export function Header({ t, locales, localesMenu }: Props) {
           <i />
           <i />
         </button>
-        <a href="#dia">{emphasis(t["ov.dia"])}</a>
-        <a href="#carta">{t["nav.carta"]}</a>
         <a href="#lugar">{t["nav.lugar"]}</a>
+        <a href="#dia">{emphasis(t["ov.dia"])}</a>
+        <a href={menuHref}>{t["nav.carta"]}</a>
         <a href="#reservar">{emphasis(t["ov.res"])}</a>
         {localesMenu}
       </div>

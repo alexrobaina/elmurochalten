@@ -11,6 +11,8 @@ export const DEFAULT_ENABLED: readonly Locale[] = ["es", "en", "fr"];
 export const HOME_PATH: Record<Locale, string> = { es: "/", en: "/en", fr: "/fr", de: "/de", pt: "/pt", zh: "/zh", ru: "/ru", he: "/he" };
 /** Prefix of the locale's routes (`/de/reserva/…`). */
 export const PATH_PREFIX: Record<Locale, string> = { es: "", en: "/en", fr: "/fr", de: "/de", pt: "/pt", zh: "/zh", ru: "/ru", he: "/he" };
+/** The menu page of a locale (`/carta`, `/en/carta`…): the home's "Ver la carta" and the printed QR (Spanish) lead here. */
+export const menuPath = (l: Locale) => `${PATH_PREFIX[l]}/carta`;
 /** BCP 47 tag for `<html lang>` and hreflang: Brazilian Portuguese and Simplified Chinese say so. */
 export const LANG_TAG: Record<Locale, string> = { es: "es", en: "en", fr: "fr", de: "de", pt: "pt-BR", zh: "zh-Hans", ru: "ru", he: "he" };
 /** Tag for Intl (dates, lists, language names). */

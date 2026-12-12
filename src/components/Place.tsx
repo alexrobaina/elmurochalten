@@ -1,8 +1,7 @@
 import type { TextKey, T } from "@/content/dictionaries";
 import type { ImageKey } from "@/content/images";
-import { seasons } from "@/content/site";
 import { emphasis } from "@/lib/emphasis";
-import { INTL_LOCALE, languageList, type Locale } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n";
 import { Carousel } from "./Carousel";
 import { Photo, PhotoMark } from "./Photo";
 
@@ -17,14 +16,7 @@ const POSTCARDS: { n: 1 | 2 | 3 | 4 | 5; shape: "h" | "v"; photo?: ImageKey; ton
   { n: 5, shape: "v", tone: "peach" },
 ];
 
-/** The text under the count of languages, agreeing with it ("1 idioma", "3 idiomas"; Russian 1 / 2–4 / 5+). */
-export function factKey(n: number, locale: Locale): TextKey {
-  const category = new Intl.PluralRules(INTL_LOCALE[locale]).select(n);
-  return category === "one" || category === "few" || category === "many" ? `fa.2.${category}` : "fa.2";
-}
-
-/** `languages`: the site's enabled languages (AD-9): the count and names in the facts. */
-export function Place({ locale, t, languages }: { locale: Locale; t: T; languages: readonly Locale[] }) {
+export function Place({ locale, t }: { locale: Locale; t: T }) {
   return (
     <section className="place" id="lugar" aria-labelledby="place-title">
       <header className="wrap place-head">
@@ -49,22 +41,6 @@ export function Place({ locale, t, languages }: { locale: Locale; t: T; language
           </figure>
         ))}
       </Carousel>
-      <div className="wrap facts">
-        <div className="fact">
-          <b className="countup" data-to={seasons}>
-            {seasons}
-          </b>
-          <p>{t("fa.1")}</p>
-        </div>
-        <div className="fact">
-          <b>{languages.length}</b>
-          <p>{t(factKey(languages.length, locale), { idiomas: languageList(languages, locale) })}</p>
-        </div>
-        <div className="fact">
-          <b>12:00</b>
-          <p>{t("fa.3")}</p>
-        </div>
-      </div>
     </section>
   );
 }

@@ -381,3 +381,10 @@ button.pn-cell { cursor: pointer; }
 .pn-check-field { display: flex; flex-direction: column; gap: 0; }
 .pn-check-field .pn-help { margin: -6px 0 0 34px; }
 .pn-warnings { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1.5px dashed var(--miel); border-radius: 12px; color: var(--miel); font-size: 14px; font-weight: 700; }
+
+/* Carta · QR for the tables (12/12/2026): folded by default, the menu editor stays first. */
+.pn-qr { margin: 0 0 16px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.pn-qr summary { display: flex; align-items: center; min-height: var(--tap-size); font-weight: 700; cursor: pointer; }
+.pn-qr-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 4px 0 16px; }
+.pn-qr-code { width: 180px; height: 180px; border-radius: 12px; border: 1px solid var(--rule); }
+.pn-qr-text { flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px; }

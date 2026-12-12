@@ -4,7 +4,7 @@
 import { localize } from "@/content/dictionaries";
 import { site } from "@/content/site";
 import type { SiteData } from "./site-data";
-import { HOME_PATH, LANG_TAG, type Locale } from "./i18n";
+import { menuPath, HOME_PATH, LANG_TAG, type Locale } from "./i18n";
 import { SITE_URL } from "./site-url";
 
 export function structuredData(locale: Locale, data: SiteData) {
@@ -44,7 +44,8 @@ export function structuredData(locale: Locale, data: SiteData) {
       // The menu title can be edited from the panel (AD-21): the same one the page shows.
       name: localize(locale, "c.t", undefined, data.texts).replace(/\*/g, ""),
       inLanguage: LANG_TAG[locale],
-      url: `${url}#carta`,
+      // The menu has its own page (12/12/2026): the home only invites to it.
+      url: `${SITE_URL}${menuPath(locale)}`,
       hasMenuSection: data.menu.map((s) => ({
         "@type": "MenuSection",
         name: s.name,

@@ -30,7 +30,6 @@ vi.mock("@/lib/intro", () => ({ scriptIntro: "" }));
 
 const { Site } = await import("@/components/Site");
 const { default: sitemap } = await import("@/app/sitemap");
-const { factKey } = await import("@/components/Place");
 const { Root } = await import("@/components/Root");
 const { LanguageSwitcher } = await import("@/components/LanguageSwitcher");
 
@@ -79,7 +78,6 @@ describe("language names (`{idiomas}` in the copy)", () => {
   it("the default copy reads as before the change", () => {
     const html = renderToStaticMarkup(createElement(Site, { locale: "es", data: site(DEFAULT_ENABLED) }));
     expect(html).toContain("Nuestra carta, en español, inglés y francés.");
-    expect(html).toContain("idiomas en la carta: español, inglés y francés");
     expect(html).not.toContain("{idiomas}");
   });
 });
@@ -94,28 +92,16 @@ const site = (locales: readonly string[]): SiteData => ({
   locales: locales as SiteData["locales"],
 });
 
-describe("`{idiomas}`: optional, and the count agrees with it", () => {
+describe("`{idiomas}`: optional", () => {
   it("an owner text saved before {idiomas} existed (Textos) still shows and still validates; twice is rejected", () => {
     expect(textOverrides([{ key: "c.p", es: "Nuestra carta, en tres idiomas.", en: "", fr: "", de: "", pt: "", zh: "", ru: "", he: "" }])).toEqual({ es: { "c.p": "Nuestra carta, en tres idiomas." } });
     const none = Object.fromEntries(LOCALES.map((l) => [`texto_${l}`, ""]));
-    expect(validTextValues("fa.2", { ...none, texto_es: "idiomas en la carta" }).ok).toBe(true);
-    expect(validTextValues("fa.2", { ...none, texto_es: "idiomas: {idiomas}" }).ok).toBe(true);
-    expect(validTextValues("fa.2", { ...none, texto_es: "{idiomas} y {idiomas}" }).ok).toBe(false);
-    expect(textErrorText("{idiomas} y {idiomas}", dictionaries.es["fa.2"])).toBe("Poné {idiomas} una sola vez.");
-    // Other placeholders stay required.
-    expect(validTextValues("m.title", { ...none, texto_es: "Cocinamos hace años" }).ok).toBe(false);
-  });
-
-  it("the count of languages agrees with its words (Intl.PluralRules): 1 idioma, 3 idiomas; Russian 1 / 3 / 5", () => {
-    expect(factKey(1, "es")).toBe("fa.2.one");
-    expect(factKey(3, "es")).toBe("fa.2");
-    expect(factKey(3, "ru")).toBe("fa.2.few");
-    expect(factKey(5, "ru")).toBe("fa.2.many");
-    expect(factKey(8, "zh")).toBe("fa.2");
-    const html = renderToStaticMarkup(createElement(Site, { locale: "es", data: site(["es"]) }));
-    expect(html).toMatch(/<b>1<\/b><p>idioma en la carta: español<\/p>/);
-    const ru = renderToStaticMarkup(createElement(Site, { locale: "ru", data: site(["es", "en", "ru"]) }));
-    expect(ru).toContain("языка в меню");
+    expect(validTextValues("c.p", { ...none, texto_es: "La carta, en tres idiomas" }).ok).toBe(true);
+    expect(validTextValues("c.p", { ...none, texto_es: "La carta: {idiomas}" }).ok).toBe(true);
+    expect(validTextValues("c.p", { ...none, texto_es: "{idiomas} y {idiomas}" }).ok).toBe(false);
+    expect(textErrorText("{idiomas} y {idiomas}", dictionaries.es["c.p"])).toBe("Poné {idiomas} una sola vez.");
+    // No placeholder is required (12/12/2026): the owner may write the title without {n}.
+    expect(validTextValues("m.title", { ...none, texto_es: "Nuestra especialidad, el cordero patagónico" }).ok).toBe(true);
   });
 
   it("the meta description names no languages and stays under 200 characters in every locale", () => {
@@ -139,8 +125,6 @@ describe("the site with more languages", () => {
     expect(html).toContain('class="lang lang-names"');
     for (const name of ["Deutsch", "中文", "Русский", "עברית", "Português"]) expect(html).toContain(name);
     expect(html).toContain('hrefLang="pt-BR"');
-    // The facts count the enabled languages.
-    expect(html).toMatch(/<b>8<\/b>/);
     expect(html).toContain(dictionaries.de["h.lede"]);
   });
 
@@ -167,11 +151,12 @@ describe("the site with more languages", () => {
     expect(graph[1]).toMatchObject({ inLanguage: ["es", "en", "de"] });
   });
 
-  it("sitemap with idiomas = es,en: exactly / and /en, each with hreflang to both", async () => {
+  it("sitemap with idiomas = es,en: exactly the homes and menu pages of es and en, each with hreflang to both", async () => {
     enabled.locales = ["es", "en"];
     const urls = await sitemap();
-    expect(urls.map((u) => new URL(u.url).pathname)).toEqual(["/", "/en"]);
+    expect(urls.map((u) => new URL(u.url).pathname)).toEqual(["/", "/en", "/carta", "/en/carta"]);
     expect(Object.keys(urls[0].alternates?.languages ?? {})).toEqual(["es", "en", "x-default"]);
+    expect(Object.values(urls[2].alternates?.languages ?? {}).map((u) => new URL(String(u)).pathname)).toEqual(["/carta", "/en/carta", "/carta"]);
   });
 
   it("the Spanish page with French off: no French name under a dish", () => {

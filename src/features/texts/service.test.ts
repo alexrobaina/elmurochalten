@@ -21,7 +21,9 @@ describe("textOverrides", () => {
   });
 
   it("drops a text whose {placeholders} aren't the code text's, or too long; the code text stays", () => {
-    expect(textOverrides([row("m.title", "Cocinamos hace años", "For {n} seasons we cook", "{n} {n}")])).toEqual({ en: { "m.title": "For {n} seasons we cook" } });
+    expect(textOverrides([row("m.title", "Cocinamos hace {x} años", "For {n} seasons we cook", "{n} {n}")])).toEqual({ en: { "m.title": "For {n} seasons we cook" } });
+    // No placeholder is required (12/12/2026): a title without {n} is shown.
+    expect(textOverrides([row("m.title", "Nuestra especialidad, el cordero patagónico")])).toEqual({ es: { "m.title": "Nuestra especialidad, el cordero patagónico" } });
     expect(textOverrides([row("h.lede", "x".repeat(601))])).toEqual({});
     expect(textOverrides([row("h.lede", "{n} años")])).toEqual({});
   });
@@ -37,8 +39,8 @@ describe("textOverrides", () => {
 describe("validTextValues", () => {
   const values = (es = "", en = "", fr = "") => ({ texto_es: es, texto_en: en, texto_fr: fr });
 
-  it("m.title without {n}: invalid_data with the field", () => {
-    expect(validTextValues("m.title", values("Cocinamos para quienes bajan de la montaña."))).toEqual({ ok: false, error: "invalid_data", detail: { fields: ["texto_es"] } });
+  it("m.title without {n} is fine (12/12/2026); a placeholder the code text doesn't have is invalid_data with the field", () => {
+    expect(validTextValues("m.title", values("Cocinamos para quienes bajan de la montaña."))).toMatchObject({ ok: true });
     expect(validTextValues("m.title", values("", "", "Depuis {x} saisons"))).toEqual({ ok: false, error: "invalid_data", detail: { fields: ["texto_fr"] } });
   });
 
@@ -107,11 +109,13 @@ describe("helpers", () => {
     expect(staleLocales(textValues(row("h.lede", "", "Old", "Ancienne")), base)).toEqual([]);
   });
 
-  it("textErrorText says which placeholder", () => {
-    expect(textErrorText("Cocinamos", dictionaries.es["m.title"])).toBe("Tiene que incluir {n}.");
+  it("textErrorText: no placeholder is required, and it says which one is wrong", () => {
+    expect(textErrorText("Cocinamos", dictionaries.es["m.title"])).toBe("Revisá este texto.");
     expect(textErrorText("{x} años", "Bajada sin llaves")).toBe("Sacá {x}: este texto no lleva llaves.");
     expect(textErrorText("{n} {x}", dictionaries.es["m.title"])).toBe("Sacá {x}: solo puede llevar {n}.");
-    expect(textErrorText("{n} {n}", dictionaries.es["m.title"])).toBe("Tiene que incluir {n} una sola vez.");
+    expect(textErrorText("{n} {n}", dictionaries.es["m.title"])).toBe("Poné {n} una sola vez.");
+    expect(textErrorText("{Nuestra especialidad, el cordero}", dictionaries.es["m.title"])).toBe("Sacá las llaves { }: solo se usan en {n}.");
+    expect(textErrorText("Nuestra {especialidad}", dictionaries.es["h.lede"])).toBe("Sacá {especialidad}: este texto no lleva llaves.");
     expect(textErrorText("Con *cursiva*", dictionaries.es["h.lede"])).toBe("Este texto no lleva cursiva: sacá los asteriscos.");
     expect(textErrorText("Cocina *lenta", dictionaries.es["d1.t"])).toBe("Falta cerrar la cursiva: los asteriscos van de a pares.");
     expect(textErrorText("[texto]", dictionaries.es["h.lede"])).toBe("Sacá los corchetes: en la web se ven como borrador.");

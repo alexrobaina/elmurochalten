@@ -34,8 +34,9 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // Everything that isn't a known page or file. Each locale's home (`/`, `/en`, `/fr`, `/de`, `/pt`, `/zh`, `/ru`, `/he`, and
   // their server actions) doesn't go through here (a switched-off one answers 404 from its page, AD-9), nor does each
+  // locale's menu page (`/carta`, `/en/carta`… `/he/carta`), nor each
   // locale's booking page (`/reserva/{id}`, `/en/reserva/{id}`… `/he/reserva/{id}`),
   // nor the panel (`/panel`, `/panel/…`), which has its own root layout and its own not-found, nor the dish photos
   // uploaded in development (`/uploads-local/…`, AD-21).
-  matcher: ["/((?!_next/|img/|uploads-local/|en$|fr$|de$|pt$|zh$|ru$|he$|panel$|panel/|reserva/[^/]+$|(?:en|fr|de|pt|zh|ru|he)/reserva/[^/]+$|og\\.jpg$|favicon\\.svg$|robots\\.txt$|sitemap\\.xml$).+)"],
+  matcher: ["/((?!_next/|img/|uploads-local/|en$|fr$|de$|pt$|zh$|ru$|he$|panel$|panel/|carta$|(?:en|fr|de|pt|zh|ru|he)/carta$|reserva/[^/]+$|(?:en|fr|de|pt|zh|ru|he)/reserva/[^/]+$|og\\.jpg$|favicon\\.svg$|robots\\.txt$|sitemap\\.xml$).+)"],
 };

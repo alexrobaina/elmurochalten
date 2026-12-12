@@ -4,10 +4,11 @@ import { Suspense } from "react";
 import { BookingFrame, BookingPage } from "@/components/BookingPage";
 import { NotFoundView } from "@/components/NotFoundView";
 import { Root } from "@/components/Root";
+import { MenuPage } from "@/components/MenuPage";
 import { Site } from "@/components/Site";
 import { HOME_PATH, type Locale } from "@/lib/i18n";
 import { loadEnabledLocales } from "@/lib/locales";
-import { buildMetadata, notFoundMetadata } from "@/lib/metadata";
+import { buildMetadata, menuMetadata, notFoundMetadata } from "@/lib/metadata";
 import { loadSite } from "@/lib/site-data";
 
 /**
@@ -19,6 +20,9 @@ export const localeMetadata = (locale: Locale) => async () => {
   const m = buildMetadata(locale, locales);
   return locales.includes(locale) ? m : { ...m, alternates: {}, openGraph: { ...m.openGraph, alternateLocale: [] } };
 };
+
+/** The menu page's metadata: its own title, canonical and hreflang (to the menu pages of the enabled languages). */
+export const localeMenuMetadata = (locale: Locale) => async () => menuMetadata(locale, await loadEnabledLocales());
 
 /** /…/no-encontrada's title: in the locale's language, or in Spanish if it's off (like the page). */
 export const localeNotFoundMetadata = (locale: Locale) => async () =>
@@ -35,6 +39,11 @@ export function LocaleRoot({ locale, fonts, children }: { locale: Locale; fonts?
 /** The home page. A switched-off language answers 404 (loadSite → notFound()). */
 export async function LocaleHome({ locale }: { locale: Locale }) {
   return <Site locale={locale} data={await loadSite(locale)} />;
+}
+
+/** The menu page (/carta, /en/carta…). A switched-off language answers 404, like its home. */
+export async function LocaleMenu({ locale }: { locale: Locale }) {
+  return <MenuPage locale={locale} data={await loadSite(locale)} />;
 }
 
 /**
