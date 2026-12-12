@@ -1,12 +1,16 @@
 // Data for the panel's Textos screen (AD-21, part 2): the editable site texts by block, in page order, with what the
 // sheet has for each one and the code texts (shown as the field placeholder: what the site shows if it's left empty).
+// The panel never shows a `{placeholder}` (12/12/2026): the code texts come filled in, as the site shows them today.
 // Read from the cached display read (AD-10); what decides a write is the editor's uncached read under the lock.
+import { localize, type TextKey } from "@/content/dictionaries";
 import { TEXT_GROUPS } from "@/content/editable-texts";
+import { seasons } from "@/content/site";
+import { getConfig } from "@/features/config/service";
 import type { Values } from "@/features/content/schema";
 import { codeTexts, codeLocales, textValues } from "@/features/texts/service";
-import { textMax } from "@/features/texts/schema";
+import { textColumn, textMax } from "@/features/texts/schema";
 import type { TextsEditorDeps } from "@/features/texts/editor";
-import type { Locale } from "@/lib/i18n";
+import { languageList, LOCALES, type Locale } from "@/lib/i18n";
 import { getLock, getRepos } from "@/lib/container";
 import { loadEnabledLocales } from "@/lib/locales";
 import { log } from "@/lib/log";
@@ -19,8 +23,10 @@ export type EditorText = {
   max: number;
   /** The sheet's texts by column ("" = the code text). */
   values: Values;
-  /** The code texts by column. */
+  /** The code texts by column, with their `{placeholders}`: what the rules check against. */
   code: Record<string, string>;
+  /** The code texts by column as the site shows them today ("Hace 25 temporadas"): what the panel shows. */
+  shown: Record<string, string>;
   /** Some locale has its own text in the sheet. */
   edited: boolean;
   /** Spanish is edited but these locales still show the code text. */
@@ -35,8 +41,11 @@ export type TextsEditorRead = { ok: true; data: EditorTextGroup[]; locales: Loca
 export async function loadTextsEditor(): Promise<TextsEditorRead> {
   try {
     const [repos, locales] = await Promise.all([getRepos(), loadEnabledLocales()]);
-    const r = await repos.texts.readTexts();
+    const [r, { config }] = await Promise.all([repos.texts.readTexts(), getConfig(repos.config)]);
     if (!r.ok) return { ok: false, error: r.error };
+    // The same values the site puts in the code texts.
+    const shown = (key: TextKey) =>
+      Object.fromEntries(LOCALES.map((l) => [textColumn(l), localize(l, key, { n: seasons, idiomas: languageList(locales, l), tolerancia_min: config.tolerancia_min })]));
     const byKey = new Map(r.data.map((row) => [row.key, row]));
     return {
       ok: true,
@@ -53,6 +62,7 @@ export async function loadTextsEditor(): Promise<TextsEditorRead> {
             max: textMax(t),
             values,
             code: codeTexts(t.key) as Record<string, string>,
+            shown: shown(t.key),
             edited: Object.values(values).some((v) => String(v).trim() !== ""),
             stale: codeLocales(values, locales),
           };

@@ -18,11 +18,11 @@ import { useTranslate } from "./translate";
 
 type Target = { key: string; group: string; backTo: string; base: Values; nonce: number };
 
-/** What the site puts in each placeholder. */
-const MARK_MEANING: Record<string, string> = {
-  "{n}": "el número de temporadas",
-  "{tolerancia_min}": "los minutos de tolerancia",
-  "{idiomas}": "los idiomas prendidos de la web",
+/** What updates by itself in a code text while the field stays empty. */
+const UPDATES: Record<string, string> = {
+  "{n}": "el número de temporadas se actualiza solo cada año",
+  "{tolerancia_min}": "los minutos salen de Ajustes",
+  "{idiomas}": "la lista de idiomas sigue a los que prendas en Ajustes",
 };
 
 /** "inglés y francés". */
@@ -31,7 +31,7 @@ const localeNames = (locales: Locale[]) => andList(locales.map((l) => LOCALE_NAM
 /** What the list shows of a text: the Spanish one in use, without the italics asterisks where the site renders them. */
 function preview(t: EditorText): string {
   const code = t.code[textColumn("es")];
-  const text = String(t.values[textColumn("es")] ?? "").trim() || code;
+  const text = String(t.values[textColumn("es")] ?? "").trim() || t.shown[textColumn("es")];
   return takesItalics(code) ? text.replace(/\*/g, "") : text;
 }
 
@@ -52,13 +52,15 @@ function errorSummary(error: TextsActionError, fields: string[] = []): string {
   }
 }
 
-/** Hint above the fields: what empty means, the optional placeholders and the italics. */
+/**
+ * Hint above the fields: what empty means and the italics. Never a `{placeholder}` (12/12/2026): the owner writes the
+ * sentence she wants; at most she learns what the original text updates by itself.
+ */
 function hintOf(t: EditorText): string {
   const code = t.code[textColumn("es")];
-  const marks = [...new Set(placeholderMarks(code))];
-  const parts = ["Si lo dejás vacío, la web muestra el texto original (el que ves en gris)."];
-  // Optional (12/12/2026): said as a possibility, so nobody thinks the sentence has to be built around it.
-  for (const m of marks) parts.push(`Si querés, podés escribir ${m} y la web pone ahí ${MARK_MEANING[m] ?? "un dato"}.`);
+  const updates = [...new Set(placeholderMarks(code))].map((m) => UPDATES[m]).filter(Boolean);
+  const parts = ["Escribí el texto que quieras. Si lo dejás vacío, la web muestra el texto original (el que ves en gris)."];
+  if (updates.length) parts.push(`En el original, ${andList(updates)}; lo que escribas vos queda tal cual.`);
   if (takesItalics(code)) parts.push("Lo que va entre asteriscos sale en cursiva: *así*.");
   return parts.join(" ");
 }
@@ -179,7 +181,7 @@ export function TextsEditor({ groups, locales, canTranslate = false }: { groups:
             initial={target.base}
             locales={locales}
             photoUpload={false}
-            placeholders={current.text.code}
+            placeholders={current.text.shown}
             errorTexts={errorTexts}
             emptyHelp={hintOf(current.text)}
             invalid={invalid}

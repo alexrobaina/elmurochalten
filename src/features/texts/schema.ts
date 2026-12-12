@@ -63,10 +63,10 @@ export function textRuleError(value: string, code: string, max = TEXT_MAX): stri
   const have = placeholderMarks(value);
   // No placeholder is required (12/12/2026): the owner writes what they want; {n} and the like are an option.
   const extra = have.filter((m) => !allowed.includes(m));
-  if (extra.length) return allowed.length ? `Sacá ${andList(extra)}: solo puede llevar ${andList([...new Set(allowed)])}.` : `Sacá ${andList(extra)}: este texto no lleva llaves.`;
+  if (extra.length) return "Sacá las llaves { }: en la web se verían tal cual.";
   if (!marksFit(value, code)) return `Poné ${andList([...new Set(have)])} una sola vez.`;
   // A brace that isn't a placeholder ("{Nuestra especialidad…}") would be printed as is.
-  if (/[{}]/.test(value.replace(/\{\w+\}/g, ""))) return allowed.length ? `Sacá las llaves { }: solo se usan en ${andList([...new Set(allowed)])}.` : "Sacá las llaves { }: este texto no las lleva.";
+  if (/[{}]/.test(value.replace(/\{\w+\}/g, ""))) return "Sacá las llaves { }: en la web se verían tal cual.";
   const stars = value.split("*").length - 1;
   if (stars && !takesItalics(code)) return "Este texto no lleva cursiva: sacá los asteriscos.";
   if (stars % 2) return "Falta cerrar la cursiva: los asteriscos van de a pares.";
@@ -76,7 +76,7 @@ export function textRuleError(value: string, code: string, max = TEXT_MAX): stri
   return null;
 }
 
-/** Why the server rejected a text, in panel words ("Sacá {x}: …"). `code`: the code text. */
+/** Why the server rejected a text, in panel words ("Sacá las llaves { }: …"). `code`: the code text. */
 export function textErrorText(value: string, code: string, max = TEXT_MAX): string {
   return textRuleError(value, code, max) ?? "Revisá este texto.";
 }

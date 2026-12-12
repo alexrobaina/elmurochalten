@@ -111,11 +111,11 @@ describe("helpers", () => {
 
   it("textErrorText: no placeholder is required, and it says which one is wrong", () => {
     expect(textErrorText("Cocinamos", dictionaries.es["m.title"])).toBe("Revisá este texto.");
-    expect(textErrorText("{x} años", "Bajada sin llaves")).toBe("Sacá {x}: este texto no lleva llaves.");
-    expect(textErrorText("{n} {x}", dictionaries.es["m.title"])).toBe("Sacá {x}: solo puede llevar {n}.");
+    expect(textErrorText("{x} años", "Bajada sin llaves")).toBe("Sacá las llaves { }: en la web se verían tal cual.");
+    expect(textErrorText("{n} {x}", dictionaries.es["m.title"])).toBe("Sacá las llaves { }: en la web se verían tal cual.");
     expect(textErrorText("{n} {n}", dictionaries.es["m.title"])).toBe("Poné {n} una sola vez.");
-    expect(textErrorText("{Nuestra especialidad, el cordero}", dictionaries.es["m.title"])).toBe("Sacá las llaves { }: solo se usan en {n}.");
-    expect(textErrorText("Nuestra {especialidad}", dictionaries.es["h.lede"])).toBe("Sacá {especialidad}: este texto no lleva llaves.");
+    expect(textErrorText("{Nuestra especialidad, el cordero}", dictionaries.es["m.title"])).toBe("Sacá las llaves { }: en la web se verían tal cual.");
+    expect(textErrorText("Nuestra {especialidad}", dictionaries.es["h.lede"])).toBe("Sacá las llaves { }: en la web se verían tal cual.");
     expect(textErrorText("Con *cursiva*", dictionaries.es["h.lede"])).toBe("Este texto no lleva cursiva: sacá los asteriscos.");
     expect(textErrorText("Cocina *lenta", dictionaries.es["d1.t"])).toBe("Falta cerrar la cursiva: los asteriscos van de a pares.");
     expect(textErrorText("[texto]", dictionaries.es["h.lede"])).toBe("Sacá los corchetes: en la web se ven como borrador.");

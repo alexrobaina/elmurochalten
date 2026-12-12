@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/container", async () => {
   const local = await import("@/adapters/local");
-  return { getRepos: async () => ({ texts: local.textsRepo, textsWriter: local.textsWriter }), getLock: async () => null };
+  return { getRepos: async () => ({ texts: local.textsRepo, textsWriter: local.textsWriter, config: local.configRepo }), getLock: async () => null };
 });
 
 const { loadTextsEditor } = await import("./texts");
@@ -12,6 +12,7 @@ const { resetLocal } = await import("@/adapters/local");
 const { SHEETS } = await import("@/adapters/sheets/parsers");
 const { codeTexts } = await import("@/features/texts/service");
 const { TEXT_GROUPS } = await import("@/content/editable-texts");
+const { seasons } = await import("@/content/site");
 
 const find = async (key: string) => {
   const r = await loadTextsEditor();
@@ -40,6 +41,10 @@ describe("loadTextsEditor", () => {
   it("a key with no row: empty values, not edited; every block in page order", async () => {
     const t = await find("m.title");
     expect(t).toMatchObject({ values: { texto_es: "", texto_en: "", texto_fr: "" }, edited: false, stale: [] });
+    // The panel never shows a placeholder (12/12/2026): the code text comes as the site shows it.
+    expect(t.shown.texto_es).toBe(`Hace ${seasons} temporadas que cocinamos para quienes bajan de la montaña.`);
+    expect((await find("c.p")).shown.texto_en).toBe("Our menu, in Spanish, English and French.");
+    expect((await find("r.av")).shown.texto_es).toMatch(/^\d+ minutos$/);
     const r = await loadTextsEditor();
     expect(r.ok && r.data.map((g) => g.id)).toEqual(TEXT_GROUPS.map((g) => g.id));
     expect((await find("badge")).max).toBeLessThan(600);
